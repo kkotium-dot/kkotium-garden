@@ -1,0 +1,24 @@
+# Claude Code 인계 — 2026-12-09
+
+최신 main = 65b8066 (2026-12-09 운영 버그 묶음 #70~#73 반영). 착수 전 `git log --oneline -5`로 선행 작업 확인.
+extensions/ 는 절대 스테이징 금지(git add 파일 지정). JSX 이모지·한글 리터럴 금지(Studio는 studio-strings.ko.json), tsc 0.
+
+## 작업 A — #74 다축 조합형 옵션 저장 (의존성 없음, 바로 가능)
+- 증상: 씨앗심기 buildOptionsPayload가 옵션명 1개일 때만 payload를 만든다 → 옵션명 2~3개 조합형은 조용히 미저장.
+- 서버: src/lib/sources/crawl-option-mapper.ts mapCrawlOptions는 단일축 전제(option_names: [axis], values: [name]).
+- 할 일: 페이로드에 axes(옵션명 배열)와 행별 values 배열을 싣고, PUT/POST /api/products에서 product_options를
+  다축(option_names 최대 3, option_rows[].values 길이=축 수)으로 upsert. 엑셀(excel/route.ts buildFromProductOptions)과
+  발행 빌더(product-builder.ts buildOptionInfo)는 이미 다축 읽기 지원 — 쓰기만 맞추면 된다.
+- 규칙: 옵션 텍스트는 반드시 src/lib/naver/option-text-rules.ts 통과. 판매상태(status) 보존(ON_SALE/SOLD_OUT/HIDDEN).
+- 검증: 옵션명 2개(색상×사이즈) 상품을 저장→다른 메뉴→재열람 시 행 복원, 엑셀 옵션명/옵션값 셀 줄바꿈 2줄.
+
+## 작업 B — Studio Step 2-B 상세 캔버스 (설계 승인 완료 2026-12-09)
+- 설계서: docs/design/STUDIO_STEP2_DETAIL_DESIGN_2026-09-24.md §3.
+- 새 발행 경로 금지: product-builder.ts buildDetailContent의 기존 칸(hookPhrase·detail_images·description·aeo_content)만 편집,
+  저장은 PUT /api/products {id,…}. 중앙=buildDetailContent 결과 세로 미리보기(860 / 모바일 약 390), 우측=씨앗심기 확정값 읽기전용
+  배지 + 글 반영 여부, 수정 링크 /products/new?edit={id}&focus=seo. SHOW_LEGACY_STUDIO=false 유지, 신규는 독립 컴포넌트.
+- 2-A(덮어쓰기 방지)는 데스크톱이 네이버 읽기 전용 실측 후 진행 — B는 2-A와 병렬 가능(파일 겹침 없음).
+
+## 대표님 결정 대기(코드 착수 금지)
+- 할인·리뷰포인트·무이자할부·구매평노출 저장용 컬럼(customer_benefit Json) 추가 + 네이버 발행 customerBenefit 전송.
+- 배송 템플릿 DMM_JCB_무료: 이름은 무료·메모는 "3만원 이상 무료"인데 배송비 3000/무료기준 없음 → 실제 정책 확인 후 데이터 정정.
