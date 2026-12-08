@@ -13,6 +13,7 @@ import {
   validateUnitPriceFields,
   type UnitPriceFields,
 } from './unit-price-policy';
+import { sanitizeOptionValue } from '@/lib/naver/option-text-rules';
 
 // ─── Origin area code guard (2026-06-05) ─────────────────────────────────────
 // Naver register rejects any originAreaCode not present in the official table
@@ -358,6 +359,7 @@ export interface LocalProduct {
   freeShippingThreshold?: number | null;
   freeShippingMinPrice?: number | null;
   exchangeShippingFee?: number | null;
+  returnShippingFee?: number | null;
   shippingMethod?: string | null;
   // Relationships
   shipping_template_id?: string | null;
@@ -613,7 +615,8 @@ export function buildDeliveryInfoFromProduct(
     shippingType: isFree ? 0 : isConditional ? 2 : 1,
     shippingFee: fee,
     freeThreshold: isConditional ? threshold : null,
-    returnFee: product.exchangeShippingFee ?? 6000,
+    // 2026-12-09 — was reading exchangeShippingFee for the RETURN fee (typo).
+    returnFee: product.returnShippingFee ?? product.exchangeShippingFee ?? 6000,
     exchangeFee: product.exchangeShippingFee ?? 6000,
     jejuFee: 5000,
     islandFee: 5000,
@@ -675,7 +678,9 @@ export function buildOptionInfo(
     const rawCombinations: NaverOptionItem[] = rows.map((row: any) => {
       // optionName1/2 carry the VALUES per axis (axis names go in
       // optionCombinationGroupNames). value1 = the value for axis 1 ('향').
-      const value1 = String(row.values?.[0] ?? row.value1 ?? '').trim();
+      // OPTION_TEXT_RULES_2026-12-09 — publish-time guard for rows saved before
+      // the save-path sanitizer existed.
+      const value1 = sanitizeOptionValue(String(row.values?.[0] ?? row.value1 ?? ''));
       const item: NaverOptionItem = {
         optionName1: value1,
         stockQuantity: Number(row.stock ?? row.stockQuantity ?? 999),
@@ -684,7 +689,7 @@ export function buildOptionInfo(
       };
       const value2 = row.values?.[1] ?? row.value2;
       if (names[1] && value2) {
-        item.optionName2 = String(value2).trim();
+        item.optionName2 = sanitizeOptionValue(String(value2));
       }
       if (row.managementCode || row.sellerManagerCode) {
         item.sellerManagerCode = row.managementCode ?? row.sellerManagerCode;

@@ -3,6 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2, Check, X, Truck, Filter, AlertTriangle, Hash, RefreshCw, Download } from 'lucide-react';
 import { PlatformPicker, SupplierPicker } from '@/components/ui/PlatformSupplierPicker';
+import { deriveShippingFeeKind, kindFromLegacySelect, normalizeShippingWrite, SHIPPING_TYPE_CODE } from '@/lib/shipping/shipping-fee-kind';
+
+// SHIPPING_FEE_KIND_2026-12-09 — display/edit code derived from money fields so
+// rows written by the old seed-planting modal table (2=conditional, 3=free)
+// show and re-save correctly here instead of being misread and overwritten.
+const displayCode = (t: { shippingType: number; shippingFee: number; freeThreshold: number | null }) => {
+  const kind = deriveShippingFeeKind(t);
+  return kind === 'PAID' && (t.shippingType === 1 || t.shippingType === 2) ? t.shippingType : SHIPPING_TYPE_CODE[kind];
+};
 
 type ShippingTemplate = {
   id: string; name: string; code: string;
@@ -148,8 +157,16 @@ export default function ShippingPage() {
     try {
       const body = {
         ...modal.data,
-        shippingFee:     Number(modal.data.shippingFee),
-        freeThreshold:   Number(modal.data.shippingType) === 3 ? Number(modal.data.freeThreshold) : null,
+        ...(() => {
+          const sel = Number(modal.data.shippingType);
+          const w = normalizeShippingWrite(
+            kindFromLegacySelect(String(sel), 'recipe'),
+            Number(modal.data.shippingFee),
+            sel === 3 ? Number(modal.data.freeThreshold) : null,
+          );
+          // keep 1 (bundle) vs 2 (individual) distinction for paid templates
+          return { ...w, shippingType: w.shippingType === 1 && sel === 2 ? 2 : w.shippingType };
+        })(),
         returnFee:       Number(modal.data.returnFee),
         exchangeFee:     Number(modal.data.exchangeFee),
         jejuFee:         Number(modal.data.jejuFee),
@@ -359,7 +376,7 @@ export default function ShippingPage() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {templates.map(t => {
-              const meta     = stMeta(t.shippingType);
+              const meta     = stMeta(displayCode(t));
               const hasCode  = !!t.naverTemplateNo;
               const isQuickEdit = quickNoId === t.id;
 
@@ -401,7 +418,7 @@ export default function ShippingPage() {
                           ['공급사', t.supplier?.name ? `${t.supplier.name} (${t.supplierCode ?? t.supplier.code})` : (t.supplierCode ?? '-')],
                           ['택배사', t.courierCode],
                           ['배송비', `${t.shippingFee.toLocaleString()}원`],
-                          ...(t.shippingType === 3 && t.freeThreshold != null ? [['무료기준', `${t.freeThreshold.toLocaleString()}원`]] : []),
+                          ...(displayCode(t) === 3 && t.freeThreshold != null ? [['무료기준', `${t.freeThreshold.toLocaleString()}원`]] : []),
                           ['반품비', `${t.returnFee.toLocaleString()}원`],
                           ['연결 상품', `${t._count?.Product ?? 0}개`],
                         ].map(([label, val]) => (
@@ -489,7 +506,7 @@ export default function ShippingPage() {
                     {/* Actions */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                       <button
-                        onClick={() => setModal({ open:true, mode:'edit', id:t.id, data: { name:t.name, platformCode:t.platformCode??'', supplierCode:t.supplierCode??'', courierCode:t.courierCode, shippingType:t.shippingType, shippingFee:t.shippingFee, freeThreshold:t.freeThreshold??30000, returnFee:t.returnFee, exchangeFee:t.exchangeFee, jejuFee:t.jejuFee, islandFee:t.islandFee, naverTemplateNo:t.naverTemplateNo??'', bundleKey:t.bundleKey??'', active:t.active } })}
+                        onClick={() => setModal({ open:true, mode:'edit', id:t.id, data: { name:t.name, platformCode:t.platformCode??'', supplierCode:t.supplierCode??'', courierCode:t.courierCode, shippingType:displayCode(t), shippingFee:t.shippingFee, freeThreshold:t.freeThreshold??30000, returnFee:t.returnFee, exchangeFee:t.exchangeFee, jejuFee:t.jejuFee, islandFee:t.islandFee, naverTemplateNo:t.naverTemplateNo??'', bundleKey:t.bundleKey??'', active:t.active } })}
                         style={{ padding: 8, borderRadius: 9, background: 'transparent', border: 'none', cursor: 'pointer', color: '#B0A0A8' }}
                       >
                         <Pencil size={15} />

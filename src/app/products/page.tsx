@@ -40,6 +40,7 @@ import NaverPushPanel from '@/components/products/NaverPushPanel';
 import SubstituteEditor from '@/components/products/SubstituteEditor';
 import { computeRevivalScore, type RevivalGrade } from '@/lib/products/revival-score';
 import { getReactivationReason } from '@/lib/daily-slots';
+import { deriveShippingFeeKind } from '@/lib/shipping/shipping-fee-kind';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -2210,7 +2211,7 @@ function ApplyTemplateModal({
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-gray-900 truncate">{t.name}</p>
                   <p className="text-xs" style={{ color: '#888' }}>
-                    {t.shippingType === 2 ? '무료배송' : t.shippingType === 3 ? '조건부 무료' : `유료 ${t.shippingFee.toLocaleString()}원`}
+                    {(() => { const k = deriveShippingFeeKind(t); return k === 'FREE' ? '무료배송' : k === 'CONDITIONAL_FREE' ? '조건부 무료' : `유료 ${t.shippingFee.toLocaleString()}원`; })()}
                   </p>
                 </div>
               </label>

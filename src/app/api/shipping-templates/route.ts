@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
         exchangeFee: Number(body.exchangeFee ?? 6000),
         jejuFee: Number(body.jejuFee ?? 5000),
         islandFee: Number(body.islandFee ?? 5000),
-        naverTemplateNo: body.naverTemplateNo ? String(body.naverTemplateNo).trim() : null,
+        naverTemplateNo: body.naverTemplateNo && String(body.naverTemplateNo).trim().toLowerCase() !== 'null' ? String(body.naverTemplateNo).trim() : null,
         bundleKey: body.bundleKey ? String(body.bundleKey).trim() : null,
         memo: body.memo ? String(body.memo).trim() : null,
       },

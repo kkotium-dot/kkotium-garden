@@ -3,6 +3,7 @@
 // Section colors match official Office theme colors exactly
 
 import ExcelJS from 'exceljs';
+import { formatAdditionalImagesCell } from '@/lib/products/gallery-images';
 import {
   KKOTIUM_DEFAULTS,
   KKOTIUM_DISPLAY,
@@ -106,7 +107,7 @@ function buildDataRow(p: NaverProductData, d: SupplierDefaults): (string | numbe
     p.additionalProductPrice ?? '',                // 21
     p.additionalProductStock ?? '',                // 22
     p.mainImage,                                   // 23
-    p.additionalImages ?? '',                      // 24
+    formatAdditionalImagesCell(p.additionalImages, p.mainImage), // 24 newline-separated (official spec)
     p.description,                                 // 25
     // ── 상품 주요정보 (26~34) ────────────────────────────────────────────
     brand,                                         // 26

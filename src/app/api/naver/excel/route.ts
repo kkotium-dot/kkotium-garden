@@ -15,6 +15,7 @@ import { generateNaverExcelBuffer } from '@/lib/excel/naverExcelJS';
 import type { NaverProductData } from '@/lib/excel/naverExcel.types';
 import { resolveEffectiveStock, type OptionStockRow } from '@/lib/products/effective-stock';
 import { resolveAdditionalImages } from '@/lib/products/gallery-images';
+import { sanitizeOptionValue, sanitizeOptionName } from '@/lib/naver/option-text-rules';
 
 // ── F1 option transform ──────────────────────────────────────────────────
 // DB shape (per Desktop 2026-06-02 실측):
@@ -45,7 +46,7 @@ type ProductOptionsRow = { values?: unknown; value1?: unknown; value2?: unknown;
 function buildFromProductOptions(po: ProductOptionsRel): OptionFields | null {
   if (!po) return null;
   const rows = Array.isArray(po.option_rows) ? (po.option_rows as ProductOptionsRow[]) : [];
-  const names = Array.isArray(po.option_names) ? (po.option_names as unknown[]).map((n) => String(n).trim()).filter(Boolean) : [];
+  const names = Array.isArray(po.option_names) ? (po.option_names as unknown[]).map((n) => sanitizeOptionName(String(n))).filter(Boolean) : [];
   if (rows.length === 0 || names.length === 0) return null;
 
   const type = po.option_type === 'SINGLE' ? '단독형' : '조합형';
@@ -57,7 +58,7 @@ function buildFromProductOptions(po: ProductOptionsRel): OptionFields | null {
     const seen = new Set<string>();
     const vals: string[] = []; const prices: string[] = []; const stocks: string[] = [];
     for (const row of rows) {
-      const v = valOf(row, 0).replace(/,/g, '');
+      const v = sanitizeOptionValue(valOf(row, 0));
       if (!v || seen.has(v)) continue;
       seen.add(v);
       vals.push(v);
@@ -75,7 +76,7 @@ function buildFromProductOptions(po: ProductOptionsRel): OptionFields | null {
   const seens = names.slice(0, 4).map(() => new Set<string>());
   for (const row of rows) {
     names.slice(0, 4).forEach((_, ai) => {
-      const v = valOf(row, ai).replace(/,/g, '');
+      const v = sanitizeOptionValue(valOf(row, ai));
       if (v && !seens[ai].has(v)) { seens[ai].add(v); axes[ai].push(v); }
     });
   }
@@ -99,8 +100,8 @@ function buildFromLegacy(
   if (!Array.isArray(options) || options.length === 0) return {};
   const entries = (options as OptionEntry[]).filter((o) => o && typeof o.name === 'string' && o.name.trim());
   if (entries.length === 0) return {};
-  const groupName = (optionName ?? '').trim();
-  const values = entries.map((o) => (o.name as string).trim().replace(/,/g, '')).join(',');
+  const groupName = sanitizeOptionName(optionName ?? '');
+  const values = entries.map((o) => sanitizeOptionValue(o.name as string)).filter(Boolean).join(',');
   const prices = entries.map((o) => String(typeof o.addPrice === 'number' ? o.addPrice : 0)).join(',');
   const stocks = entries.map((o) => String(typeof o.qty === 'number' ? o.qty : 0)).join(',');
   // Default to '조합형' since per-option qty/addPrice are tracked. Allow DB literal override.
