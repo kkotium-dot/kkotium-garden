@@ -66,12 +66,25 @@ async function generateWithPollinations(
 ): Promise<GeneratedImageResult> {
   const width = opts.width ?? 1024;
   const height = opts.height ?? 1024;
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
-    `?model=flux&width=${width}&height=${height}&nologo=true`;
+  // POLLINATIONS_KEY_2026-12-09 (#69) — the anonymous Classic endpoint is rate
+  // limited PER IP (1 image / 45 s per the official APIDOCS), and Vercel's
+  // shared egress IPs exhaust that limit -> 503 in production. With a secret
+  // key (sk_, from enter.pollinations.ai) we call the authenticated endpoint,
+  // which has no IP limit. Verified 2026-12-09 against gen.pollinations.ai
+  // openapi.json (/image/{prompt}: model, width, height) and the docs
+  // ("Authorization: Bearer YOUR_API_KEY"). flux.1-schnell is 0.002 pollen per
+  // image and not paid-only, so Quest credit can pay for it.
+  const key = process.env.POLLINATIONS_API_KEY?.trim();
+  const url = key
+    ? `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}` +
+      `?model=black-forest-labs/flux.1-schnell&width=${width}&height=${height}`
+    : `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
+      `?model=flux&width=${width}&height=${height}&nologo=true`;
 
-  const res = await fetch(url);
+  const res = await fetch(url, key ? { headers: { Authorization: `Bearer ${key}` } } : undefined);
   if (!res.ok) {
-    throw new Error(`Pollinations image ${res.status}`);
+    // Never log the key — only status and which endpoint was used.
+    throw new Error(`Pollinations image ${res.status} (${key ? 'authenticated' : 'anonymous'})`);
   }
   const buf = await res.arrayBuffer();
   const base64Data = Buffer.from(buf).toString('base64');
