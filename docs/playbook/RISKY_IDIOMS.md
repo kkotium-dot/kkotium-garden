@@ -377,3 +377,10 @@ grep -rn "images: v\.\|images: additional" src                        # 쓰는 �
 지점을 grep하고, 판정을 단일 함수(`resolveAdditionalImages`)로 모은다.
 실데이터로 "쓰는 컬럼에는 값이 있는데 읽는 컬럼은 비어 있는지" 분포를
 실측하면 표류가 즉시 드러난다. 적용 원칙: #295(단일권위), #388.
+
+## IDIOM-11 — `String(x).trim() || null` 은 x가 null일 때 문자열 "null"을 저장한다 (2026-12-09 실DB 발견)
+
+`String(null)` → `"null"`(truthy) 이라 `|| null` 폴백이 작동하지 않는다. 실DB shipping_templates의
+naver_template_no에 "null" 문자열이 저장돼 엑셀 배송비 템플릿코드 칸으로 새어나갈 수 있었다.
+**대신**: null/undefined를 먼저 걸러내는 optStr 헬퍼를 쓴다(src/app/api/shipping-templates/[id]/route.ts).
+**전수검사 명령**: `grep -rn "String(body\.[a-zA-Z]*)\.trim() ||" src/app/api`

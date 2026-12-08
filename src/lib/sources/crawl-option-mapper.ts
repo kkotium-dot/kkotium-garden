@@ -63,7 +63,7 @@ export interface ProductOptionsRow {
     values: string[];
     stock: number;
     price: number;
-    status: 'ON_SALE';
+    status: 'ON_SALE' | 'SOLD_OUT' | 'HIDDEN';
   }>;
 }
 
@@ -93,6 +93,8 @@ export function normalizeCrawlOptions(raw: unknown): CrawledOption[] {
       name,
       qty: Number.isFinite(qty) ? qty : DEFAULT_OPTION_STOCK,
       addPrice: Number.isFinite(addPrice) ? addPrice : 0,
+      // 2026-12-09 — keep the seller's 판매중/품절/숨김 choice (was always reset to ON_SALE).
+      ...(o.status === 'SOLD_OUT' || o.status === 'HIDDEN' ? { status: o.status as 'SOLD_OUT' | 'HIDDEN' } : {}),
     });
   }
   return out;
@@ -141,7 +143,7 @@ export function mapCrawlOptions(
         values: [o.name],
         stock: o.qty ?? DEFAULT_OPTION_STOCK,
         price: o.addPrice ?? 0,
-        status: 'ON_SALE',
+        status: o.status ?? 'ON_SALE',
       })),
     },
   };

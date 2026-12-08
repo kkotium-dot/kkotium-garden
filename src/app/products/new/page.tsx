@@ -1502,7 +1502,7 @@ function NewProductPageInner() {
                 value: isSingle ? vals[0] : vals.join('/'),
                 price: String(r.price ?? 0),
                 stock: String(r.stock ?? 0),
-                status: (r.status === 'SOLD_OUT' ? 'OUT' : 'ON') as 'ON' | 'OUT',
+                status: (r.status === 'SOLD_OUT' ? 'OUT' : r.status === 'HIDDEN' ? 'OFF' : 'ON') as 'ON' | 'OUT' | 'OFF',
               };
             }));
           }
@@ -2002,7 +2002,7 @@ function NewProductPageInner() {
   // 반영될 길이 없었다. 사용자가 실제로 고른 optionType을 payload에
   // 함께 실어 서버가 그 선택을 존중하도록 배선.
   const buildOptionsPayload = ():
-    | { optionName: string; optionType: 'SINGLE' | 'COMBINATION'; options: Array<{ name: string; qty: number; addPrice: number }> }
+    | { optionName: string; optionType: 'SINGLE' | 'COMBINATION'; options: Array<{ name: string; qty: number; addPrice: number; status: 'ON_SALE' | 'SOLD_OUT' | 'HIDDEN' }> }
     | null => {
     if (optionType !== 'SINGLE' && optionType !== 'COMBINATION') return null;
     const validNames = optionNames.filter(n => n.trim());
@@ -2016,6 +2016,8 @@ function NewProductPageInner() {
         name: sanitizeOptionValue(r.value),
         qty: parseInt(r.stock, 10) || 0,
         addPrice: parseInt(r.price, 10) || 0,
+        // 2026-12-09 — persist the 판매중/품절/숨김 choice (now restored on re-open).
+        status: r.status === 'OUT' ? 'SOLD_OUT' as const : r.status === 'OFF' ? 'HIDDEN' as const : 'ON_SALE' as const,
       })),
     };
   };
@@ -4718,8 +4720,7 @@ const handleGenerate = async () => {
                             </span>
                           )}
                           <span style={{ fontSize: 10, color: '#6b7280' }}>
-                            {selectedShippingTemplate.shippingFeeType === '4' || selectedShippingTemplate.shippingFeeType === '무료' ? '무료' :
-                             selectedShippingTemplate.shippingFeeType === '3' || selectedShippingTemplate.shippingFeeType === '조건부 무료' ? '조건부 무료' : '유료'}
+                            {SHIPPING_FEE_KIND_LABEL[deriveShippingFeeKind({ shippingType: selectedShippingTemplate.shippingFeeType, shippingFee: selectedShippingTemplate.shippingFee, freeThreshold: selectedShippingTemplate.freeThreshold })]}
                             {selectedShippingTemplate.shippingFee ? ` · ${Number(selectedShippingTemplate.shippingFee).toLocaleString()}원` : ''}
                           </span>
                         </div>

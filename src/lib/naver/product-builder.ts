@@ -685,7 +685,7 @@ export function buildOptionInfo(
         optionName1: value1,
         stockQuantity: Number(row.stock ?? row.stockQuantity ?? 999),
         price: Number(row.price ?? row.optionPrice ?? 0),
-        usable: row.status !== 'SOLD_OUT',
+        usable: row.status !== 'SOLD_OUT' && row.status !== 'HIDDEN',
       };
       const value2 = row.values?.[1] ?? row.value2;
       if (names[1] && value2) {

@@ -38,6 +38,8 @@ export interface CrawledOption {
   qty: number;
   /** Additional price added on top of the base supply price. */
   addPrice: number;
+  /** Seller-set sale state from the seed-planting table (2026-12-09). Absent = ON_SALE. */
+  status?: 'ON_SALE' | 'SOLD_OUT' | 'HIDDEN';
 }
 
 /**
