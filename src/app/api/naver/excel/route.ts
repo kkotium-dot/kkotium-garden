@@ -16,6 +16,7 @@ import type { NaverProductData } from '@/lib/excel/naverExcel.types';
 import { resolveEffectiveStock, type OptionStockRow } from '@/lib/products/effective-stock';
 import { resolveAdditionalImages } from '@/lib/products/gallery-images';
 import { sanitizeOptionValue, sanitizeOptionName } from '@/lib/naver/option-text-rules';
+import { normalizeCustomerBenefit, benefitToExcelFields } from '@/lib/products/customer-benefit';
 
 // ── F1 option transform ──────────────────────────────────────────────────
 // DB shape (per Desktop 2026-06-02 실측):
@@ -260,6 +261,9 @@ export async function POST(request: NextRequest) {
       noticeManufacturer:  p.productInfoManufacturer ?? p.naver_manufacturer ?? undefined,
       asPhone:              p.asPhone ?? undefined,
       asGuide:              p.asInfo ?? undefined,
+      // CUSTOMER_BENEFIT_2026-12-09 — saved discount / review points / installment.
+      ...(p.customer_benefit ? benefitToExcelFields(normalizeCustomerBenefit(p.customer_benefit)) : {}),
+      importer: p.importer_name ?? undefined,
     }));
 
     const buffer = await generateNaverExcelBuffer({ products });

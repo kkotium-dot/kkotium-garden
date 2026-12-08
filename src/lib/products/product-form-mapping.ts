@@ -17,6 +17,8 @@
 // separately — see the call sites in src/app/products/new/page.tsx.
 // ============================================================================
 
+import { normalizeCustomerBenefit, type CustomerBenefit } from '@/lib/products/customer-benefit';
+
 export interface ProductFormValues {
   name: string;
   salePrice: number;
@@ -46,6 +48,9 @@ export interface ProductFormValues {
   // save path wrote it (only the Excel row carried it), so it vanished on re-open
   // and the Naver register fell back to manufacturer/store name.
   importerName: string;         // → importer_name
+  // CUSTOMER_BENEFIT_2026-12-09 — discount / review points / installment /
+  // review visibility (Product.customer_benefit jsonb).
+  customerBenefit: CustomerBenefit;
 }
 
 /**
@@ -82,6 +87,7 @@ export function productFormSerialize(v: ProductFormValues): Record<string, unkno
     ...(v.supplierProductCode.trim() ? { supplier_product_code: v.supplierProductCode.trim() } : {}),
     ...(v.sku.trim() ? { sku: v.sku.trim() } : {}),
     importer_name: v.importerName.trim() ? v.importerName.trim().slice(0, 100) : null,
+    customer_benefit: normalizeCustomerBenefit(v.customerBenefit),
   };
 }
 
@@ -105,6 +111,7 @@ export interface ProductFormSetters {
   setSellerCode: (s: string) => void;
   setSupplierProductCode: (s: string) => void;
   setImporterName: (s: string) => void;
+  setCustomerBenefit: (b: CustomerBenefit) => void;
 }
 
 /**
@@ -141,4 +148,8 @@ export function productFormHydrate(
   // re-opening an already-code-linked product shows it (and re-saving keeps it).
   if (dto.supplier_product_code) s.setSupplierProductCode(String(dto.supplier_product_code));
   if (typeof dto.importer_name === 'string') s.setImporterName(dto.importer_name);
+  // Only restore when a blob was saved — a never-saved product keeps form defaults.
+  if (dto.customer_benefit && typeof dto.customer_benefit === 'object') {
+    s.setCustomerBenefit(normalizeCustomerBenefit(dto.customer_benefit));
+  }
 }
