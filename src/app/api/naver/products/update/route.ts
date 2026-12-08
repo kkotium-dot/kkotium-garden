@@ -223,7 +223,9 @@ export async function POST(request: NextRequest) {
         nullDefense: defense.notes,
         wouldBlockRealPut: defense.leafCategoryIdInvalid
           ? '카테고리코드가 앱 DB와 네이버 양쪽 모두에서 확인되지 않아 실 수정(confirm:true)은 차단됩니다 — 카테고리를 먼저 지정하세요.'
-          : null,
+          : defense.getFailed
+            ? '네이버 현재 상품 정보를 읽지 못해 실 수정(confirm:true)은 차단됩니다 — 네이버 연결 상태를 확인하세요.'
+            : null,
         payloadPreview: {
           name: payload.originProduct.name,
           leafCategoryId: payload.originProduct.leafCategoryId,
@@ -315,6 +317,21 @@ export async function POST(request: NextRequest) {
           ? '카테고리코드가 앱 DB에 없고, 네이버 현재값 조회(GET)도 실패해 안전하게 병합할 수 없습니다 — 수정 중단 (기존 상품 미변경). 잠시 후 다시 시도하거나 카테고리를 직접 지정하세요.'
           : '카테고리코드가 앱 DB와 네이버 양쪽 모두에서 확인되지 않습니다 — 수정 중단 (기존 상품 미변경). 카테고리를 먼저 지정한 뒤 다시 시도하세요.',
         stage: 'CATEGORY_UNRESOLVED',
+        nullDefense: nullDefenseNote,
+      }, { status: 409 });
+    }
+
+    // 9-4. Fail closed when the live Naver state could not be read (2026-12-09).
+    // v2 PUT is a FULL REPLACE: without the pre-PUT GET, none of the
+    // preservation guards above ran (store-center detail, tags, meta
+    // description, origin label, discount/review points), so a PUT would
+    // overwrite them with whatever the app holds. Found in production while the
+    // home proxy IP was rejected (GW.IP_NOT_ALLOWED). Refuse instead of guessing.
+    if (defense.getFailed) {
+      return NextResponse.json({
+        success: false,
+        error: '네이버 현재 상품 정보를 읽지 못해 안전하게 수정할 수 없습니다 — 수정 중단(기존 상품 그대로). 네이버 연결 상태를 확인한 뒤 다시 시도하세요.',
+        stage: 'NAVER_STATE_UNREADABLE',
         nullDefense: nullDefenseNote,
       }, { status: 409 });
     }
