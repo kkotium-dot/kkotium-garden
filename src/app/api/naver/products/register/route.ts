@@ -19,6 +19,7 @@ import {
   type SupplierBundleInfo,
 } from '@/lib/naver/product-builder';
 import { resolveAdditionalImages } from '@/lib/products/gallery-images';
+import { toBuilderShippingType } from '@/lib/shipping/shipping-fee-kind';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,7 +113,9 @@ export async function POST(request: NextRequest) {
       if (tmpl) {
         shippingTemplate = {
           courierCode: tmpl.courierCode,
-          shippingType: tmpl.shippingType,
+          // SHIPPING_FEE_KIND_2026-12-09 — derive from money fields; the stored code
+          // table conflicted with the builder's 0/1/2 (조건부 무료 published as 유료).
+          shippingType: toBuilderShippingType(tmpl),
           shippingFee: tmpl.shippingFee,
           freeThreshold: tmpl.freeThreshold,
           returnFee: tmpl.returnFee,

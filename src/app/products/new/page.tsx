@@ -11,6 +11,8 @@ import {
   Loader, AlertCircle, CreditCard,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { deriveShippingFeeKind, SHIPPING_FEE_KIND_LABEL, SHIPPING_TYPE_CODE } from '@/lib/shipping/shipping-fee-kind';
+import { sanitizeOptionValue, sanitizeOptionName, inspectOptionValue } from '@/lib/naver/option-text-rules';
 // NAME-DIAG-1 (#151): the legacy product-name-checker readout + NameRulesPanel
 // are superseded by the unified ProductNameDiagnostics live panel below.
 import { OverflowMenu, StatusBadge, NumberInput } from '@/components/common';
@@ -745,6 +747,42 @@ function NewProductPageInner() {
   const [returnFee, setReturnFee]     = useState(String(KKOTIUM_DEFAULTS.returnShippingFee));
   const [exchangeFee, setExchangeFee] = useState(String(KKOTIUM_DEFAULTS.exchangeShippingFee));
   const [courierCode, setCourierCode] = useState(KKOTIUM_DEFAULTS.courierCode);
+  // SHIPPING_FEE_KIND_2026-12-09 — the ONE place a shipping template is put onto
+  // the form. Previously five copy-pasted blocks each re-implemented this with
+  // their own fee-type code table (modal 2=conditional/3=free vs elsewhere 3/4),
+  // so the same template showed a different fee kind depending on how it was
+  // picked, and an edit-reopen never re-applied it at all.
+  const applyShippingTemplate = (t: any) => {
+    if (!t?.id) return;
+    const feeFields = {
+      shippingType: t.shippingType ?? t.shippingFeeType,
+      shippingFee: t.shippingFee,
+      freeThreshold: t.freeThreshold,
+    };
+    const kind = deriveShippingFeeKind(feeFields);
+    setSelectedShippingTemplate({
+      id: t.id,
+      name: t.name,
+      naverTemplateNo: t.naverTemplateNo ?? null,
+      memo: t.memo ?? null,
+      platformCode: t.platformCode ?? null,
+      supplierCode: t.supplierCode ?? null,
+      active: t.active ?? true,
+      shippingFee: Number(t.shippingFee ?? 0),
+      shippingFeeType: String(feeFields.shippingType ?? ''),
+      freeThreshold: t.freeThreshold ?? null,
+      returnFee: Number(t.returnFee ?? 0),
+      exchangeFee: Number(t.exchangeFee ?? 0),
+      courierCode: t.courierCode ?? 'CJGLS',
+    });
+    setSelectedTemplateId(t.id);
+    setBasicDeliveryFee(String(t.shippingFee ?? 0));
+    setReturnFee(String(t.returnFee ?? 0));
+    setExchangeFee(String(t.exchangeFee ?? 0));
+    setCourierCode(t.courierCode ?? 'CJGLS');
+    setDeliveryFeeType(SHIPPING_FEE_KIND_LABEL[kind]);
+    if (kind === 'CONDITIONAL_FREE' && t.freeThreshold) setConditionalFreeAmount(String(t.freeThreshold));
+  };
   const [asPhone, setAsPhone]         = useState(KKOTIUM_DEFAULTS.asPhone);
   const [asGuide, setAsGuide]         = useState(KKOTIUM_DEFAULTS.asGuide);
   const [noticeTemplateCode, setNoticeTemplateCode] = useState('');
@@ -1218,39 +1256,13 @@ function NewProductPageInner() {
             const templatesData = await templatesRes.json();
             const templates: any[] = templatesData.templates ?? [];
 
-            const typeMap: Record<string, number> = { free: 4, conditional: 3, paid: 1 };
-            const targetType = typeMap[recType];
-            const matchedTemplate = templates.find((t: any) => Number(t.shippingType) === targetType);
+            const kindMap: Record<string, string> = { free: 'FREE', conditional: 'CONDITIONAL_FREE', paid: 'PAID' };
+            const targetKind = kindMap[recType];
+            const matchedTemplate = templates.find((t: any) => deriveShippingFeeKind(t) === targetKind);
 
             if (matchedTemplate) {
               // Apply the matched template directly
-              setSelectedShippingTemplate({
-                id: matchedTemplate.id,
-                name: matchedTemplate.name,
-                naverTemplateNo: matchedTemplate.naverTemplateNo,
-                memo: matchedTemplate.memo ?? null,
-                platformCode: matchedTemplate.platformCode ?? null,
-                supplierCode: matchedTemplate.supplierCode ?? null,
-                active: matchedTemplate.active ?? true,
-                shippingFee: matchedTemplate.shippingFee,
-                shippingFeeType: String(matchedTemplate.shippingType),
-                freeThreshold: matchedTemplate.freeThreshold,
-                returnFee: matchedTemplate.returnFee,
-                exchangeFee: matchedTemplate.exchangeFee,
-                courierCode: matchedTemplate.courierCode,
-              });
-              setSelectedTemplateId(matchedTemplate.id);
-              setBasicDeliveryFee(String(matchedTemplate.shippingFee));
-              setReturnFee(String(matchedTemplate.returnFee));
-              setExchangeFee(String(matchedTemplate.exchangeFee));
-              setCourierCode(matchedTemplate.courierCode);
-              const feeType =
-                Number(matchedTemplate.shippingType) === 4 ? '무료' :
-                Number(matchedTemplate.shippingType) === 3 ? '조건부 무료' : '유료';
-              setDeliveryFeeType(feeType);
-              if (Number(matchedTemplate.shippingType) === 3 && matchedTemplate.freeThreshold) {
-                setConditionalFreeAmount(String(matchedTemplate.freeThreshold));
-              }
+              applyShippingTemplate(matchedTemplate);
             } else {
               // No matching template — prepare auto-create modal data
               const plat = sup.platformCode ?? 'KKT';
@@ -1271,7 +1283,8 @@ function NewProductPageInner() {
               setPendingTemplateData({
                 name: suggestedName,
                 code: suggestedCode,
-                shippingType: targetType,
+                // canonical code (1 paid / 3 conditional / 4 free) — shipping-fee-kind.ts
+                shippingType: SHIPPING_TYPE_CODE[targetKind as keyof typeof SHIPPING_TYPE_CODE],
                 shippingFee: recType === 'free' ? 0 : shipFee,
                 freeThreshold: recType === 'conditional' ? 30000 : undefined,
                 supplierId: sup.id,
@@ -1457,8 +1470,43 @@ function NewProductPageInner() {
           setBrand, setOriginCode, setTaxType, setMainImage,
           setAdditionalImages, setDetailImages, setDetailImageUrl, setDescription,
           setAsPhone, setAsGuide, setSelectedTemplateId, setReturnCareEnabled,
-          setSellerCode, setSupplierProductCode,
+          setSellerCode, setSupplierProductCode, setImporterName,
         });
+        // SEED_ROUNDTRIP_2026-12-09 — re-apply the linked shipping template (card +
+        // fee fields), not just its id; before this the card showed empty on re-open.
+        if (p.shipping_templates?.id) applyShippingTemplate(p.shipping_templates);
+        // SEED_ROUNDTRIP_2026-12-09 — options were saved (product_options) but never
+        // restored, so a re-opened product looked option-less and a seed-planting
+        // Excel download from it had empty option cells.
+        {
+          const po = p.product_options;
+          const poRows: any[] = Array.isArray(po?.option_rows) ? po.option_rows : [];
+          const poNames: string[] = Array.isArray(po?.option_names) ? po.option_names.map((n: unknown) => String(n)) : [];
+          if (poRows.length > 0 && poNames.length > 0) {
+            const isSingle = po.option_type === 'SINGLE';
+            const axisValues = poNames.map((_, ai) => {
+              const seen: string[] = [];
+              for (const r of poRows) {
+                const v = String((Array.isArray(r.values) ? r.values[ai] : ai === 0 ? r.value1 : r.value2) ?? '').trim();
+                if (v && !seen.includes(v)) seen.push(v);
+              }
+              return seen;
+            });
+            setOptionType(isSingle ? 'SINGLE' : 'COMBINATION');
+            setOptionNames(poNames);
+            setOptionValueInputs(axisValues.map((vs) => vs.join(',')));
+            setOptionRows(poRows.map((r) => {
+              const vals = Array.isArray(r.values) ? r.values.map((v: unknown) => String(v)) : [String(r.value1 ?? '')];
+              return {
+                id: uuidv4(),
+                value: isSingle ? vals[0] : vals.join('/'),
+                price: String(r.price ?? 0),
+                stock: String(r.stock ?? 0),
+                status: (r.status === 'SOLD_OUT' ? 'OUT' : r.status === 'HIDDEN' ? 'OFF' : 'ON') as 'ON' | 'OUT' | 'OFF',
+              };
+            }));
+          }
+        }
         // Page-managed fields below (bespoke side-effects beyond a setter):
         // Restore SEO fields. COPY-AUTO-2 cache: hookPhrase is the persisted hook
         // (the canonical DB column the Naver register path consumes). Loading it
@@ -1878,34 +1926,7 @@ function NewProductPageInner() {
         if (data.success && data.templates?.length > 0) {
           // Find isPrimary template first, otherwise use the first one
           const primary = data.templates.find((t: any) => t.isPrimary) || data.templates[0];
-          setSelectedShippingTemplate({
-            id: primary.id,
-            name: primary.name,
-            naverTemplateNo: primary.naverTemplateNo,
-            memo: primary.memo ?? null,
-            platformCode: primary.platformCode ?? null,
-            supplierCode: primary.supplierCode ?? null,
-            active: primary.active ?? true,
-            shippingFee: primary.shippingFee,
-            shippingFeeType: String(primary.shippingType),
-            freeThreshold: primary.freeThreshold,
-            returnFee: primary.returnFee,
-            exchangeFee: primary.exchangeFee,
-            courierCode: primary.courierCode,
-          });
-          setSelectedTemplateId(primary.id);
-          setBasicDeliveryFee(String(primary.shippingFee));
-          setReturnFee(String(primary.returnFee));
-          setExchangeFee(String(primary.exchangeFee));
-          setCourierCode(primary.courierCode);
-          const feeType =
-            Number(primary.shippingType) === 4 ? '무료' :
-            Number(primary.shippingType) === 3 ? '조건부 무료' :
-            '유료';
-          setDeliveryFeeType(feeType);
-          if (Number(primary.shippingType) === 3 && primary.freeThreshold) {
-            setConditionalFreeAmount(String(primary.freeThreshold));
-          }
+          applyShippingTemplate(primary);
         }
       } catch {
         // Silently fail - user can still select template manually
@@ -1981,7 +2002,7 @@ function NewProductPageInner() {
   // 반영될 길이 없었다. 사용자가 실제로 고른 optionType을 payload에
   // 함께 실어 서버가 그 선택을 존중하도록 배선.
   const buildOptionsPayload = ():
-    | { optionName: string; optionType: 'SINGLE' | 'COMBINATION'; options: Array<{ name: string; qty: number; addPrice: number }> }
+    | { optionName: string; optionType: 'SINGLE' | 'COMBINATION'; options: Array<{ name: string; qty: number; addPrice: number; status: 'ON_SALE' | 'SOLD_OUT' | 'HIDDEN' }> }
     | null => {
     if (optionType !== 'SINGLE' && optionType !== 'COMBINATION') return null;
     const validNames = optionNames.filter(n => n.trim());
@@ -1989,12 +2010,14 @@ function NewProductPageInner() {
     const rows = optionRows.filter(r => !r.value.startsWith('__price_') && r.value.trim());
     if (rows.length === 0) return null;
     return {
-      optionName: validNames[0].trim(),
+      optionName: sanitizeOptionName(validNames[0]),
       optionType,
       options: rows.map(r => ({
-        name: r.value.trim(),
+        name: sanitizeOptionValue(r.value),
         qty: parseInt(r.stock, 10) || 0,
         addPrice: parseInt(r.price, 10) || 0,
+        // 2026-12-09 — persist the 판매중/품절/숨김 choice (now restored on re-open).
+        status: r.status === 'OUT' ? 'SOLD_OUT' as const : r.status === 'OFF' ? 'HIDDEN' as const : 'ON_SALE' as const,
       })),
     };
   };
@@ -2068,6 +2091,7 @@ function NewProductPageInner() {
         returnCareEnabled,
         sku: sellerCode,
         supplierProductCode,  // SUPPLIER_CODE_ROUNDTRIP_2026-09-10
+        importerName,         // SEED_ROUNDTRIP_2026-12-09
       };
       const promoted = opts.promote && validatedPass;
       // promote → READY; explicit non-promote save → DRAFT; silent autosave omits
@@ -2165,14 +2189,14 @@ function NewProductPageInner() {
     cat: [d1, d2, d3, d4], brand, originCode, taxType,
     mainImage, additionalImages, detailImages, detailImageUrl, description,
     aiKeywords, seoTags, seoHook, asPhone, asGuide,
-    selectedTemplateId, returnCareEnabled, sellerCode,
+    selectedTemplateId, returnCareEnabled, sellerCode, importerName,
     optionType, optionRows, directOptionNames,
   }), [
     productName, price, supplierPrice, selectedSupplierId,
     d1, d2, d3, d4, brand, originCode, taxType,
     mainImage, additionalImages, detailImages, detailImageUrl, description,
     aiKeywords, seoTags, seoHook, asPhone, asGuide,
-    selectedTemplateId, returnCareEnabled, sellerCode,
+    selectedTemplateId, returnCareEnabled, sellerCode, importerName,
     optionType, optionRows, directOptionNames,
   ]);
 
@@ -2367,6 +2391,18 @@ function NewProductPageInner() {
         // any AI re-generation. hookPhrase is the canonical column (Naver register).
         hookPhrase: seoHook.trim() || undefined,
         asPhone, asGuide,
+        // SEED_ROUNDTRIP_2026-12-09 — this publish-save path built its payload
+        // inline and silently omitted these, so publishing dropped the shipping
+        // template link (prod: 7/7 published products had none), the return-care
+        // flag, unit price and importer. Same values productFormSerialize sends.
+        shipping_template_id: selectedTemplateId || undefined,
+        return_care_enabled: returnCareEnabled,
+        importer_name: importerName.trim() ? importerName.trim().slice(0, 100) : null,
+        ...(sellerCode.trim() ? { sku: sellerCode.trim() } : {}),
+        unit_price_yn: unitPriceYn,
+        unit_total_capacity: unitPriceYn && unitTotalCapacity !== '' ? Number(unitTotalCapacity) : null,
+        unit_capacity:       unitPriceYn && unitCapacity       !== '' ? Number(unitCapacity)       : null,
+        unit_indication_unit: unitPriceYn && unitIndicationUnit ? unitIndicationUnit : null,
         // Persist options to BOTH stores (crawl-option-mapper) so the Naver
         // register below sees a populated product_options row.
         ...(buildOptionsPayload() ?? {}),
@@ -2538,7 +2574,9 @@ const handleGenerate = async () => {
       ...optionFields,
       // Images
       mainImage: mainImage || '',
-      additionalImages: additionalImages || '',
+      // EXCEL_ADDITIONAL_IMAGES_NEWLINE_2026-12-09 — form state is comma-joined;
+      // Naver requires newline separation (sink also normalizes, see gallery-images).
+      additionalImages: additionalImagesArr.join('\n'),
       // Content — IMAGE-SPLIT (#163): the Excel 상세설명 column maps from
       // description, so embed every 상세페이지 image (and the legacy single
       // detail_image_url) as <img> tags, newest-first, so the operator's
@@ -3836,11 +3874,23 @@ const handleGenerate = async () => {
                   <button
                     type="button"
                     onClick={() => {
+                      // OPTION_TEXT_RULES_2026-12-09 — Naver rejects \ * ? " < > in
+                      // seller text (official template); fix them here, before the
+                      // rows exist, and tell the seller exactly what changed.
+                      const fixedChars = new Set<string>();
                       const groups = optionNames.map((name, ni) => ({
-                        name,
-                        values: optionValueInputs[ni].split(',').map(v => v.trim()).filter(Boolean),
+                        name: sanitizeOptionName(name),
+                        values: optionValueInputs[ni].split(',').map(v => {
+                          const issue = inspectOptionValue(v);
+                          issue?.chars.forEach(c => fixedChars.add(c));
+                          return sanitizeOptionValue(v);
+                        }).filter(Boolean),
                       })).filter(g => g.name && g.values.length);
                       if (!groups.length) return;
+                      if (fixedChars.size > 0) {
+                        setOptionValueInputs(prev => prev.map((raw, ni) => (raw ?? '').split(',').map(v => sanitizeOptionValue(v)).filter(Boolean).join(',')));
+                        toast(`네이버 등록불가 문자(${[...fixedChars].join(' ')})를 옵션값에서 정리했어요`, { icon: null, duration: 5000 });
+                      }
                       if (optionType === 'COMBINATION') {
                         // Cross-product NxMxL (display: 'val1/val2/val3')
                         let combos: string[][] = [[]];
@@ -4670,8 +4720,7 @@ const handleGenerate = async () => {
                             </span>
                           )}
                           <span style={{ fontSize: 10, color: '#6b7280' }}>
-                            {selectedShippingTemplate.shippingFeeType === '4' || selectedShippingTemplate.shippingFeeType === '무료' ? '무료' :
-                             selectedShippingTemplate.shippingFeeType === '3' || selectedShippingTemplate.shippingFeeType === '조건부 무료' ? '조건부 무료' : '유료'}
+                            {SHIPPING_FEE_KIND_LABEL[deriveShippingFeeKind({ shippingType: selectedShippingTemplate.shippingFeeType, shippingFee: selectedShippingTemplate.shippingFee, freeThreshold: selectedShippingTemplate.freeThreshold })]}
                             {selectedShippingTemplate.shippingFee ? ` · ${Number(selectedShippingTemplate.shippingFee).toLocaleString()}원` : ''}
                           </span>
                         </div>
@@ -4930,26 +4979,10 @@ const handleGenerate = async () => {
             open={shippingModalOpen}
             onClose={() => setShippingModalOpen(false)}
             supplierId={selectedSupplierId || undefined}
-            onSelect={(t) => {
-              setSelectedShippingTemplate(t);
-              setSelectedTemplateId(t.id);
-
-              setBasicDeliveryFee(String(t.shippingFee));
-              setReturnFee(String(t.returnFee));
-              setExchangeFee(String(t.exchangeFee));
-              setCourierCode(t.courierCode);
-
-  const feeType =
-    Number(t.shippingFeeType) === 3 ? '무료' :
-    Number(t.shippingFeeType) === 2 ? '조건부 무료' :
-    '유료';
-  setDeliveryFeeType(feeType);
-
-  if (Number(t.shippingFeeType) === 2) {
-    setConditionalFreeAmount(String(t.freeThreshold ?? 0));
-  }
-}}
-
+            onSelect={(t) => applyShippingTemplate(t)}
+            // 2026-12-09 — an edit saved inside the modal re-applies to this form
+            // when it is the template currently selected here.
+            onTemplateSaved={(t) => { if (t?.id && t.id === selectedTemplateId) applyShippingTemplate(t); }}
           />
 
         {/* NAVER-PARTIAL-SYNC (2026-08-11, 설계 §3-B) — "네이버에도 반영" dryRun
@@ -5184,32 +5217,7 @@ const handleGenerate = async () => {
                         const created = await res.json();
                         if (created.success && created.template) {
                           const t = created.template;
-                          setSelectedShippingTemplate({
-                            id: t.id, name: t.name,
-                            naverTemplateNo: t.naverTemplateNo ?? null,
-                            memo: t.memo ?? null,
-                            platformCode: t.platformCode ?? null,
-                            supplierCode: t.supplierCode ?? null,
-                            active: t.active ?? true,
-                            shippingFee: t.shippingFee,
-                            shippingFeeType: String(t.shippingType),
-                            freeThreshold: t.freeThreshold ?? null,
-                            returnFee: t.returnFee,
-                            exchangeFee: t.exchangeFee,
-                            courierCode: t.courierCode,
-                          });
-                          setSelectedTemplateId(t.id);
-                          setBasicDeliveryFee(String(t.shippingFee));
-                          setReturnFee(String(t.returnFee));
-                          setExchangeFee(String(t.exchangeFee));
-                          setCourierCode(t.courierCode);
-                          const feeType =
-                            t.shippingType === 4 ? '무료' :
-                            t.shippingType === 3 ? '조건부 무료' : '유료';
-                          setDeliveryFeeType(feeType);
-                          if (t.shippingType === 3 && t.freeThreshold) {
-                            setConditionalFreeAmount(String(t.freeThreshold));
-                          }
+                          applyShippingTemplate(t);
                         }
                       } catch { /* ignore */ } finally {
                         setShowTemplateCreateModal(false);

@@ -42,6 +42,10 @@ export interface ProductFormValues {
   // Product 컬럼이라 백엔드(PUT sanitize)는 이미 받을 준비가 됨. crawlProductNo가
   // prefill로 들어오면(prefill-schema) 이 필드에 실려 저장까지 영속화된다.
   supplierProductCode: string; // → supplier_product_code (inventory tracking link)
+  // SEED_ROUNDTRIP_2026-12-09 — 수입사명. Real column importer_name existed but no
+  // save path wrote it (only the Excel row carried it), so it vanished on re-open
+  // and the Naver register fell back to manufacturer/store name.
+  importerName: string;         // → importer_name
 }
 
 /**
@@ -77,6 +81,7 @@ export function productFormSerialize(v: ProductFormValues): Record<string, unkno
     // (PUT is PATCH-style: an omitted key is left untouched — see route.ts).
     ...(v.supplierProductCode.trim() ? { supplier_product_code: v.supplierProductCode.trim() } : {}),
     ...(v.sku.trim() ? { sku: v.sku.trim() } : {}),
+    importer_name: v.importerName.trim() ? v.importerName.trim().slice(0, 100) : null,
   };
 }
 
@@ -99,6 +104,7 @@ export interface ProductFormSetters {
   setReturnCareEnabled: (b: boolean) => void;
   setSellerCode: (s: string) => void;
   setSupplierProductCode: (s: string) => void;
+  setImporterName: (s: string) => void;
 }
 
 /**
@@ -134,4 +140,5 @@ export function productFormHydrate(
   // SUPPLIER_CODE_ROUNDTRIP_2026-09-10 — restore the supplier product code so
   // re-opening an already-code-linked product shows it (and re-saving keeps it).
   if (dto.supplier_product_code) s.setSupplierProductCode(String(dto.supplier_product_code));
+  if (typeof dto.importer_name === 'string') s.setImporterName(dto.importer_name);
 }

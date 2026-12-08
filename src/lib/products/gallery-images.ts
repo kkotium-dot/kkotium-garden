@@ -68,3 +68,16 @@ export function resolveAdditionalImages(product: GallerySource | null | undefine
   }
   return out;
 }
+
+/**
+ * EXCEL_ADDITIONAL_IMAGES_NEWLINE_2026-12-09 — the ONE formatter for the Naver
+ * bulk-upload "추가이미지" cell. Official template (ExcelSaveTemplate_20260324,
+ * column X guide row): "각각의 추가이미지는 줄바꿈(엔터)으로 구분", max 9.
+ * Accepts any shape a caller may hold (string[] / comma- or newline-joined
+ * string) and always emits newline-separated, deduped, capped output, so a
+ * comma-joined form string can never reach the sheet again regardless of
+ * which export path built the row.
+ */
+export function formatAdditionalImagesCell(value: unknown, mainImage?: string): string {
+  return resolveAdditionalImages({ images: value, mainImage }).join('\n');
+}

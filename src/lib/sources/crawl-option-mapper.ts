@@ -17,6 +17,7 @@
 // filled — filling only one yields "gate GREEN but options missing at publish".
 
 import type { CrawledOption } from './source-adapter';
+import { sanitizeOptionValue, sanitizeOptionName } from '@/lib/naver/option-text-rules';
 
 /**
  * Default option-axis label. Domeggook's selectOpt only carries option VALUE
@@ -62,7 +63,7 @@ export interface ProductOptionsRow {
     values: string[];
     stock: number;
     price: number;
-    status: 'ON_SALE';
+    status: 'ON_SALE' | 'SOLD_OUT' | 'HIDDEN';
   }>;
 }
 
@@ -82,7 +83,9 @@ export function normalizeCrawlOptions(raw: unknown): CrawledOption[] {
   for (const r of raw) {
     if (!r || typeof r !== 'object') continue;
     const o = r as Record<string, unknown>;
-    const name = typeof o.name === 'string' ? o.name.trim() : '';
+    // OPTION_TEXT_RULES_2026-12-09 — every saved option value passes the Naver
+    // forbidden-char/delimiter rule here (single sink for POST + PUT saves).
+    const name = typeof o.name === 'string' ? sanitizeOptionValue(o.name) : '';
     if (!name) continue;
     const qty = Number(o.qty);
     const addPrice = Number(o.addPrice);
@@ -90,6 +93,8 @@ export function normalizeCrawlOptions(raw: unknown): CrawledOption[] {
       name,
       qty: Number.isFinite(qty) ? qty : DEFAULT_OPTION_STOCK,
       addPrice: Number.isFinite(addPrice) ? addPrice : 0,
+      // 2026-12-09 — keep the seller's 판매중/품절/숨김 choice (was always reset to ON_SALE).
+      ...(o.status === 'SOLD_OUT' || o.status === 'HIDDEN' ? { status: o.status as 'SOLD_OUT' | 'HIDDEN' } : {}),
     });
   }
   return out;
@@ -115,7 +120,7 @@ export function mapCrawlOptions(
   const options = normalizeCrawlOptions(raw);
   if (options.length === 0) return null;
 
-  const axis = axisName.trim() || DEFAULT_OPTION_AXIS;
+  const axis = sanitizeOptionName(axisName) || DEFAULT_OPTION_AXIS;
   const naverType = optionType === 'SINGLE' ? SINGLE_OPTION_TYPE : COMBINATION_OPTION_TYPE;
 
   return {
@@ -138,7 +143,7 @@ export function mapCrawlOptions(
         values: [o.name],
         stock: o.qty ?? DEFAULT_OPTION_STOCK,
         price: o.addPrice ?? 0,
-        status: 'ON_SALE',
+        status: o.status ?? 'ON_SALE',
       })),
     },
   };

@@ -8,6 +8,7 @@
 // ============================================================================
 
 import type { NaverProductData } from './../excel/naverExcel.types';
+import { formatAdditionalImagesCell } from '@/lib/products/gallery-images';
 
 // - 옵션가/옵션재고: 첫번째 옵션값 기준, 콤마로 구분(네이버 "조합형 옵션가
 //   등록 시 주의사항" 규격 — 첫 옵션값에 조합되는 전체에 동일 가격/재고 적용)
@@ -62,9 +63,8 @@ export function toNaverProduct(p: any): NaverProductData {
     // 아예 안 실렸다(빈 값이 되는 게 아니라 완전 누락) — 콤마 결함이
     // 아니라 필드명 오타였다. 네이버 공식 규격(ExcelSaveTemplate 5행)대로
     // 줄바꿈(\n)으로 조인.
-    additionalImages:  Array.isArray(p.images) && p.images.length > 0
-      ? p.images.join('\n')
-      : undefined,
+    // 2026-12-09 — single authority (legacy additionalImages fallback, dedupe, cap 9).
+    additionalImages:  formatAdditionalImagesCell(p.images ?? p.additionalImages, p.mainImage) || undefined,
     description:       p.aiGeneratedDesc ?? p.description ?? p.name ?? '',
     brand:             p.brand ?? undefined,
     manufacturer:      p.manufacturer ?? undefined,

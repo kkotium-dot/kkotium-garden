@@ -199,6 +199,9 @@ export async function GET(
         // 100 (Product has no stock column to hydrate from).
         product_options: true,
         inventorySnapshots: { orderBy: { polledAt: 'desc' }, take: 1, select: { qty: true } },
+        // SEED_ROUNDTRIP_2026-12-09 — the edit loader needs the linked template's
+        // values to re-apply it (only the id was restored before).
+        shipping_templates: true,
       },
     });
     if (!product) {

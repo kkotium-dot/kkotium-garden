@@ -1,7 +1,9 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
+import { toast } from 'react-hot-toast';
 import { X, Check, Truck, Trash2, Plus, Pencil } from 'lucide-react';
 import { PlatformPicker, SupplierPicker } from '@/components/ui/PlatformSupplierPicker';
+import { deriveShippingFeeKind, kindFromLegacySelect, normalizeShippingWrite, shippingFeeKindLabel, SHIPPING_TYPE_CODE } from '@/lib/shipping/shipping-fee-kind';
 
 export interface ShippingTemplateItem {
   id: string;
@@ -26,11 +28,16 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onSelect: (template: ShippingTemplateItem) => void;
+  /** Called with the saved DB row after a successful add/edit. */
+  onTemplateSaved?: (template: any) => void;
   supplierId?: string;
 }
 
 // Shipping type numeric codes from DB
-const SHIPPING_TYPE_LABELS: Record<number, string> = { 1: '유료', 2: '조건부 무료', 3: '무료' };
+// SHIPPING_FEE_KIND_2026-12-09 — canonical codes (1 유료 / 3 조건부 무료 / 4 무료),
+// shared with the 배송 레시피 page. The old modal-only table (2=조건부, 3=무료)
+// made every edit here read back as a different fee kind elsewhere.
+const SHIPPING_TYPE_LABELS: Record<number, string> = { 1: '유료', 3: '조건부 무료', 4: '무료' };
 
 // Build template name prefix per confirmed convention:
 // Case A (platform + supplier): {PLAT}_{ABBR}_{TYPE}_{CONDITION}  -> DMM_HV_유료_3000
@@ -48,7 +55,7 @@ function buildTemplateName(
   // Condition segment
   let condition = '';
   if (typeNum === 1) condition = shippingFee ? shippingFee : '';
-  else if (typeNum === 2) condition = freeThreshold ? `${Number(freeThreshold) >= 10000 ? Math.floor(Number(freeThreshold)/10000)+'만이상' : freeThreshold}` : '';
+  else if (typeNum === 3) condition = freeThreshold ? `${Number(freeThreshold) >= 10000 ? Math.floor(Number(freeThreshold)/10000)+'만이상' : freeThreshold}` : '';
 
   const parts: string[] = [];
   if (platCode && platCode !== 'ALL') parts.push(platCode.toUpperCase());
@@ -71,7 +78,7 @@ function buildIdentifierCode(platCode: string, supplierAbbr: string, courierCode
   return parts.join('-').toLowerCase();
 }
 
-export function ShippingTemplateModal({ open, onClose, onSelect, supplierId }: Props) {
+export function ShippingTemplateModal({ open, onClose, onSelect, onTemplateSaved, supplierId }: Props) {
   const [templates, setTemplates] = useState<ShippingTemplateItem[]>([]);
   const [platforms, setPlatforms] = useState<Platform[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -195,9 +202,11 @@ export function ShippingTemplateModal({ open, onClose, onSelect, supplierId }: P
         platformCode: selPlatCode || null,
         supplierCode: sup?.code || null,
         supplierId: selSupplierId || null,
-        shippingFee: Number(newShippingFee) || 3000,
-        shippingType: Number(newShippingType) || 1,
-        freeThreshold: newFreeThreshold ? Number(newFreeThreshold) : null,
+        ...normalizeShippingWrite(
+          kindFromLegacySelect(newShippingType, 'recipe'),
+          Number(newShippingFee) || 3000,
+          newFreeThreshold ? Number(newFreeThreshold) : null,
+        ),
         returnFee: Number(newReturnFee) || 6000,
         exchangeFee: Number(newExchangeFee) || 6000,
         courierCode: newCourierCode || 'CJGLS',
@@ -205,11 +214,21 @@ export function ShippingTemplateModal({ open, onClose, onSelect, supplierId }: P
 
       const url = editId ? `/api/shipping-templates/${editId}` : '/api/shipping-templates';
       const method = editId ? 'PATCH' : 'POST';
-      await fetch(url, {
+      // 2026-12-09 — the response used to be ignored, so a failed save looked
+      // like success. Surface failures and hand the saved row to the parent so
+      // a form that has this template selected re-applies the edited values.
+      const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        toast.error(data?.error ?? '배송 레시피 저장에 실패했어요');
+        return;
+      }
+      toast.success(editId ? '배송 레시피를 수정했어요' : '배송 레시피를 추가했어요');
+      if (data.template) onTemplateSaved?.(data.template);
       resetForm();
       fetchAll();
     } finally {
@@ -223,6 +242,9 @@ export function ShippingTemplateModal({ open, onClose, onSelect, supplierId }: P
     setNameOverridden(true);
     setNewName(t.name);
     setSelPlatCode(t.platformCode ?? '');
+    // 2026-12-09 — keep the supplier link on edit (PATCH now honors supplierId;
+    // leaving this blank would clear the template's supplier).
+    setSelSupplierId(t.supplierId ?? '');
     setNewCode(t.naverTemplateNo ?? '');
     setNewMemo(t.memo ?? '');
     setNewShippingFee(String(t.shippingFee));
@@ -230,7 +252,8 @@ export function ShippingTemplateModal({ open, onClose, onSelect, supplierId }: P
     setNewExchangeFee(String(t.exchangeFee));
     setNewFreeThreshold(t.freeThreshold ? String(t.freeThreshold) : '');
     setNewCourierCode(t.courierCode);
-    setNewShippingType(t.shippingFeeType ? t.shippingFeeType : '1');
+    // Derive from money fields so rows saved under the old modal table open correctly.
+    setNewShippingType(String(SHIPPING_TYPE_CODE[deriveShippingFeeKind({ shippingType: t.shippingFeeType, shippingFee: t.shippingFee, freeThreshold: t.freeThreshold })]));
   };
 
   if (!open) return null;
@@ -307,7 +330,7 @@ export function ShippingTemplateModal({ open, onClose, onSelect, supplierId }: P
                           <span className="text-xs text-blue-500 font-mono bg-blue-50 px-1.5 py-0.5 rounded">No.{t.naverTemplateNo}</span>
                         )}
                         <span className="text-xs text-gray-400">
-                          {SHIPPING_TYPE_LABELS[Number(t.shippingFeeType)] ?? '유료'} {Number(t.shippingFee).toLocaleString()}원
+                          {shippingFeeKindLabel({ shippingType: t.shippingFeeType, shippingFee: t.shippingFee, freeThreshold: t.freeThreshold })} {Number(t.shippingFee).toLocaleString()}원
                         </span>
                         {t.memo && <span className="text-xs text-gray-400 truncate max-w-[120px]">{t.memo}</span>}
                       </div>
@@ -384,8 +407,8 @@ export function ShippingTemplateModal({ open, onClose, onSelect, supplierId }: P
                 <label className="text-xs font-medium text-gray-600 block mb-1">배송유형 *</label>
                 <select className={sel} value={newShippingType} onChange={e => setNewShippingType(e.target.value)}>
                   <option value="1">유료</option>
-                  <option value="2">조건부 무료</option>
-                  <option value="3">무료</option>
+                  <option value="3">조건부 무료</option>
+                  <option value="4">무료</option>
                 </select>
               </div>
               <div>
@@ -393,7 +416,7 @@ export function ShippingTemplateModal({ open, onClose, onSelect, supplierId }: P
                 <input className={inp} type="number" value={newShippingFee}
                   onChange={e => setNewShippingFee(e.target.value)} />
               </div>
-              {newShippingType === '2' && (
+              {newShippingType === '3' && (
                 <div className="col-span-2">
                   <label className="text-xs font-medium text-gray-600 block mb-1">무료조건 금액 (원)</label>
                   <input className={inp} type="number" placeholder="예) 30000 (3만원 이상 무료)"
