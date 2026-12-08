@@ -22,3 +22,11 @@ extensions/ 는 절대 스테이징 금지(git add 파일 지정). JSX 이모지
 ## 대표님 결정 대기(코드 착수 금지)
 - 할인·리뷰포인트·무이자할부·구매평노출 저장용 컬럼(customer_benefit Json) 추가 + 네이버 발행 customerBenefit 전송.
 - 배송 템플릿 DMM_JCB_무료: 이름은 무료·메모는 "3만원 이상 무료"인데 배송비 3000/무료기준 없음 → 실제 정책 확인 후 데이터 정정.
+
+## 갱신(같은 날, 60fe776) — Studio V8 프로토타입 반영
+- 판정 문서: docs/design/STUDIO_V8_PROTOTYPE_REVIEW_2026-12-09.md (채택/수정/불채택 표). Gemini 핸드오프의 docs/01_~03_ 신설,
+  imagen3 엔진, PRIMARY/SECONDARY 키, prompt_palettes 신설, Zustand, 750/1000 미리보기, 4단계 스테퍼는 불채택/수정 — 이 문서를 따른다.
+- 작업 B(2-B)에 추가: 섹션 카드 인라인 편집 + 위/아래 이동, 860/390 듀얼 미리보기, Track B "외부 배너 삽입" = detail_images 배열 위치 삽입,
+  Track C 컨셉 기획서 텍스트 복사(쓰기 없음), 훅 카피 3안 칩(기존 훅 생성 재사용). 3단 레이아웃(약 20:55:25), 1024px 미만 Drawer.
+- 대표 썸네일→상세 1섹션은 자동 덮어쓰기 금지, "첫 컷으로 쓰기" 제안 버튼만.
+- #75 완료: customer_benefit은 씨앗심기 소관 — 작업실은 읽지 않는다.
