@@ -103,6 +103,17 @@ async function applyNaverStateDefense(
       }
     }
 
+    // customerBenefit (2026-12-09) — instant discount / review point policies set
+    // in Smart Store Center or via Excel upload. The app payload never builds
+    // this block, and v2 PUT is a FULL REPLACE, so without this an app update
+    // silently removed the seller's discount and review points. Carry the live
+    // Naver value through unchanged whenever the payload has none.
+    const origin = payload.originProduct as unknown as Record<string, unknown>;
+    if (!origin.customerBenefit && curOrigin?.customerBenefit && typeof curOrigin.customerBenefit === 'object') {
+      origin.customerBenefit = curOrigin.customerBenefit;
+      notes.push('customerBenefit=preserved');
+    }
+
     // leafCategoryId (2026-08-12 확장) — DB-built 값이 네이버 8자리 리프코드 형식이
     // 아니면(초기버전 import 공백 포함) 네이버 현재 카테고리로 대체.
     const curLeafCategoryId = typeof curOrigin?.leafCategoryId === 'string'
