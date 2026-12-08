@@ -13,6 +13,7 @@ import {
 import { toast } from 'react-hot-toast';
 import { deriveShippingFeeKind, SHIPPING_FEE_KIND_LABEL, SHIPPING_TYPE_CODE } from '@/lib/shipping/shipping-fee-kind';
 import { sanitizeOptionValue, sanitizeOptionName, inspectOptionValue } from '@/lib/naver/option-text-rules';
+import { normalizeCustomerBenefit, unitToForm, type CustomerBenefit } from '@/lib/products/customer-benefit';
 // NAME-DIAG-1 (#151): the legacy product-name-checker readout + NameRulesPanel
 // are superseded by the unified ProductNameDiagnostics live panel below.
 import { OverflowMenu, StatusBadge, NumberInput } from '@/components/common';
@@ -800,6 +801,10 @@ function NewProductPageInner() {
   const [photoReviewPoint, setPhotoReviewPoint] = useState('500');
   const [installmentMonths, setInstallmentMonths] = useState('0');
   const [reviewVisible, setReviewVisible] = useState('Y');
+  // CUSTOMER_BENEFIT_2026-12-09 — one builder for every save path.
+  const currentBenefit = (): CustomerBenefit => normalizeCustomerBenefit({
+    discountValue, discountUnit, textReviewPoint, photoReviewPoint, installmentMonths, reviewVisible,
+  });
   // E-4: Return Care toggle
   const [returnCareEnabled, setReturnCareEnabled] = useState(false);
   // Store settings — free shipping threshold from /settings/store
@@ -1471,6 +1476,14 @@ function NewProductPageInner() {
           setAdditionalImages, setDetailImages, setDetailImageUrl, setDescription,
           setAsPhone, setAsGuide, setSelectedTemplateId, setReturnCareEnabled,
           setSellerCode, setSupplierProductCode, setImporterName,
+          setCustomerBenefit: (b: CustomerBenefit) => {
+            setDiscountValue(b.discountValue !== null ? String(b.discountValue) : '');
+            setDiscountUnit(unitToForm(b.discountUnit));
+            setTextReviewPoint(String(b.textReviewPoint));
+            setPhotoReviewPoint(String(b.photoReviewPoint));
+            setInstallmentMonths(String(b.installmentMonths));
+            setReviewVisible(b.reviewVisible);
+          },
         });
         // SEED_ROUNDTRIP_2026-12-09 — re-apply the linked shipping template (card +
         // fee fields), not just its id; before this the card showed empty on re-open.
@@ -2092,6 +2105,7 @@ function NewProductPageInner() {
         sku: sellerCode,
         supplierProductCode,  // SUPPLIER_CODE_ROUNDTRIP_2026-09-10
         importerName,         // SEED_ROUNDTRIP_2026-12-09
+        customerBenefit: currentBenefit(), // CUSTOMER_BENEFIT_2026-12-09
       };
       const promoted = opts.promote && validatedPass;
       // promote → READY; explicit non-promote save → DRAFT; silent autosave omits
@@ -2190,6 +2204,7 @@ function NewProductPageInner() {
     mainImage, additionalImages, detailImages, detailImageUrl, description,
     aiKeywords, seoTags, seoHook, asPhone, asGuide,
     selectedTemplateId, returnCareEnabled, sellerCode, importerName,
+    discountValue, discountUnit, textReviewPoint, photoReviewPoint, installmentMonths, reviewVisible,
     optionType, optionRows, directOptionNames,
   }), [
     productName, price, supplierPrice, selectedSupplierId,
@@ -2197,6 +2212,7 @@ function NewProductPageInner() {
     mainImage, additionalImages, detailImages, detailImageUrl, description,
     aiKeywords, seoTags, seoHook, asPhone, asGuide,
     selectedTemplateId, returnCareEnabled, sellerCode, importerName,
+    discountValue, discountUnit, textReviewPoint, photoReviewPoint, installmentMonths, reviewVisible,
     optionType, optionRows, directOptionNames,
   ]);
 
@@ -2398,6 +2414,7 @@ function NewProductPageInner() {
         shipping_template_id: selectedTemplateId || undefined,
         return_care_enabled: returnCareEnabled,
         importer_name: importerName.trim() ? importerName.trim().slice(0, 100) : null,
+        customer_benefit: currentBenefit(),
         ...(sellerCode.trim() ? { sku: sellerCode.trim() } : {}),
         unit_price_yn: unitPriceYn,
         unit_total_capacity: unitPriceYn && unitTotalCapacity !== '' ? Number(unitTotalCapacity) : null,
@@ -2663,6 +2680,9 @@ const handleGenerate = async () => {
       description: description || undefined,
       shipping_template_id: selectedTemplateId || undefined,
       return_care_enabled: returnCareEnabled,
+      // 2026-12-09 — same drift-prone fields as the other two save paths.
+      importer_name: importerName.trim() ? importerName.trim().slice(0, 100) : null,
+      customer_benefit: currentBenefit(),
       // CRAWL_PREFILL_GAP_HANDOFF_2026-09-10 — supplierProductCode must reach
       // the DB for the crawlProductNo auto-link to actually turn on tracking.
       supplier_product_code: supplierProductCode.trim() || undefined,

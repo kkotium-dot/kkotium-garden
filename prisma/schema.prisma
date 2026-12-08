@@ -231,6 +231,9 @@ model Product {
   category_id             String?
   origin_id               String?
   importer_name           String?           @db.VarChar(100)
+  // 2026-12-09 — seed-planting benefit settings (discount / review points /
+  // installment / review visibility). See src/lib/products/customer-benefit.ts.
+  customer_benefit        Json?             @map("customer_benefit")
   instant_discount        Decimal?          @db.Decimal(10, 2)
   shipping_method         String?           @default("parcel") @db.VarChar(50)
   shipping_fee_type       String?           @default("paid") @db.VarChar(50)
