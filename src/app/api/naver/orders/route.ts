@@ -92,6 +92,8 @@ async function matchOrderOptionSubstitute(
 }
 
 export const dynamic = 'force-dynamic';
+// Longer backfill windows (e.g. hours=720 -> 32 Naver calls) need more than the default.
+export const maxDuration = 60;
 
 // Order statuses that mean the customer actually paid at some point.
 const SOLD_STATUSES = ['PAID', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'EXCHANGED', 'RETURNED', 'RETURN_REQUESTED'];
@@ -152,7 +154,10 @@ const CLAIM_REASON_MAP: Record<string, string> = {
   OTHER:                 '기타',
 };
 
-const toKST = (d: Date) => d.toISOString().replace('Z', '+09:00');
+// ORDER_WINDOW_KST_FIX_2026-12-09 — the old version relabelled the UTC clock
+// as +09:00 without shifting it, so every query window ended 9 hours in the
+// past (the most recent 9h of order changes waited for the next run).
+const toKST = (d: Date) => new Date(d.getTime() + 9 * 3_600_000).toISOString().replace('Z', '+09:00');
 
 // §4-B — 창(window) 사이 겹침(overlap)로 상태 전이 경계 유실 방지.
 // last-changed-statuses 는 창의 시작·끝 시각에 정확히 걸친 이벤트를 하나의 창에서만

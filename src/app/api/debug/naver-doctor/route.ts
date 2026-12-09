@@ -25,7 +25,8 @@ const NAVER_AUTH = `${NAVER_BASE}/v1/oauth2/token`;
 const sha8 = (s: string) =>
   crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
 
-const toKST = (d: Date) => d.toISOString().replace('Z', '+09:00');
+// ORDER_WINDOW_KST_FIX_2026-12-09 — shift the clock to KST before labelling it +09:00.
+const toKST = (d: Date) => new Date(d.getTime() + 9 * 3_600_000).toISOString().replace('Z', '+09:00');
 
 interface CheckResult {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

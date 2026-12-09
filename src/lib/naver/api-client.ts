@@ -980,7 +980,8 @@ export async function getTodayOrderSummary(): Promise<{
   const now   = new Date();
   const kstOffset = 9 * 60 * 60 * 1000;
   const todayKST  = new Date(Math.floor((now.getTime() + kstOffset) / 86400000) * 86400000 - kstOffset);
-  const fmt = (d: Date) => d.toISOString().replace('Z', '+09:00');
+  // ORDER_WINDOW_KST_FIX_2026-12-09 — shift the clock to KST before labelling it +09:00.
+  const fmt = (d: Date) => new Date(d.getTime() + kstOffset).toISOString().replace('Z', '+09:00');
 
   try {
     const data = await getOrders({
