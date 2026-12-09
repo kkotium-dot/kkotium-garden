@@ -40,3 +40,12 @@ extensions/ 는 절대 스테이징 금지(git add 파일 지정). JSX 이모지
 - 네이버 API 정상(IP 220.126.21.77 등록). 2-A(SE ONE 상세 보존)·할인/리뷰포인트 동기화 완료 — 작업 A·B와 파일 겹침 없음.
 - 2-B에서 "상세 저장 후 네이버 반영" 버튼을 만들 경우: /api/naver/products/update 는 SE ONE 상세를 기본 보존하므로,
   앱 상세로 바꾸려면 셀러가 명시적으로 고르게 하고 replaceDetail:true 를 보낸다(기본값 false 유지). 실제 반영(confirm:true)은 대표님 GO 없이 테스트 금지.
+
+## 작업 C (신규, D-LINK-1 A안) — 꽃밭 돌보기 "손볼 상품" 예외 중심 화면
+- 배경·구조: docs/design/CARE_COVERAGE_PLAN_2026-12-09.md "결정" 절. 네이버 395개 전 상품이 앱에 연동됨(연동 상품 sku=NAVER-<원상품번호>,
+  공급사 미확인은 Supplier code=UNASSIGNED "공급사 확인 필요").
+- 꽃밭 돌보기 기본 탭 = 손볼 상품: 기존 판정 재사용만(zombie-verdict.ts / disposition.ts / source-gone.ts / sales-assets.ts / lifecycle.ts).
+  사유 배지 1개(품절·품절 임박·판매중지·판매금지·공급처 단절·공급사 확인 필요·점수 낮음). 새 판정 로직 금지.
+- 보조 탭: 전체 / 네이버 연동(sku NAVER- 또는 source IMPORTED) / 앱에서 만든. 목록은 기존 페이지네이션(20개) 유지.
+- 대시보드 할 일에 "오늘 손볼 상품 N개" 1줄 + 바로가기.
+- 작업 A·B와 파일 겹침: 없음(꽃밭 돌보기 페이지·대시보드). 순서: A → B → C 또는 C 병렬.
