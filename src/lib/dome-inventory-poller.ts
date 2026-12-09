@@ -39,6 +39,7 @@ import { getAdapter } from '@/lib/sources';
 import { sendDiscord } from '@/lib/discord';
 import { evaluatePriceMovement } from '@/lib/dome-price-analyzer';
 import { evaluateCompetitor } from '@/lib/dome-competitor-tracker';
+import { autoAssignSuppliers } from '@/lib/suppliers/auto-assign';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
 
 // ----------------------------------------------------------------------------
@@ -54,6 +55,10 @@ const MIN_SAMPLE_COUNT = 7; // need 7 days of data for dynamic threshold
 const ROLLING_DAYS = 7;
 const UNTRUSTWORTHY_NO_CHANGE_DAYS = 7;
 const UNTRUSTWORTHY_REMINDER_INTERVAL_DAYS = 30;
+// POLL_SCALE_2026-12-09 — see Step 5 comment.
+const EVAL_CONCURRENCY = 8;
+const COMPETITOR_MAX_PER_RUN = 40;
+const TIME_BUDGET_MS = 48_000; // cron maxDuration is 60s
 
 // ----------------------------------------------------------------------------
 // Types
@@ -75,6 +80,9 @@ interface PollResult {
   // Sprint 6-C: competitor snapshots captured this run
   competitorSnapshotsSaved: number;
   competitorErrors: number;
+  // SUPPLIER_AUTO_ASSIGN_2026-12-09
+  suppliersAssigned: number;
+  suppliersCreated: number;
   errors: string[];
   durationMs: number;
 }
@@ -114,6 +122,8 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     resolvedPriceAlerts: 0,
     competitorSnapshotsSaved: 0,
     competitorErrors: 0,
+    suppliersAssigned: 0,
+    suppliersCreated: 0,
     errors: [],
     durationMs: 0,
   };
@@ -202,13 +212,41 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     result.snapshotsSaved = snapshotRows.length;
   }
 
+  // Step 4b: SUPPLIER_AUTO_ASSIGN_2026-12-09 — attach the real supplier to
+  // imported products still on the UNASSIGNED placeholder, using the seller id
+  // the same bulk call returned. Best-effort: never blocks the poll.
+  try {
+    const hints = allSnapshots
+      .filter((s) => s.sellerId && productByNo.has(s.productNo))
+      .map((s) => ({
+        productId: productByNo.get(s.productNo)!.id,
+        sellerId: s.sellerId as string,
+        sellerName: s.sellerName ?? null,
+      }));
+    const assigned = await autoAssignSuppliers(hints);
+    result.suppliersAssigned = assigned.assignedProducts;
+    result.suppliersCreated = assigned.createdSuppliers;
+    result.errors.push(...assigned.errors);
+  } catch (err) {
+    result.errors.push(`Supplier auto-assign failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
   // Step 5: Process alerts (ACTIVE only)
+  // POLL_SCALE_2026-12-09 — the catalogue grew from ~20 to ~380 tracked
+  // products (D-LINK-1). The old fully sequential loop (alert + price +
+  // competitor search per product) could not finish inside the cron's 60s
+  // limit, so stock profiles (step 6) were never reached. Now:
+  //   - alert + price evaluation run with bounded concurrency
+  //   - a snapshot that could not be read (qty < 0) skips price/competitor
+  //   - competitor search (external quota, non-critical) is rotated: at most
+  //     COMPETITOR_MAX_PER_RUN products per run, and skipped once the time
+  //     budget is spent
   const activeSnapshots = allSnapshots.filter((s) => {
     const meta = productByNo.get(s.productNo);
     return meta && !meta.isDraft;
   });
 
-  for (const snap of activeSnapshots) {
+  await mapPool(activeSnapshots, EVAL_CONCURRENCY, async (snap) => {
     const meta = productByNo.get(snap.productNo)!;
     try {
       const evaluation = await evaluateAlert(meta, snap);
@@ -226,6 +264,8 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
       result.errors.push(`Alert eval failed for ${snap.productNo}: ${msg}`);
     }
 
+    if (snap.qty < 0) return; // nothing to compare for price movement
+
     // Sprint 6-B: price movement analysis on the same snapshot
     try {
       const priceEval = await evaluatePriceMovement(meta, snap);
@@ -237,12 +277,29 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
       const msg = err instanceof Error ? err.message : String(err);
       result.errors.push(`Price eval failed for ${snap.productNo}: ${msg}`);
     }
+  });
 
-    // Sprint 6-C: competitor tracking on the same product (single search call).
-    // Uses adapter.searchItems internally — separate API quota from getItemView.
-    // MULTI_PLATFORM_SUPPLIER_CODE_2026-09-09 — adapter must match this
-    // product's own platform (meta.platformCode), not a single outer-scope
-    // adapter left over from the old DMM-only loop.
+  // Step 6: Update SupplierStockProfile (rolling 7-day) for ALL products (incl DRAFT)
+  await mapPool(products, EVAL_CONCURRENCY, async (meta) => {
+    try {
+      const reminderFired = await updateStockProfile(meta);
+      if (reminderFired) result.untrustworthyReminders += 1;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      result.errors.push(`Profile update failed for ${meta.productNo}: ${msg}`);
+    }
+  });
+
+  // Step 7: Sprint 6-C competitor tracking — rotated subset, budget-guarded.
+  // MULTI_PLATFORM_SUPPLIER_CODE_2026-09-09 — adapter must match this
+  // product's own platform (meta.platformCode).
+  const readable = activeSnapshots.filter((s) => s.qty >= 0);
+  for (const snap of pickRotation(readable, COMPETITOR_MAX_PER_RUN)) {
+    if (Date.now() - startedAt > TIME_BUDGET_MS) {
+      result.errors.push('Competitor tracking stopped: time budget reached');
+      break;
+    }
+    const meta = productByNo.get(snap.productNo)!;
     try {
       const competitorAdapter = getAdapter(meta.platformCode);
       if (competitorAdapter) {
@@ -256,17 +313,6 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
       const msg = err instanceof Error ? err.message : String(err);
       result.errors.push(`Competitor eval failed for ${snap.productNo}: ${msg}`);
       result.competitorErrors += 1;
-    }
-  }
-
-  // Step 6: Update SupplierStockProfile (rolling 7-day) for ALL products (incl DRAFT)
-  for (const meta of products) {
-    try {
-      const reminderFired = await updateStockProfile(meta);
-      if (reminderFired) result.untrustworthyReminders += 1;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      result.errors.push(`Profile update failed for ${meta.productNo}: ${msg}`);
     }
   }
 
@@ -370,6 +416,34 @@ async function loadProductsToPoll(): Promise<ProductMeta[]> {
       // every code stored before 2026-09-09 came from the Domeggook crawl flow.
       platformCode: r.supplier_platform_code ?? 'DMM',
     }));
+}
+
+/**
+ * Run `fn` over `items` with at most `limit` in flight. Order-independent.
+ */
+async function mapPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next;
+      next += 1;
+      await fn(items[i]);
+    }
+  });
+  await Promise.all(workers);
+}
+
+/**
+ * Deterministic daily rotation: a different slice of `size` items each day,
+ * so every product gets competitor coverage over n/size days.
+ */
+function pickRotation<T>(items: T[], size: number): T[] {
+  if (items.length <= size) return items;
+  const day = Math.floor(Date.now() / 86_400_000);
+  const offset = (day * size) % items.length;
+  const out: T[] = [];
+  for (let i = 0; i < size; i += 1) out.push(items[(offset + i) % items.length]);
+  return out;
 }
 
 /**

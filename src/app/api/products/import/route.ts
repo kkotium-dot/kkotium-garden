@@ -297,6 +297,10 @@ export async function POST(request: NextRequest) {
           // Supplier product number recovered from the seller code -> enables
           // inventory polling and source-gone detection for imported listings.
           ...(parsedCode.supplierProductCode ? { supplier_product_code: parsedCode.supplierProductCode } : {}),
+          // The poller routes each product to its platform adapter by this
+          // column (NULL defaults to DMM). An OwnerClan code polled as DMM
+          // reads as "missing" forever and would be falsely flagged source-gone.
+          ...(parsedCode.supplierProductCode && parsedCode.platform ? { supplier_platform_code: parsedCode.platform } : {}),
           userId: defaultUser.id,
           naverProductId: originNo,
           status: mapStatus(op?.statusType),

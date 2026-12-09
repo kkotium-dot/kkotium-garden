@@ -151,6 +151,10 @@ export interface InventorySnapshot {
   status: string;
   /** Sprint 6-B: supplier price captured on the same poll. null when unavailable. */
   supplierPrice?: number | null;
+  /** Seller (supplier) account id on the platform, when the bulk call returns it. */
+  sellerId?: string | null;
+  /** Seller display name (store nick, else company name). */
+  sellerName?: string | null;
   /** When the snapshot was captured. */
   polledAt: Date;
 }

@@ -592,6 +592,8 @@ export class DomemaeAdapter implements SourceAdapter {
       basis?: { no?: string | number; status?: string; minq?: number | string };
       qty?: { inventory?: number | string };
       price?: { supply?: number | string };
+      // Verified live 2026-12-09: multiple=true items carry the full seller block.
+      seller?: { id?: string | number; nick?: string; company?: { name?: string } };
     };
     const raw = (await res.json()) as {
       domeggook?: DomeItem & { item?: DomeItem[] };
@@ -631,12 +633,16 @@ export class DomemaeAdapter implements SourceAdapter {
         supplyRaw === undefined || supplyRaw === null ? null : parseSupplyPrice(supplyRaw);
       // Note: minq is parsed by the poller from a separate getItemDetail call when needed.
       // multiple=true response does not always include basis.minq for performance reasons.
+      const sellerId = it.seller?.id != null ? String(it.seller.id).trim() : '';
+      const sellerName = String(it.seller?.nick || it.seller?.company?.name || '').trim();
       if (no) {
         resultMap.set(no, {
           productNo: no,
           qty: qtyVal,
           status: String(statusVal),
           supplierPrice,
+          sellerId: sellerId || null,
+          sellerName: sellerName || null,
           polledAt,
         });
       }
