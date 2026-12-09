@@ -18,6 +18,7 @@ import { writeLinkFields } from '@/lib/product-link';
 import { NAVER_ORIGIN_CODES, originCodeLabel } from '@/lib/naver/naver-origin-codes';
 import { Prisma } from '@prisma/client';
 import { fromNaverCustomerBenefit } from '@/lib/products/customer-benefit';
+import { parseSellerManagementCode, UNASSIGNED_SUPPLIER } from '@/lib/products/seller-code-parse';
 
 export const dynamic = 'force-dynamic';
 
@@ -164,7 +165,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: '연동할 상품이 없습니다.' }, { status: 400 });
   }
 
-  const defaultSupplier = await prisma.supplier.findFirst();
+  // D-LINK-1 (2026-12-09): imports used to take `supplier.findFirst()` — every
+  // imported listing was silently attributed to the oldest supplier
+  // (gseller2022), poisoning supplier stats, shipping-template defaults and
+  // source tracking. Resolve the real supplier from the seller code when it
+  // carries one; otherwise attach an explicit "supplier to be confirmed"
+  // placeholder that the work queue can surface.
+  const suppliers = await prisma.supplier.findMany({ select: { id: true, abbr: true } });
+  const supplierByAbbr = new Map(suppliers.map((sp) => [sp.abbr.toUpperCase(), sp.id]));
+  const placeholder = await prisma.supplier.upsert({
+    where: { code: UNASSIGNED_SUPPLIER.code },
+    update: {},
+    create: {
+      code: UNASSIGNED_SUPPLIER.code,
+      abbr: UNASSIGNED_SUPPLIER.abbr,
+      // "공급사 확인 필요" (supplier to be confirmed)
+      name: '\uACF5\uAE09\uC0AC \uD655\uC778 \uD544\uC694',
+      platformCode: 'ETC',
+      active: true,
+    },
+    select: { id: true },
+  });
+  const defaultSupplier = placeholder;
   const defaultUser = await prisma.user.findFirst();
   if (!defaultSupplier || !defaultUser) {
     return NextResponse.json(
@@ -229,6 +251,7 @@ export async function POST(request: NextRequest) {
       const { asPhone, asGuide } = pickAfterService(op);
       const naverBrand = pickBrand(op);
       const sellerProductCode = pickSellerCode(op);
+      const parsedCode = parseSellerManagementCode(sellerProductCode);
       const unitPrice = pickUnitPrice(op);
 
       const created = await prisma.product.create({
@@ -238,7 +261,10 @@ export async function POST(request: NextRequest) {
           supplierPrice: 0,      // unknown for an imported listing (no cost basis)
           margin: 0,             // recomputed once a supplier cost is entered
           sku: `NAVER-${originNo}`,
-          supplierId: defaultSupplier.id,
+          supplierId: (parsedCode.supplierAbbr && supplierByAbbr.get(parsedCode.supplierAbbr.toUpperCase())) || defaultSupplier.id,
+          // Supplier product number recovered from the seller code -> enables
+          // inventory polling and source-gone detection for imported listings.
+          ...(parsedCode.supplierProductCode ? { supplier_product_code: parsedCode.supplierProductCode } : {}),
           userId: defaultUser.id,
           naverProductId: originNo,
           status: mapStatus(op?.statusType),
