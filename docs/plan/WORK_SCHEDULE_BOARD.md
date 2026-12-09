@@ -23,7 +23,7 @@
 | 순위 | 작업 | 레인 | 상태 | 수정 파일(write set) | 의존성 |
 |---|---|---|---|---|---|
 | 1 | 12/10 09시 점검 후 '공급사 품절' 184건 대기함 합류 확인 | Desktop | 🟢 READY(내일 09시 이후) | 없음(확인만) | 94d0243 배포(완료) |
-| 2 | 작업 A — #74 다축 옵션 저장 | Code | 🔵 PARALLEL-OK | products/new/page.tsx(옵션 빌더), crawl-option-mapper | 없음 |
+| 2 | 작업 A — #74 다축 옵션 저장 (C 다음 권장) | Code | 🔵 PARALLEL-OK | products/new/page.tsx(옵션 빌더), crawl-option-mapper | 없음 |
 | 3 | 작업 C — '대체상품 찾기' 화면(API 완료: substitute-sources·apply-substitute-source) + 손볼 상품 화면 + 상태 필터 2줄 + '판매중지' 탭 이름 정정 | Code | 🔵 PARALLEL-OK | products/page.tsx, products/out-of-stock/page.tsx(문구 외), 대시보드 위젯 | 판정 엔진은 Desktop 완료분 사용(수정 금지) |
 | 4 | 작업 D — 꿀통 창고 선택 연결/선택 삭제 UI | Code | 🔵 PARALLEL-OK | crawl/page.tsx(미발행 목록) | link-naver API(완료, prefer=naver 기본으로 호출) |
 | 5 | '네이버 상품 가져오기' 매일 자동화(새 상품 자동 연결) | Desktop | 🔵 PARALLEL-OK | cron/daily 또는 신규 cron, import route | 없음 |
