@@ -118,3 +118,14 @@ git status --short   # 각 워크트리에서 실행 — ahead=0이어도 필수
 | DB 반영 | `prisma migrate diff --script` | additive(ADD COLUMN/CREATE)만 직접 실행 |
 | 배포 | `scripts/verify-vercel-deploy.sh` | 로컬 HEAD == origin/main 확인 |
 | 비가역 쓰기 | dryRun 먼저 | 운영자 명시 GO 없이 `--apply`/`confirm:true` 금지 |
+
+## 6. 2026-12-09 추가 패턴 (실측 사례)
+
+### F6. 조용한 성공 — 기록은 '성공', 실제 데이터는 0
+- 사례: 주문 동기화 크론 outcome=ok(46ms) × 2.5개월, 저장 주문 0건(#398).
+- 체크: 크론·배치 완료 보고 전 "최신 데이터 날짜/건수"를 DB에서 확인. 응답의 success 필드까지 본다.
+
+### F7. 조용한 누락 — 묶음 API가 일부(또는 전부)를 말없이 빠뜨림
+- 사례: 도매꾹 multiple=true poison batch(#397). 묶음 실패를 '재고 -1'로 기록해 오판 직전.
+- 체크: 새 외부 API·규모 변화 시 표본 단건 대조. 누락 항목을 '실패'와 '부재'로 구분해 기록.
+

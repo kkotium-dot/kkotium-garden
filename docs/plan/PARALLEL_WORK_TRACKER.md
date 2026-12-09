@@ -3498,3 +3498,10 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 통합설계가 최우선. #60(경쟁사 인사이트)은 대표님이 보내주신
 네이버 개발자센터 API 상태 스크린샷이 "search/**" 항목을 보여줬으나
 이게 정확히 쇼핑검색 API를 포함하는지 추가 확인 필요(대기 중).
+
+## rev206 — 2026-12-09 Desktop 종일 세션: 전 상품 연동·주문 복구·D-SOURCE-1 (2026-12-09)
+- 우선순위·의존성 권위 문서는 `docs/plan/WORK_SCHEDULE_BOARD.md`(오늘 전면 재작성). 최신 인계는 `docs/handoff/CURRENT.md`.
+- 완료(운영 검증): 연동 395/395 · 공급사 자동 매칭 171 · 묶음 조회 근본 수정 · 바로 올리기 정식 경로 · 누락 주문 13건 복구 · 판매 기록 20개 · D-SOURCE-1 대기함 24건 · D-LINK-2 연결.
+- Code 레인 대기: A(#74) → B(스튜디오 2-B), C·D는 병렬. 인계: `docs/handoff/CODE_HANDOFF_2026-12-09.md`.
+- 원칙: PRINCIPLES_LEARNED #397~#405, REPEATED_FAILURE_PATTERNS F6·F7, CORE_WORKING_PRINCIPLES 2026-12-09 종합.
+
