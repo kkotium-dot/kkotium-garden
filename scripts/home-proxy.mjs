@@ -143,6 +143,24 @@ function jsonResponse(res, status, data) {
   res.end(body);
 }
 
+// PUBLIC_IP_REPORT_2026-12-09 (D-IP-2) — report this machine's current public
+// IP on /health so the app can tell the operator exactly which IP to register
+// in Naver Commerce API Center when Naver answers GW.IP_NOT_ALLOWED (home ISP
+// IPs change, e.g. after switching internet providers). Cached 10 minutes.
+let _publicIp = null;
+let _publicIpAt = 0;
+async function getPublicIp() {
+  if (_publicIp && Date.now() - _publicIpAt < 10 * 60_000) return _publicIp;
+  try {
+    const r = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(4000) });
+    if (r.ok) {
+      const ip = (await r.text()).trim();
+      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { _publicIp = ip; _publicIpAt = Date.now(); }
+    }
+  } catch { /* keep the last known value */ }
+  return _publicIp;
+}
+
 const server = http.createServer(async (req, res) => {
   const startTime = Date.now();
   const reqId = Math.random().toString(36).slice(2, 8);
@@ -165,6 +183,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         service: 'kkotium-home-proxy',
         cached_token: !!_cachedToken && Date.now() < _tokenExpiry - 60_000,
+        public_ip: await getPublicIp(),
         uptime_seconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),
       });
