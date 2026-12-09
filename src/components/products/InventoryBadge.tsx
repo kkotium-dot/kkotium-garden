@@ -62,7 +62,20 @@ const DISPOSITION_ICON: Record<Exclude<DispositionAction, 'NONE'>, typeof Unplug
 // count. Never render it as a number — conflates polling failure with a real
 // zero/negative stock (work principle #260). Same treatment for any negative
 // qty defensively, since the sentinel contract could shift.
+// D-SOURCE-1 (2026-12-09): the adapter now distinguishes "removed at the
+// supplier" (not_found) and "supplier stopped selling" (not_on_sale) from a
+// real lookup failure. Those are a known supplier stock-out, not a failure.
+const SUPPLIER_GONE_STATUSES = ['not_found', 'not_on_sale'];
+const SUPPLIER_GONE_LABEL: Record<string, string> = {
+  not_found: '\uACF5\uAE09\uC0AC \uD488\uC808 \u00B7 \uC0C1\uD488 \uB0B4\uB824\uAC10', // supplier out of stock - listing removed
+  not_on_sale: '\uACF5\uAE09\uC0AC \uD310\uB9E4\uC911\uC9C0', // supplier stopped selling
+};
+function isSupplierGone(inv: InventoryBadgeData): boolean {
+  return !!inv.status && SUPPLIER_GONE_STATUSES.includes(inv.status);
+}
+
 function isPollFailure(inv: InventoryBadgeData): boolean {
+  if (isSupplierGone(inv)) return false;
   return inv.qty < 0 || inv.status === 'unknown';
 }
 
@@ -94,6 +107,7 @@ function statusLabel(status: string): string {
   if (status === '\uD310\uB9E4\uC911\uC9C0') return strings.statusBadge.stopped; // 판매중지
   if (status === '\uBE44\uACF5\uAC1C') return strings.statusBadge.hidden;   // 비공개
   if (status === 'unknown') return strings.label.unknownStatus;
+  if (SUPPLIER_GONE_LABEL[status]) return SUPPLIER_GONE_LABEL[status];
   return status;
 }
 

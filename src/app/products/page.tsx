@@ -521,11 +521,12 @@ const STATUS_TARGET_META: Record<StatusPushTarget, { label: string; fg: string; 
   SUSPENSION: { label: '판매중지',  fg: '#9a3412', bg: '#fff7ed', bd: '#fed7aa', icon: PauseCircle },
 };
 
-// 처분 권고(action)를 스토어 상태 반영 target으로 매핑. RESOURCE(대체 소싱)도
-// 즉시 취할 스토어 조치는 판매중지 — URL/리뷰를 보존한 채 공급처만 교체하기 때문(#272).
+// Map a disposition action to a store status target.
+// D-SOURCE-1 (2026-12-09): RESOURCE no longer suggests SUSPENSION — the operator
+// keeps the listing visible and replaces the supplier via the substitute flow.
 function dispositionToStatusTarget(action: DispositionAction): StatusPushTarget | null {
   if (action === 'MARK_OUT_OF_STOCK') return 'OUTOFSTOCK';
-  if (action === 'SUSPEND' || action === 'RESOURCE') return 'SUSPENSION';
+  if (action === 'SUSPEND') return 'SUSPENSION';
   return null; // SALE 복귀·DELETE_SAFE·NONE은 이 탭의 권고 대상이 아님
 }
 

@@ -684,9 +684,12 @@ export class DomemaeAdapter implements SourceAdapter {
     return productNos.map(
       (no) =>
         resultMap.get(no) ?? {
+          // A successful bulk response simply omits listings that no longer
+          // exist (verified 2026-12-09 against single-item calls), so a missing
+          // id here means "removed at the supplier", not "lookup failed".
           productNo: no,
           qty: -1,
-          status: 'unknown',
+          status: INV_STATUS_NOT_FOUND,
           supplierPrice: null,
           polledAt,
         },

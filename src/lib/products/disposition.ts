@@ -122,10 +122,15 @@ export function decideDisposition(p: DispositionInput): DispositionVerdict {
 
   // 1. 소싱 단절 — 확정 신호. 발행 여부·품절일수와 무관하게 최우선(#271 사상).
   //    재매입이 불가능하다는 사실은 다른 어떤 조건으로도 상쇄되지 않는다.
+  //    D-SOURCE-1 (operator decision 2026-12-09): a supplier listing that
+  //    disappeared is NOT hidden from customers and NOT recommended for deletion
+  //    by default. The app flags it as "supplier out of stock" and the action is
+  //    always to find a substitute, then sync the change to the store (or edit
+  //    it in Store Center). Sales-asset data only covers orders the app has
+  //    synced, so "no assets" must not be read as "safe to delete".
+  //    DELETE_SAFE stays in the type for manual cleanup paths only.
   if (p.sourceGone === true) {
-    return hasAssets
-      ? { action: 'RESOURCE', severity: 'critical', hasAssets, daysOutOfStock: days }
-      : { action: 'DELETE_SAFE', severity: 'warn', hasAssets, daysOutOfStock: days };
+    return { action: 'RESOURCE', severity: hasAssets ? 'critical' : 'warn', hasAssets, daysOutOfStock: days };
   }
 
   // 2. 미발행(정원 창고) — 스토어에 없으니 품절 처리·판매중지가 성립하지 않는다.
