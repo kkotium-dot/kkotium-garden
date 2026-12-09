@@ -93,6 +93,36 @@ async function matchOrderOptionSubstitute(
 
 export const dynamic = 'force-dynamic';
 
+// Order statuses that mean the customer actually paid at some point.
+const SOLD_STATUSES = ['PAID', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'EXCHANGED', 'RETURNED', 'RETURN_REQUESTED'];
+
+/**
+ * Recompute salesCount / lastSaleDate for the given Naver origin product numbers
+ * from the local Order table. Returns the number of products updated.
+ */
+async function refreshSalesAssets(originNos: string[]): Promise<number> {
+  if (originNos.length === 0) return 0;
+  const rows = await prisma.order.groupBy({
+    by: ['productId'],
+    where: { productId: { in: originNos }, status: { in: SOLD_STATUSES } },
+    _sum: { quantity: true },
+    _max: { paymentDate: true },
+  });
+  let updated = 0;
+  for (const r of rows) {
+    if (!r.productId) continue;
+    const res = await prisma.product.updateMany({
+      where: { naverProductId: r.productId },
+      data: {
+        salesCount: r._sum.quantity ?? 0,
+        ...(r._max.paymentDate ? { lastSaleDate: r._max.paymentDate } : {}),
+      },
+    });
+    updated += res.count;
+  }
+  return updated;
+}
+
 const STATUS_MAP: Record<string, string> = {
   PAYMENT_WAITING:  'PENDING',
   PAYED:            'PAID',
@@ -237,6 +267,7 @@ export async function GET(request: NextRequest) {
 
     let synced = 0, skipped = 0;
     const orderOptionAlerts: OrderOptionAlert[] = [];
+    const touchedOriginNos = new Set<string>();
 
     for (const item of details) {
       const el      = item as Record<string, unknown>;
@@ -284,6 +315,14 @@ export async function GET(request: NextRequest) {
 
         const totalAmount = Number(productOrder.totalPaymentAmount ?? order.generalPaymentAmount ?? 0);
         const productName = String(productOrder.productName ?? '');
+        // SALES_ASSET_LINK_2026-12-09 — keep the Naver ORIGIN product number on
+        // the order (app Product.naverProductId is the origin number). Without
+        // it no order could be tied to a product, so every product read as
+        // "no sales assets" and the disposition engine recommended DELETE_SAFE
+        // even for listings that had sold. originalProductId = origin no.;
+        // productId = channel no. (fallback only).
+        const naverOriginNo = String(productOrder.originalProductId ?? productOrder.productId ?? '') || null;
+        if (naverOriginNo) touchedOriginNos.add(naverOriginNo);
         const quantity    = Number(productOrder.quantity    ?? 1);
         const paymentDate = order.paymentDate ? new Date(String(order.paymentDate)) : null;
 
@@ -318,6 +357,7 @@ export async function GET(request: NextRequest) {
             shippingAddress,
             shippingZipcode,
             productName,
+            productId:    naverOriginNo,
             quantity,
             claimReason:  claimReason  || null,
             claimDetail:  claimDetail  || null,
@@ -345,6 +385,7 @@ export async function GET(request: NextRequest) {
             shippingAddress,
             shippingZipcode,
             productName,
+            productId:      naverOriginNo,
             quantity,
             claimReason:    claimReason  || null,
             claimDetail:    claimDetail  || null,
@@ -379,6 +420,17 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // SALES_ASSET_LINK_2026-12-09 — refresh the sales-asset signal
+    // (Product.salesCount / lastSaleDate, read by sales-assets.ts) for every
+    // product touched by this sync. Counts orders that were actually paid
+    // (cancelled-before-payment and pending orders excluded). Best-effort.
+    let salesAssetsUpdated = 0;
+    try {
+      salesAssetsUpdated = await refreshSalesAssets(Array.from(touchedOriginNos));
+    } catch (err: unknown) {
+      console.error('[naver/orders] sales asset refresh failed:', err instanceof Error ? err.message : err);
+    }
+
     // B13 — dry-run 기본값(#46 비가역 발송 위험). ORDER_OPTION_ALERT_ENABLED가
     // 명시적으로 'true'일 때만 실제 디스코드 채널로 보낸다. Desktop이 실 주문
     // 필드명을 검증하고 매칭 결과(orderOptionAlerts)가 기대대로 나오는 것을
@@ -406,6 +458,7 @@ export async function GET(request: NextRequest) {
       period:  `${toKST(fromDate)} ~ ${toKST(toDate)}`,
       orderOptionAlerts,
       orderOptionAlertsSent,
+      salesAssetsUpdated,
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
