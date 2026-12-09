@@ -245,6 +245,21 @@ interface OwnerClanItem {
   options?: OwnerClanItemOption[];
 }
 
+// STATUS_VOCAB_2026-12-09 — every consumer (alerts, badges, disposition)
+// compares against the Domeggook vocabulary ('판매중' = on sale). OwnerClan
+// returned its own enum, so a healthy 'available' item read as "not on sale"
+// everywhere. Map to the shared vocabulary at the adapter boundary.
+const OWC_STATUS_MAP: Record<string, string> = {
+  available: '\uD310\uB9E4\uC911',      // on sale
+  soldout: '\uD488\uC808',               // sold out
+  unavailable: 'not_on_sale',
+  discontinued: 'not_found',
+};
+function normalizeOwcStatus(raw: string | undefined): string {
+  if (!raw) return 'unknown';
+  return OWC_STATUS_MAP[raw] ?? raw;
+}
+
 /**
  * OwnerClan's Item has no single stock field — inventory lives per-SKU
  * under options[].quantity (see FIELD_NAME_CORRECTION_2026-09-09 above).
@@ -311,14 +326,34 @@ export class OwnerClanAdapter implements SourceAdapter {
     if (productNos.length === 0) return [];
     const query = `query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key price status options { price quantity } } }`;
     const polledAt = new Date();
-    const data = await fetchGraphQL<{ itemsByKeys: OwnerClanItem[] }>(query, { keys: productNos });
+    let data: { itemsByKeys: OwnerClanItem[] };
+    try {
+      data = await fetchGraphQL<{ itemsByKeys: OwnerClanItem[] }>(query, { keys: productNos });
+    } catch (err) {
+      // POISON_BATCH_2026-12-09 (same root cause as the Domeggook adapter):
+      // one bad key made the whole itemsByKeys call fail, so every product in
+      // the batch read as an error (3 OwnerClan listings on 12-09 21:00). Fall
+      // back to one call per key so a single bad key only affects itself.
+      if (productNos.length === 1) throw err;
+      // Sequential on purpose: parallel single calls were measured to fail
+      // (one of three returned nothing), most likely provider throttling.
+      const parts: InventorySnapshot[] = [];
+      for (const no of productNos) {
+        try {
+          parts.push((await this.getInventory([no]))[0]);
+        } catch {
+          parts.push({ productNo: no, qty: -1, status: 'unknown', supplierPrice: null, polledAt });
+        }
+      }
+      return parts;
+    }
     const byKey = new Map(data.itemsByKeys.map((it) => [it.key, it]));
     return productNos.map((no) => {
       const it = byKey.get(no);
       return {
         productNo: no,
         qty: it ? sumOptionQuantities(it.options) : -1,
-        status: it?.status ?? 'unknown',
+        status: normalizeOwcStatus(it?.status),
         supplierPrice: it?.price ?? null,
         polledAt,
       };
