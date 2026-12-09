@@ -197,6 +197,7 @@ export async function POST(request: NextRequest) {
 
   const imported: Array<{ no: string; id: string; name: string }> = [];
   const skipped: Array<{ no: string; reason: string }> = [];
+  const linked: Array<{ no: string; id: string; name: string }> = [];
   const failed: Array<{ no: string; error: string }> = [];
 
   for (const raw of items) {
@@ -253,6 +254,37 @@ export async function POST(request: NextRequest) {
       const sellerProductCode = pickSellerCode(op);
       const parsedCode = parseSellerManagementCode(sellerProductCode);
       const unitPrice = pickUnitPrice(op);
+
+      // D-LINK-1 (2026-12-09): a product authored in the app and uploaded by
+      // Excel has no naverProductId, so the old dedup (naverProductId only)
+      // created a DUPLICATE. Match it by the seller code (= app sku) or by the
+      // recovered supplier product number, and LINK the existing row instead:
+      // write only Naver-side facts (ids, status, benefit), never overwrite the
+      // seller's app content (name, images, detail, SEO).
+      const sameCode = await prisma.product.findFirst({
+        where: {
+          naverProductId: null,
+          OR: [
+            ...(sellerProductCode ? [{ sku: sellerProductCode }] : []),
+            ...(parsedCode.supplierProductCode ? [{ supplier_product_code: parsedCode.supplierProductCode }] : []),
+          ],
+        },
+        select: { id: true, name: true },
+      });
+      if (sameCode && (sellerProductCode || parsedCode.supplierProductCode)) {
+        await prisma.product.update({
+          where: { id: sameCode.id },
+          data: {
+            naverProductId: originNo,
+            naver_status_type: typeof op?.statusType === 'string' ? op.statusType : null,
+            status: mapStatus(op?.statusType),
+            ...(instantDiscount !== null ? { instant_discount: instantDiscount } : {}),
+            ...(op?.customerBenefit ? { customer_benefit: fromNaverCustomerBenefit(op.customerBenefit) as unknown as Prisma.InputJsonValue } : {}),
+          },
+        });
+        linked.push({ no: originNo, id: sameCode.id, name: sameCode.name });
+        continue;
+      }
 
       const created = await prisma.product.create({
         data: {
@@ -314,5 +346,5 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ success: true, imported, skipped, failed });
+  return NextResponse.json({ success: true, imported, linked, skipped, failed });
 }
