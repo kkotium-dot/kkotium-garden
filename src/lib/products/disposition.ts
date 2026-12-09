@@ -43,6 +43,10 @@ import { hasSalesAssets, type SalesAssetInput } from './sales-assets';
  * 실무 감각과, 순위 손상이 누적되기 전이라는 시점이 맞물리는 지점(운영자 결정).
  */
 export const LONG_OUT_OF_STOCK_DAYS = 14;
+// Supplier statuses that mean the listing will not come back (D-SOURCE-1).
+// 판매종료 (sale ended) / 기간종료 (period ended) are Domeggook basis.status
+// values; not_on_sale / not_found come from the adapter's error mapping.
+const SUPPLIER_ENDED_STATUSES = ['\uD310\uB9E4\uC885\uB8CC', '\uAE30\uAC04\uC885\uB8CC', 'not_on_sale', 'not_found'];
 
 export type DispositionAction =
   /** 권고 없음 — 정상이거나, 신호가 불충분하거나, 이미 조치 완료. */
@@ -130,6 +134,14 @@ export function decideDisposition(p: DispositionInput): DispositionVerdict {
   //    synced, so "no assets" must not be read as "safe to delete".
   //    DELETE_SAFE stays in the type for manual cleanup paths only.
   if (p.sourceGone === true) {
+    return { action: 'RESOURCE', severity: hasAssets ? 'critical' : 'warn', hasAssets, daysOutOfStock: days };
+  }
+
+  // 1-b. D-SOURCE-1 — the supplier has permanently ended the listing (sale
+  //      ended / period ended / not on sale / removed). Not a temporary
+  //      stock-out, so the action is the same as source-gone: find a substitute
+  //      while the store listing stays visible. Published products only.
+  if (p.naverProductId && p.supplierStatus && SUPPLIER_ENDED_STATUSES.includes(p.supplierStatus)) {
     return { action: 'RESOURCE', severity: hasAssets ? 'critical' : 'warn', hasAssets, daysOutOfStock: days };
   }
 

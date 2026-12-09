@@ -80,11 +80,12 @@ const GROUPS: Array<{
 }> = [
   {
     action: 'RESOURCE',
-    title: '대체 소싱 필요',
-    why: '공급처가 끊겼지만 판매 이력이 있어요. 삭제하면 리뷰·검색순위가 영구히 사라집니다 — 판매중지 후 같은 상품에 다른 공급처를 연결하세요.',
+    // D-SOURCE-1 (2026-12-09): the listing stays visible; no bulk store write.
+    title: '공급사 품절 · 대체상품 찾기',
+    why: '공급사가 이 상품을 내렸거나 판매를 끝냈어요. 스토어 상품은 그대로 두고, 같은 카테고리의 대체상품을 찾아 공급처를 교체한 뒤 스토어에 동기화하거나 스토어센터에서 직접 수정하세요. 삭제하면 리뷰·검색순위가 영구히 사라져요.',
     tone: { fg: '#86198f', bg: '#fdf4ff', bd: '#f5d0fe' },
     icon: Unplug,
-    bulk: 'SUSPENSION',
+    bulk: null,
   },
   {
     action: 'MARK_OUT_OF_STOCK',
@@ -112,8 +113,8 @@ const GROUPS: Array<{
   },
   {
     action: 'RESTOCK',
-    title: '재입고 검토',
-    why: '아직 처분할 단계는 아니에요. 꿀통지수가 높을수록 재입고 우선순위가 높습니다.',
+    title: '공급사 재고 복구 대기',
+    why: '아직 처분할 단계는 아니에요. 공급사 재고가 돌아오면 바로 다시 팔 수 있어요. 꿀통지수가 높을수록 먼저 확인하세요.',
     tone: { fg: '#b45309', bg: '#fffbeb', bd: '#fde68a' },
     icon: Package,
     bulk: null,
@@ -335,8 +336,8 @@ export default function DispositionQueuePage() {
       <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatCard label="처분 대기" value={totalPending} sub="건" color="text-orange-600" />
-          <StatCard label="대체 소싱 필요" value={criticalCount} sub="자산 보호 대상" color="text-fuchsia-700" />
-          <StatCard label="재입고 검토" value={restockCount} sub="건" color="text-amber-600" />
+          <StatCard label="대체상품 찾기" value={criticalCount} sub="공급사 품절" color="text-fuchsia-700" />
+          <StatCard label="재고 복구 대기" value={restockCount} sub="건" color="text-amber-600" />
           <StatCard label="선택" value={selected.size} sub="건" color="text-gray-700" />
         </div>
 
