@@ -158,3 +158,39 @@ export async function autoAssignSuppliers(hints: SellerHint[]): Promise<AutoAssi
   }
   return result;
 }
+
+/**
+ * Resolve (or create) the supplier row for one Domeggook seller. Same match
+ * order as autoAssignSuppliers: seller id -> name without seller id -> create.
+ * Used by the substitute-source flow when a listing switches to a new seller.
+ */
+export async function resolveSupplierForSeller(sellerId: string, sellerName: string | null): Promise<{ id: string; created: boolean }> {
+  const bySeller = await prisma.supplier.findFirst({ where: { domeggookSellerId: sellerId }, select: { id: true } });
+  if (bySeller) return { id: bySeller.id, created: false };
+  const nameKey = sellerName?.trim() ?? '';
+  if (nameKey) {
+    const byName = await prisma.supplier.findFirst({
+      where: { name: nameKey, domeggookSellerId: null, NOT: { code: UNASSIGNED_SUPPLIER.code } },
+      select: { id: true },
+    });
+    if (byName) {
+      await prisma.supplier.update({ where: { id: byName.id }, data: { domeggookSellerId: sellerId } });
+      return { id: byName.id, created: false };
+    }
+  }
+  const existing = await prisma.supplier.findMany({ select: { code: true, abbr: true } });
+  const platform = await prisma.platform.findFirst({ where: { code: PLATFORM_CODE }, select: { id: true } });
+  const created = await prisma.supplier.create({
+    data: {
+      name: (nameKey || sellerId).slice(0, 100),
+      code: pickCode(sellerId, new Set(existing.map((s) => s.code.toUpperCase()))),
+      abbr: pickAbbr(sellerId, new Set(existing.map((s) => s.abbr.toUpperCase()))),
+      platformCode: PLATFORM_CODE,
+      platformId: platform?.id ?? null,
+      domeggookSellerId: sellerId,
+      description: AUTO_DESCRIPTION,
+    },
+    select: { id: true },
+  });
+  return { id: created.id, created: true };
+}

@@ -120,6 +120,19 @@ async function applyNaverStateDefense(
       }
     }
 
+    // sellerCodeInfo (2026-12-09, D-SOURCE-1) — the seller management code
+    // ("DMM_51652216") is how the operator and the import tie a listing to its
+    // supplier product. Imported products have no app-side sellerProductCode,
+    // so a full-replace PUT used to DELETE the code on Naver. Keep Naver's value
+    // whenever the app has none; an explicit app value (e.g. after a supplier
+    // swap) still wins.
+    const curSellerCode = (curDetailAttr?.sellerCodeInfo as Record<string, unknown> | undefined) ?? undefined;
+    const attr = payload.originProduct.detailAttribute as Record<string, unknown> | undefined;
+    if (attr && !attr.sellerCodeInfo && curSellerCode && Object.keys(curSellerCode).length > 0) {
+      attr.sellerCodeInfo = curSellerCode;
+      notes.push('sellerCodeInfo=preserved');
+    }
+
     // customerBenefit (2026-12-09) — instant discount / review point policies set
     // in Smart Store Center or via Excel upload. The app payload never builds
     // this block, and v2 PUT is a FULL REPLACE, so without this an app update

@@ -1,0 +1,98 @@
+// src/lib/sources/substitute-finder.ts
+// ============================================================================
+// SUBSTITUTE_FINDER_2026-12-09 (D-SOURCE-1) — when a listing's supplier item is
+// gone or ended, find the SAME item sold by other Domeggook sellers so the
+// operator can swap the supply source while the store listing (reviews, rank)
+// stays untouched.
+//
+// Flow: keyword search (getItemList) with 2 keyword lengths -> drop the current
+// supplier item -> rank by name-token overlap -> confirm the top hits with the
+// bulk inventory call (on sale + stock + live supply price + seller).
+// Read-only. Uses the adapter only (no new API surface).
+// ============================================================================
+
+import type { SourceAdapter, ItemSummary } from './source-adapter';
+
+export interface SubstituteSource {
+  productNo: string;
+  name: string;
+  sellerId: string | null;
+  sellerName: string | null;
+  supplierPrice: number | null;
+  qty: number;
+  status: string;
+  similarity: number;      // 0..1 name-token overlap with the current listing
+  grossMarginPct: number | null; // (salePrice - supplierPrice) / salePrice, before fees/shipping
+  url: string;
+  thumbUrl: string;
+}
+
+const STATUS_ACTIVE = '판매중'; // on sale
+const SEARCH_PAGE_SIZE = 40;
+const CONFIRM_TOP = 12;
+const RETURN_TOP = 6;
+const MIN_SIMILARITY = 0.25;
+
+function tokens(name: string): string[] {
+  return name
+    .toLowerCase()
+    .replace(/[\[\]【】()<>《》"'.,/+!~_-]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+}
+
+export function nameSimilarity(a: string, b: string): number {
+  const ta = new Set(tokens(a));
+  const tb = new Set(tokens(b));
+  if (ta.size === 0 || tb.size === 0) return 0;
+  let inter = 0;
+  for (const t of ta) if (tb.has(t)) inter += 1;
+  return inter / Math.min(ta.size, tb.size);
+}
+
+export async function findSubstituteSources(
+  adapter: SourceAdapter,
+  listing: { name: string; salePrice: number; currentProductNo: string | null },
+): Promise<SubstituteSource[]> {
+  const words = tokens(listing.name);
+  const keywords = Array.from(new Set([words.slice(0, 3).join(' '), words.slice(0, 2).join(' ')])).filter(Boolean);
+  const pool = new Map<string, ItemSummary>();
+  for (const kw of keywords) {
+    try {
+      const res = await adapter.searchItems({ keyword: kw, sortBy: 'popular', page: 1, pageSize: SEARCH_PAGE_SIZE });
+      for (const it of res.items) if (it.productNo && it.productNo !== listing.currentProductNo) pool.set(it.productNo, it);
+    } catch {
+      // A failed keyword variant must not hide the other variant's results.
+    }
+  }
+  const ranked = Array.from(pool.values())
+    .map((it) => ({ it, sim: nameSimilarity(listing.name, it.name) }))
+    .filter((r) => r.sim >= MIN_SIMILARITY)
+    .sort((a, b) => b.sim - a.sim)
+    .slice(0, CONFIRM_TOP);
+  if (ranked.length === 0) return [];
+
+  const snaps = await adapter.getInventory(ranked.map((r) => r.it.productNo));
+  const byNo = new Map(snaps.map((s) => [s.productNo, s]));
+  const out: SubstituteSource[] = [];
+  for (const { it, sim } of ranked) {
+    const s = byNo.get(it.productNo);
+    if (!s || s.status !== STATUS_ACTIVE || s.qty <= 0) continue;
+    const supply = s.supplierPrice ?? it.supplierPrice ?? null;
+    out.push({
+      productNo: it.productNo,
+      name: it.name,
+      sellerId: s.sellerId ?? it.sellerId ?? null,
+      sellerName: s.sellerName ?? it.sellerNick ?? null,
+      supplierPrice: supply,
+      qty: s.qty,
+      status: s.status,
+      similarity: Math.round(sim * 100) / 100,
+      grossMarginPct: supply && listing.salePrice > 0 ? Math.round(((listing.salePrice - supply) / listing.salePrice) * 1000) / 10 : null,
+      url: it.sourceUrl || `https://domeme.domeggook.com/s/${it.productNo}`,
+      thumbUrl: it.thumbUrl,
+    });
+    if (out.length >= RETURN_TOP) break;
+  }
+  return out;
+}
