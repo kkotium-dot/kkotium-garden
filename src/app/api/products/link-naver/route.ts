@@ -17,12 +17,20 @@
 //   - moves the shell's inventory history and stock alerts to the draft so
 //     source-gone counting continues
 //   - deletes the shell row
-// POST { draftId, naverProductId, dryRun? } — dryRun (default) returns the plan only.
+// POST { draftId, naverProductId, prefer?, dryRun? } — dryRun (default) returns the plan only.
+//
+// prefer = 'naver' (D-LINK-2, operator decision 2026-12-09: "the listing that is
+// already up on the store is the truth"): keep the imported row, whose name,
+// images, price, category and detail came from Naver, and take only SOURCING
+// facts from the draft (supplier, supplier product code, cost, shipping
+// template) where the imported row lacks them; then delete the draft.
+// prefer = 'app' (default): the original behaviour described above.
 // ============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { parseSellerManagementCode, UNASSIGNED_SUPPLIER } from '@/lib/products/seller-code-parse';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +73,41 @@ export async function POST(request: NextRequest) {
     const shellOrderItems = await prisma.orderItem.count({ where: { productId: shell.id } });
     if (shellOrderItems > 0) {
       return NextResponse.json({ success: false, error: 'imported listing has order items; refusing to delete it' }, { status: 409 });
+    }
+
+    if (body?.prefer === 'naver') {
+      const placeholder = await prisma.supplier.findUnique({ where: { code: UNASSIGNED_SUPPLIER.code }, select: { id: true } });
+      const draftHasRealSupplier = !!draft.supplierId && draft.supplierId !== placeholder?.id;
+      const parsedDraftCode = parseSellerManagementCode(draft.sku);
+      const draftCode = draft.supplier_product_code ?? parsedDraftCode.supplierProductCode;
+      const draftPlatform = draft.supplier_platform_code ?? (draftCode ? parsedDraftCode.platform : null);
+      const shellUpdate: Prisma.ProductUpdateInput = {
+        origin_kind: ORIGIN_KIND_HYBRID,
+        // The draft records where the operator actually sourced the item, so it
+        // wins over the import-time guess for supplier fields.
+        ...(draftHasRealSupplier ? { supplier: { connect: { id: draft.supplierId } } } : {}),
+        ...(draftCode ? { supplier_product_code: draftCode, supplier_platform_code: draftPlatform } : {}),
+        ...((!shell.supplierPrice || shell.supplierPrice === 0) && draft.supplierPrice ? { supplierPrice: draft.supplierPrice } : {}),
+        ...(!shell.shipping_template_id && draft.shipping_template_id ? { shipping_template_id: draft.shipping_template_id } : {}),
+      };
+      const draftOrderItems = await prisma.orderItem.count({ where: { productId: draft.id } });
+      if (draftOrderItems > 0) {
+        return NextResponse.json({ success: false, error: 'draft has order items; refusing to delete it' }, { status: 409 });
+      }
+      const planNaver = {
+        prefer: 'naver',
+        keep: { id: shell.id, sku: shell.sku, name: shell.name, naverStatus: shell.naver_status_type },
+        takeFromDraft: Object.keys(shellUpdate).filter((k) => k !== 'origin_kind'),
+        deletes: [{ id: draft.id, sku: draft.sku, name: draft.name }],
+      };
+      if (dryRun) return NextResponse.json({ success: true, dryRun: true, plan: planNaver });
+      await prisma.$transaction(async (tx) => {
+        await tx.inventorySnapshot.updateMany({ where: { productId: draft.id }, data: { productId: shell.id } });
+        await tx.lowStockAlert.updateMany({ where: { productId: draft.id }, data: { productId: shell.id } });
+        await tx.product.update({ where: { id: shell.id }, data: shellUpdate });
+        await tx.product.delete({ where: { id: draft.id } });
+      });
+      return NextResponse.json({ success: true, dryRun: false, plan: planNaver });
     }
 
     const draftUpdate: Prisma.ProductUpdateInput = {
