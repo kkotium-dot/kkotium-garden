@@ -58,6 +58,7 @@ const UNTRUSTWORTHY_NO_CHANGE_DAYS = 7;
 const UNTRUSTWORTHY_REMINDER_INTERVAL_DAYS = 30;
 // POLL_SCALE_2026-12-09 — see Step 5 comment.
 const EVAL_CONCURRENCY = 8;
+const CHUNK_CONCURRENCY = 4;
 const COMPETITOR_MAX_PER_RUN = 40;
 const TIME_BUDGET_MS = 48_000; // cron maxDuration is 60s
 const DISCORD_INDIVIDUAL_MAX = 5;
@@ -171,7 +172,8 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     const productNos = group.map((p) => p.productNo);
     const chunks = chunkArray(productNos, CHUNK_SIZE);
 
-    for (const chunk of chunks) {
+    // POLL_SCALE_2026-12-09 — chunks are independent; fetch them concurrently.
+    await mapPool(chunks, CHUNK_CONCURRENCY, async (chunk) => {
       try {
         const snapshots = await adapter.getInventory(chunk);
         allSnapshots.push(...snapshots);
@@ -189,7 +191,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
           });
         }
       }
-    }
+    });
   }
 
   // Step 4: Persist snapshots

@@ -619,8 +619,12 @@ export class DomemaeAdapter implements SourceAdapter {
       const notOnSale = errMsg.includes(DOME_MSG_NOT_ON_SALE);
       if (notOnSale && productNos.length > 1) {
         const mid = Math.ceil(productNos.length / 2);
-        const left = await this.getInventory(productNos.slice(0, mid));
-        const right = await this.getInventory(productNos.slice(mid));
+        // Halves run in parallel: depth is ~log2(100) = 7 round trips, and only
+        // the branches that contain a rejected item keep splitting.
+        const [left, right] = await Promise.all([
+          this.getInventory(productNos.slice(0, mid)),
+          this.getInventory(productNos.slice(mid)),
+        ]);
         return [...left, ...right];
       }
       const singleStatus =
