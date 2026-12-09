@@ -31,7 +31,7 @@ const STATUS_ACTIVE = '판매중'; // on sale
 const SEARCH_PAGE_SIZE = 40;
 const CONFIRM_TOP = 12;
 const RETURN_TOP = 6;
-const MIN_SIMILARITY = 0.25;
+const MIN_SIMILARITY = 0.2;
 
 function tokens(name: string): string[] {
   return name
@@ -45,9 +45,14 @@ export function nameSimilarity(a: string, b: string): number {
   const ta = new Set(tokens(a));
   const tb = new Set(tokens(b));
   if (ta.size === 0 || tb.size === 0) return 0;
+  // Korean listing titles glue words together ("기저귀휴지통"), so a token also
+  // counts when one contains the other (min length 2, already filtered).
   let inter = 0;
-  for (const t of ta) if (tb.has(t)) inter += 1;
-  return inter / Math.min(ta.size, tb.size);
+  for (const t of ta) {
+    if (tb.has(t)) { inter += 1; continue; }
+    for (const u of tb) { if (u.includes(t) || t.includes(u)) { inter += 0.6; break; } }
+  }
+  return Math.min(1, inter / Math.min(ta.size, tb.size));
 }
 
 export async function findSubstituteSources(
@@ -55,7 +60,11 @@ export async function findSubstituteSources(
   listing: { name: string; salePrice: number; currentProductNo: string | null },
 ): Promise<SubstituteSource[]> {
   const words = tokens(listing.name);
-  const keywords = Array.from(new Set([words.slice(0, 3).join(' '), words.slice(0, 2).join(' ')])).filter(Boolean);
+  // Keyword variants: the title head (most specific) plus the three longest
+  // single tokens (usually the product nouns). Exact multi-word queries often
+  // return nothing for a removed item, single nouns keep recall.
+  const longest = [...words].sort((x, y) => y.length - x.length).slice(0, 3);
+  const keywords = Array.from(new Set([words.slice(0, 3).join(' '), words.slice(0, 2).join(' '), ...longest])).filter(Boolean);
   const pool = new Map<string, ItemSummary>();
   for (const kw of keywords) {
     try {
@@ -92,7 +101,8 @@ export async function findSubstituteSources(
       url: it.sourceUrl || `https://domeme.domeggook.com/s/${it.productNo}`,
       thumbUrl: it.thumbUrl,
     });
-    if (out.length >= RETURN_TOP) break;
   }
-  return out;
+  // Loss-making candidates (supply above sale price) go last; similarity decides otherwise.
+  out.sort((a, b) => Number((a.grossMarginPct ?? 0) < 0) - Number((b.grossMarginPct ?? 0) < 0) || b.similarity - a.similarity);
+  return out.slice(0, RETURN_TOP);
 }

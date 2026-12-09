@@ -440,17 +440,24 @@ export class DomemaeAdapter implements SourceAdapter {
     const page = Math.max(1, filter.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, filter.pageSize ?? 20));
 
+    // ITEMLIST_FIX_2026-12-09 (measured live): getItemList exists only as
+    // ver 4.1 — ver 4.5 answers "UNKNOWN_SERVICE", which this adapter turned
+    // into an empty list, so keyword search (competitor tracking, substitute
+    // finder) silently returned nothing. ver 4.1 also requires `market` and
+    // its own sort codes (aa = price asc, ad = price desc verified; rd default)
+    // and price range params mnp/mxp.
     const sortMap: Record<NonNullable<SearchFilter['sortBy']>, string> = {
-      recent:    'date',
-      popular:   'hit',
-      priceAsc:  'price_asc',
-      priceDesc: 'price_desc',
-      sales:     'sale',
+      recent:    'da',
+      popular:   'rd',
+      priceAsc:  'aa',
+      priceDesc: 'ad',
+      sales:     'sd',
     };
-    const so = filter.sortBy ? sortMap[filter.sortBy] : 'hit';
+    const so = filter.sortBy ? sortMap[filter.sortBy] : 'rd';
 
     const params = new URLSearchParams();
-    params.set('ver', '4.5');
+    params.set('ver', '4.1');
+    params.set('market', 'supply'); // domeme (dropship channel) — the store sources here
     params.set('mode', 'getItemList');
     params.set('aid', apiKey);
     params.set('om', 'json');
@@ -459,8 +466,8 @@ export class DomemaeAdapter implements SourceAdapter {
     params.set('so', so);
     if (filter.keyword)      params.set('kw', filter.keyword);
     if (filter.categoryCode) params.set('ca', filter.categoryCode);
-    if (filter.minPrice != null) params.set('sp', String(filter.minPrice));
-    if (filter.maxPrice != null) params.set('ep', String(filter.maxPrice));
+    if (filter.minPrice != null) params.set('mnp', String(filter.minPrice));
+    if (filter.maxPrice != null) params.set('mxp', String(filter.maxPrice));
 
     let res: Response;
     try {
@@ -493,6 +500,9 @@ export class DomemaeAdapter implements SourceAdapter {
             title?: string;
             price?: number | string;
             seller?: { id?: string | number; nick?: string; company?: { name?: string } };
+            // ver 4.1 list items carry the seller at the item root.
+            id?: string | number;
+            nick?: string;
             thumb?: string;
             url?: string;
             minq?: number | string;
@@ -517,8 +527,8 @@ export class DomemaeAdapter implements SourceAdapter {
       const supplierPrice = typeof priceRaw === 'number'
         ? priceRaw
         : parseInt(String(priceRaw ?? '0'), 10) || 0;
-      const sellerId = String(it.seller?.id ?? '');
-      const sellerNick = String(it.seller?.company?.name || it.seller?.nick || '');
+      const sellerId = String(it.seller?.id ?? it.id ?? '');
+      const sellerNick = String(it.seller?.company?.name || it.seller?.nick || it.nick || '');
       const thumbUrl = String(it.thumb ?? '');
       const sourceUrl = String(it.url ?? (productNo ? `https://domeme.domeggook.com/s/${productNo}` : ''));
       const minQuantity = parseMinq(it.minq);
