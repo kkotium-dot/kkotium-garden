@@ -41,6 +41,13 @@ import {
 // ----------------------------------------------------------------------------
 
 const DOMEGGOOK_API = 'https://domeggook.com/ssl/api/';
+// Domeggook error messages (errors.dmessage), measured live 2026-12-09.
+const DOME_MSG_NOT_ON_SALE = '\uD310\uB9E4\uC911\uC774 \uC544\uB2D9\uB2C8\uB2E4'; // "item is not on sale"
+const DOME_MSG_NOT_FOUND = '\uC874\uC7AC\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4'; // "does not exist"
+const DOME_MSG_BAD_NO = '\uC798\uBABB\uB41C \uC0C1\uD488\uBC88\uD638'; // "invalid product number"
+// Inventory snapshot status values for items the bulk call could not read.
+export const INV_STATUS_NOT_ON_SALE = 'not_on_sale';
+export const INV_STATUS_NOT_FOUND = 'not_found';
 const PLATFORM_CODE = 'DMM';
 const PLATFORM_NAME = 'domeggook(domemae)';
 const FETCH_TIMEOUT_MS = 15_000;
@@ -601,11 +608,33 @@ export class DomemaeAdapter implements SourceAdapter {
     };
 
     if (raw.errors || !raw.domeggook) {
-      // On global error, return all as unknown (qty=-1)
+      // POISON_BATCH_2026-12-09 (measured live): ONE item that is no longer on
+      // sale makes Domeggook reject the WHOLE multiple=true call with
+      // "item is not on sale" and zero items — so 99 healthy products in
+      // the same chunk used to read as qty=-1 and drift toward a false
+      // "source gone". Bisect only on that specific rejection; any other global
+      // error (auth, quota) keeps the old all-unknown behaviour so a real
+      // outage does not explode into hundreds of calls.
+      const errMsg = String((raw.errors as { dmessage?: string } | undefined)?.dmessage ?? '');
+      const notOnSale = errMsg.includes(DOME_MSG_NOT_ON_SALE);
+      if (notOnSale && productNos.length > 1) {
+        const mid = Math.ceil(productNos.length / 2);
+        const left = await this.getInventory(productNos.slice(0, mid));
+        const right = await this.getInventory(productNos.slice(mid));
+        return [...left, ...right];
+      }
+      const singleStatus =
+        productNos.length === 1
+          ? notOnSale
+            ? INV_STATUS_NOT_ON_SALE
+            : errMsg.includes(DOME_MSG_NOT_FOUND) || errMsg.includes(DOME_MSG_BAD_NO)
+              ? INV_STATUS_NOT_FOUND
+              : 'unknown'
+          : 'unknown';
       return productNos.map((no) => ({
         productNo: no,
         qty: -1,
-        status: 'unknown',
+        status: singleStatus,
         supplierPrice: null,
         polledAt,
       }));

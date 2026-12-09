@@ -40,6 +40,7 @@ import { sendDiscord } from '@/lib/discord';
 import { evaluatePriceMovement } from '@/lib/dome-price-analyzer';
 import { evaluateCompetitor } from '@/lib/dome-competitor-tracker';
 import { autoAssignSuppliers } from '@/lib/suppliers/auto-assign';
+import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
 
 // ----------------------------------------------------------------------------
@@ -59,6 +60,8 @@ const UNTRUSTWORTHY_REMINDER_INTERVAL_DAYS = 30;
 const EVAL_CONCURRENCY = 8;
 const COMPETITOR_MAX_PER_RUN = 40;
 const TIME_BUDGET_MS = 48_000; // cron maxDuration is 60s
+const DISCORD_INDIVIDUAL_MAX = 5;
+const DISCORD_DIGEST_LIST_MAX = 15;
 
 // ----------------------------------------------------------------------------
 // Types
@@ -246,6 +249,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     return meta && !meta.isDraft;
   });
 
+  const discordQueue: Array<{ meta: ProductMeta; snap: AdapterSnapshot; level: AlertLevel; threshold: number }> = [];
   await mapPool(activeSnapshots, EVAL_CONCURRENCY, async (snap) => {
     const meta = productByNo.get(snap.productNo)!;
     try {
@@ -253,7 +257,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
       if (evaluation.newAlert) {
         result.newAlerts[evaluation.newAlert.level] += 1;
         if (evaluation.newAlert.level === 'red' || evaluation.newAlert.level === 'orange') {
-          await fireDiscordAlert(meta, snap, evaluation.newAlert.level, evaluation.newAlert.threshold);
+          discordQueue.push({ meta, snap, level: evaluation.newAlert.level, threshold: evaluation.newAlert.threshold });
         }
       }
       if (evaluation.resolvedCount > 0) {
@@ -278,6 +282,19 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
       result.errors.push(`Price eval failed for ${snap.productNo}: ${msg}`);
     }
   });
+
+  // DISCORD_DIGEST_2026-12-09 — a few alerts go out one by one as before; a
+  // burst (e.g. the first poll after a bulk import) becomes ONE digest message
+  // instead of flooding the channel.
+  try {
+    if (discordQueue.length <= DISCORD_INDIVIDUAL_MAX) {
+      for (const a of discordQueue) await fireDiscordAlert(a.meta, a.snap, a.level, a.threshold);
+    } else {
+      await fireDiscordDigest(discordQueue);
+    }
+  } catch (err) {
+    result.errors.push(`Discord alert failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
   // Step 6: Update SupplierStockProfile (rolling 7-day) for ALL products (incl DRAFT)
   await mapPool(products, EVAL_CONCURRENCY, async (meta) => {
@@ -467,7 +484,9 @@ async function determineLevel(
   status: string,
 ): Promise<{ level: AlertLevel; threshold: number; reason: string } | null> {
   // status-based critical: any non-active status = red
-  if (status && status !== STATUS_ACTIVE && status !== 'unknown') {
+  // not_found = the listing no longer exists; that is a persistence signal for
+  // source-gone (3 consecutive unreadable polls), not an instant stock alarm.
+  if (status && status !== STATUS_ACTIVE && status !== 'unknown' && status !== INV_STATUS_NOT_FOUND) {
     return { level: 'red', threshold: 0, reason: `status=${status}` };
   }
 
@@ -698,6 +717,31 @@ async function fireDiscordAlert(
         `\`${meta.productNo}\` (${meta.name.slice(0, 40)})\n` +
         `\uD604\uC7AC \uC7AC\uACE0: ${snap.qty} | \uC784\uACC4\uAC12: ${threshold} | \uC0C1\uD0DC: ${snap.status}`, // 현재 재고 / 임계값 / 상태
       color: colorByLevel[level],
+      timestamp: new Date().toISOString(),
+    },
+  ]);
+}
+
+/**
+ * One Discord message summarising a burst of stock alerts (DISCORD_DIGEST_2026-12-09).
+ */
+async function fireDiscordDigest(
+  alerts: Array<{ meta: ProductMeta; snap: AdapterSnapshot; level: AlertLevel; threshold: number }>,
+): Promise<void> {
+  const red = alerts.filter((a) => a.level === 'red').length;
+  const orange = alerts.length - red;
+  const lines = alerts
+    .slice()
+    .sort((a, b) => (a.level === b.level ? 0 : a.level === 'red' ? -1 : 1))
+    .slice(0, DISCORD_DIGEST_LIST_MAX)
+    .map((a) => `- [${a.level}] \`${a.meta.productNo}\` ${a.meta.name.slice(0, 30)} (${a.snap.status}, ${a.snap.qty})`);
+  const more = alerts.length > DISCORD_DIGEST_LIST_MAX ? `\n... +${alerts.length - DISCORD_DIGEST_LIST_MAX}` : '';
+  await sendDiscord('STOCK_ALERT', '', [
+    {
+      // "Stock alert digest: N items"
+      title: `\uC7AC\uACE0 \uACBD\uACE0 \uC694\uC57D ${alerts.length}\uAC74`,
+      description: `red ${red} / orange ${orange}\n` + lines.join('\n') + more,
+      color: red > 0 ? 0xFF0000 : 0xFFA500,
       timestamp: new Date().toISOString(),
     },
   ]);
