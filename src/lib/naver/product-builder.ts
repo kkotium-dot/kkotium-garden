@@ -14,6 +14,7 @@ import {
   type UnitPriceFields,
 } from './unit-price-policy';
 import { sanitizeOptionValue } from '@/lib/naver/option-text-rules';
+import { normalizeCustomerBenefit, toNaverCustomerBenefit, type NaverCustomerBenefit } from '@/lib/products/customer-benefit';
 
 // ─── Origin area code guard (2026-06-05) ─────────────────────────────────────
 // Naver register rejects any originAreaCode not present in the official table
@@ -281,6 +282,8 @@ export interface NaverProductPayloadV2 {
         indicationUnit?: string;
       };
     };
+    // D-NAVER-2: instant discount / review points / installment (live shape verified 2026-12-09).
+    customerBenefit?: NaverCustomerBenefit;
   };
   smartstoreChannelProduct: {
     naverShoppingRegistration: boolean;
@@ -329,6 +332,8 @@ export interface LocalProduct {
   productInfoModel?: string | null;
   originCode?: string | null;
   importer_name?: string | null;
+  // D-NAVER-2 (2026-12-09): seed-planting benefit blob (customer-benefit.ts).
+  customer_benefit?: unknown;
   brand?: string | null;
   sellerProductCode?: string | null;
   barcode?: string | null;
@@ -1074,6 +1079,9 @@ export function buildNaverProductPayload(
       salePrice: product.salePrice,
       stockQuantity: 999, // default for drop-shipping
       deliveryInfo,
+      // D-NAVER-2 — only when the seller saved benefit settings in seed planting;
+      // the update route re-merges this over the live Naver value.
+      ...(product.customer_benefit ? { customerBenefit: toNaverCustomerBenefit(normalizeCustomerBenefit(product.customer_benefit)) } : {}),
       detailAttribute: {
         ...(seoInfo ? { seoInfo } : {}),
         ...(optionInfo ? { optionInfo } : {}),

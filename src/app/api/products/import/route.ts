@@ -16,6 +16,8 @@ import { prisma } from '@/lib/prisma';
 import { getProduct, getChannelProduct } from '@/lib/naver/api-client';
 import { writeLinkFields } from '@/lib/product-link';
 import { NAVER_ORIGIN_CODES, originCodeLabel } from '@/lib/naver/naver-origin-codes';
+import { Prisma } from '@prisma/client';
+import { fromNaverCustomerBenefit } from '@/lib/products/customer-benefit';
 
 export const dynamic = 'force-dynamic';
 
@@ -136,7 +138,10 @@ function pickUnitPrice(op: any): {
 // (profitability/route.ts). 네이버 즉시할인(customerBenefit.immediateDiscountPolicy,
 // PC 우선)을 읽어 원화 금액으로 환산해 그대로 세팅 — 안 하면 마진이 정가 기준으로 계산됨.
 function pickInstantDiscountWon(op: any, salePrice: number): number | null {
-  const method = op?.customerBenefit?.immediateDiscountPolicy?.discountMethod?.[0];
+  // 2026-12-09 — live GET verified discountMethod is an OBJECT ({value, unitType});
+  // the old `?.[0]` always read undefined, so imported products got no discount.
+  const raw = op?.customerBenefit?.immediateDiscountPolicy?.discountMethod;
+  const method = Array.isArray(raw) ? raw[0] : raw;
   if (!method || typeof method.value !== 'number') return null;
   if (method.unitType === 'PERCENT') {
     return Math.floor(salePrice * Math.min(Math.max(method.value, 0), 100) / 100);
@@ -240,6 +245,8 @@ export async function POST(request: NextRequest) {
           mainImage: pickImageUrl(op),
           naver_status_type: typeof op?.statusType === 'string' ? op.statusType : null,
           instant_discount: instantDiscount,
+          // D-NAVER-2 — mirror Naver benefit settings so seed planting shows (and re-sends) them.
+          ...(op?.customerBenefit ? { customer_benefit: fromNaverCustomerBenefit(op.customerBenefit) as unknown as Prisma.InputJsonValue } : {}),
           description,
           naverCategoryCode,
           images: additionalImages,

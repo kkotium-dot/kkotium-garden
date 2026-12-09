@@ -23,6 +23,7 @@ import { prisma } from '@/lib/prisma';
 import { naverRequest, NaverApiError, uploadImagesToNaver, getProduct } from '@/lib/naver/api-client';
 import { buildNaverProductPayload } from '@/lib/naver/product-builder';
 import { loadNaverUpdateContext } from '@/lib/naver/load-update-context';
+import { normalizeCustomerBenefit, toNaverCustomerBenefit } from '@/lib/products/customer-benefit';
 
 // v2 상품 수정 null 방어 (권위=NAVER_STORE_OPERATIONS_UPDATE_2026-07-09 §4-C):
 // v2 PUT은 FULL REPLACE 이므로 DB에서 재구성한 payload의 detailContent/seoInfo가
@@ -62,6 +63,7 @@ interface NullDefenseResult {
 async function applyNaverStateDefense(
   payload: ReturnType<typeof buildNaverProductPayload>,
   naverProductId: string,
+  appBenefit?: unknown,
 ): Promise<NullDefenseResult> {
   const notes: string[] = [];
   let getFailed = false;
@@ -109,7 +111,12 @@ async function applyNaverStateDefense(
     // silently removed the seller's discount and review points. Carry the live
     // Naver value through unchanged whenever the payload has none.
     const origin = payload.originProduct as unknown as Record<string, unknown>;
-    if (!origin.customerBenefit && curOrigin?.customerBenefit && typeof curOrigin.customerBenefit === 'object') {
+    if (appBenefit) {
+      // D-NAVER-2: the seller's seed-planting values win; fields the form does not
+      // edit (store-member points, gifts, purchase points, dates) are kept from Naver.
+      origin.customerBenefit = toNaverCustomerBenefit(normalizeCustomerBenefit(appBenefit), curOrigin?.customerBenefit);
+      notes.push('customerBenefit=app-merged');
+    } else if (curOrigin?.customerBenefit && typeof curOrigin.customerBenefit === 'object') {
       origin.customerBenefit = curOrigin.customerBenefit;
       notes.push('customerBenefit=preserved');
     }
@@ -210,7 +217,7 @@ export async function POST(request: NextRequest) {
       // preview shows the pre-merge (possibly blank) value and misleads the
       // operator into thinking a real PUT would wipe a field that the real
       // path would actually have preserved (or vice versa — see handoff).
-      const defense = await applyNaverStateDefense(payload, naverProductId);
+      const defense = await applyNaverStateDefense(payload, naverProductId, (product as { customer_benefit?: unknown }).customer_benefit);
       const oa = payload.originProduct.detailAttribute?.originAreaInfo;
       return NextResponse.json({
         success: true,
@@ -235,6 +242,7 @@ export async function POST(request: NextRequest) {
           optionalImageCount: payload.originProduct.images.optionalImages?.length ?? 0,
           originAreaInfo: oa,
           sellerTags: payload.originProduct.detailAttribute?.seoInfo?.sellerTags?.map(t => t.text) ?? [],
+          customerBenefit: payload.originProduct.customerBenefit ?? null,
           optionCombinationValues:
             payload.originProduct.detailAttribute?.optionInfo?.optionCombinations?.map(
               c => [c.optionName1, c.optionName2].filter(Boolean).join(' / ')
@@ -302,7 +310,7 @@ export async function POST(request: NextRequest) {
     // 9-2. Null defense (§4-C, extended 2026-08-12) — GET current Naver state,
     // preserve detailContent / sellerTags / metaDescription / leafCategoryId /
     // originAreaInfo.content when the DB-built payload is degenerate.
-    const defense = await applyNaverStateDefense(payload, naverProductId);
+    const defense = await applyNaverStateDefense(payload, naverProductId, (product as { customer_benefit?: unknown }).customer_benefit);
     const nullDefenseNote = defense.notes;
 
     // 9-3. Hard block (2026-08-12, docs/handoff/CODE_PARTIAL_SYNC_SAFETY_HANDOFF_
