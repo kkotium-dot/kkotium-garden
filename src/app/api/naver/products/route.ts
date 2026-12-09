@@ -3,42 +3,7 @@
 // GET  /api/naver/products/check — connectivity check
 
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import {
-  registerProduct,
-  checkNaverConnection,
-  type NaverProductPayload,
-} from '@/lib/naver/api-client';
-import { assertPublishable } from '@/lib/products/publish-review-gate';
-import { resolveAdditionalImages } from '@/lib/products/gallery-images';
-
-// Map internal DB product to Naver API payload
-function toNaverPayload(p: any): NaverProductPayload {
-  return {
-    originProduct: {
-      statusType:     'SALE',
-      saleType:       'NEW',
-      leafCategoryId: p.naverCategoryCode ?? '',
-      name:           p.name,
-      detailContent:  p.description ?? p.name,
-      images: {
-        representativeImageUrl: p.mainImage ?? '',
-        optionalImageUrls: resolveAdditionalImages(p),
-      },
-      salePrice:     Number(p.salePrice) || 0,
-      stockQuantity: Number(p.stock) || 100,
-      sellerProductCode: p.sku ?? undefined,
-      afterServiceInfo: p.asPhone ? {
-        afterServiceTelephoneNumber: p.asPhone,
-        afterServiceGuideContent:    p.asGuide ?? '고객센터로 문의해 주세요.',
-      } : undefined,
-    },
-    smartstoreChannelProduct: {
-      naverShoppingRegistration:      true,
-      channelProductDisplayStatusType: 'ON',
-    },
-  };
-}
+import { checkNaverConnection } from '@/lib/naver/api-client';
 
 // GET /api/naver/products/check — test API connectivity
 export async function GET(request: NextRequest) {
@@ -50,57 +15,23 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ error: 'Use ?check=1 for connectivity test' }, { status: 400 });
 }
 
-// POST /api/naver/products — register one product
-export async function POST(request: NextRequest) {
-  try {
-    const { productId } = await request.json();
-    if (!productId) {
-      return NextResponse.json({ success: false, error: 'productId required' }, { status: 400 });
-    }
-
-    // Load product from DB
-    const product = await prisma.product.findUnique({ where: { id: productId } });
-    if (!product) {
-      return NextResponse.json({ success: false, error: '상품을 찾을 수 없습니다' }, { status: 404 });
-    }
-    if (!product.naverCategoryCode) {
-      return NextResponse.json({ success: false, error: '네이버 카테고리코드가 없습니다. 상품 등록 페이지에서 카테고리를 선택해주세요.' }, { status: 400 });
-    }
-    if (!product.mainImage) {
-      return NextResponse.json({ success: false, error: '대표 이미지가 없습니다. 이미지를 추가해주세요.' }, { status: 400 });
-    }
-
-    // 검수 게이트(#311·ADR-0003) — P0. registerProduct 직전, 최초발행 4경로 중 하나.
-    const gate = await assertPublishable(productId);
-    if (!gate.canPublish) {
-      return NextResponse.json(
-        { success: false, error: '발행 검수를 통과하지 못했습니다.', canPublish: false, reviewReasons: gate.review.reasons, supply: gate.supply },
-        { status: 409 },
-      );
-    }
-
-    // Call Naver API
-    const payload = toNaverPayload(product);
-    const naverProductId = await registerProduct(payload);
-
-    // Save naverProductId back to DB + update status to ACTIVE
-    await prisma.product.update({
-      where: { id: productId },
-      data: {
-        naverProductId,
-        status: 'ACTIVE',
-      } as any,
-    });
-
-    return NextResponse.json({
-      success: true,
-      naverProductId,
-      message: `네이버에 성공적으로 등록됐습니다 (상품번호: ${naverProductId})`,
-    });
-  } catch (e: any) {
-    console.error('[naver/products POST]', e);
-    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
-  }
+// POST /api/naver/products — DEPRECATED (410 Gone), NAVER_DIRECT_FIX_2026-12-09.
+//
+// This handler registered with toNaverPayload() — a legacy minimal payload
+// (representativeImageUrl/optionalImageUrls are not v2 field names; no
+// deliveryInfo, origin, product notice, options, benefit; no Naver image
+// upload, while v2 rejects external image URLs). The seed page's "register to
+// Naver directly" button was still calling it. Every caller now uses
+// POST /api/naver/products/register (full builder + dryRun pre-flight).
+export async function POST() {
+  return NextResponse.json(
+    {
+      success: false,
+      error: 'Deprecated. Use POST /api/naver/products/register (full payload builder + dryRun).',
+      replacement: { method: 'POST', path: '/api/naver/products/register', body: { productId: '<productId>', dryRun: true } },
+    },
+    { status: 410 },
+  );
 }
 
 // PUT /api/naver/products?id={productId} — DEPRECATED (410 Gone).

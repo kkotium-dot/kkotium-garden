@@ -124,6 +124,18 @@ import productsNewStrings from '@/lib/i18n/products-new-strings.ko.json';
 import { calcPrefillSalePrice, calcNetMargin } from '@/lib/naver-margin-advisor';
 import { getMarginProfileByCode, getNaverFeeRate, getNaverFeeRateByD1 } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
+import { translateGateMessages } from '@/lib/naver/gate-message-i18n';
+
+// NAVER_DIRECT_FIX_2026-12-09 — operator-facing copy for the direct-register flow.
+const NAVER_DIRECT_PREFLIGHT_BLOCKED = '\uB124\uC774\uBC84 \uB4F1\uB85D \uC804 \uC810\uAC80\uC5D0\uC11C \uB9C9\uD614\uC5B4\uC694:'; // "Blocked at pre-register check:"
+const NAVER_DIRECT_REGISTERED = '\uB124\uC774\uBC84\uC5D0 \uB4F1\uB85D\uB410\uC2B5\uB2C8\uB2E4. \uC0C1\uD488\uBC88\uD638'; // "Registered on Naver. Product no."
+const PUBLISH_REVIEW_REASON_LABEL: Record<string, string> = {
+  READINESS_INCOMPLETE: '\uB4F1\uB85D \uC900\uBE44 \uD56D\uBAA9 \uBBF8\uC644\uB8CC', // readiness incomplete
+  IMAGE_WARNING: '\uC774\uBBF8\uC9C0 \uACBD\uACE0 \uD655\uC778 \uD544\uC694', // image warning
+  CATEGORY_MISMATCH: '\uCE74\uD14C\uACE0\uB9AC \uBD88\uC77C\uCE58', // category mismatch
+  NOT_REVIEWED: '\uBC1C\uD589 \uC804 \uAC80\uC218 \uC548 \uD568', // not reviewed
+  REVIEW_STALE: '\uAC80\uC218 \uD6C4 \uB0B4\uC6A9\uC774 \uBC14\uB01C', // changed after review
+};
 
 // NAVER-PARTIAL-SYNC (2026-08-11, docs/design/NAVER_PARTIAL_SYNC_2026-08-11.md §3-A)
 // — human-readable labels for the fields that feed buildNaverProductPayload
@@ -2444,8 +2456,33 @@ function NewProductPageInner() {
       setSavedProductId(productId);
       setSavedNaverProductId(saveData.product?.naverProductId ?? null);
 
-      // 2. Register on Naver via API
-      const naverRes = await fetch('/api/naver/products', {
+      // 2. Register on Naver via the FULL builder route.
+      // NAVER_DIRECT_FIX_2026-12-09 — this used to call POST /api/naver/products,
+      // a legacy minimal payload (wrong image field names, no deliveryInfo /
+      // origin / notice / options / benefit, no Naver image upload) that Naver
+      // rejects. /api/naver/products/register is the route the batch register
+      // already uses: shipping template, options, notice, image upload to
+      // shop-phinf. A dryRun pre-flight runs first so a blocked product never
+      // reaches the real POST.
+      const preRes = await fetch('/api/naver/products/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, dryRun: true }),
+      });
+      const pre = await preRes.json();
+      const preErrors: string[] = Array.isArray(pre?.validation?.errors) ? pre.validation.errors : [];
+      const preReasons: string[] = Array.isArray(pre?.reviewReasons) ? pre.reviewReasons : [];
+      if (!pre?.success || preErrors.length > 0 || pre?.canPublish === false) {
+        const parts = [
+          pre?.error,
+          translateGateMessages(preErrors, ', '),
+          preReasons.map((r) => PUBLISH_REVIEW_REASON_LABEL[r] ?? r).join(', '),
+        ].filter((s): s is string => !!s && s.trim().length > 0);
+        setNaverResult({ ok: false, message: `${NAVER_DIRECT_PREFLIGHT_BLOCKED} ${parts.join(' / ')}` });
+        return;
+      }
+
+      const naverRes = await fetch('/api/naver/products/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId }),
@@ -2453,7 +2490,10 @@ function NewProductPageInner() {
       const naverData = await naverRes.json();
 
       if (naverData.success) {
-        setNaverResult({ ok: true, message: naverData.message });
+        setNaverResult({
+          ok: true,
+          message: naverData.message ?? `${NAVER_DIRECT_REGISTERED} ${naverData.naverProductId ?? ''}`.trim(),
+        });
         // Phase 3-C-2: capture naverProductId for publish-assets enablement.
         if (naverData.naverProductId) {
           setSavedNaverProductId(String(naverData.naverProductId));
