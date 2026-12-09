@@ -198,8 +198,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // ORDER_BACKFILL_RANGE_2026-12-09 — endHours lets a long gap be re-collected
+    // in slices that fit the function limit (e.g. hours=720&endHours=360, then
+    // hours=360&endHours=0). Default 0 = up to now (cron behaviour unchanged).
+    const endHours = Math.max(0, Number(url.searchParams.get('endHours') ?? '0') || 0);
     const fromDate = new Date(Date.now() - hours * 3_600_000);
-    const toDate   = new Date();
+    const toDate   = new Date(Date.now() - endHours * 3_600_000);
     const windows  = splitWindows(fromDate, toDate);
 
     // #192 — Step 1: collect CHANGED productOrderIds per <=23h window from the
