@@ -89,3 +89,105 @@ export function benefitToExcelFields(b: CustomerBenefit) {
     reviewVisible: b.reviewVisible,
   };
 }
+
+// ============================================================================
+// NAVER SYNC (D-NAVER-2, 2026-12-09)
+// Shape verified against a LIVE GET /v2/products/origin-products/{no}
+// response (product 13695332066, 2026-12-09):
+//   originProduct.customerBenefit = {
+//     immediateDiscountPolicy: { discountMethod: { value: 20, unitType: 'PERCENT' } },
+//     reviewPointPolicy: { textReviewPoint, photoVideoReviewPoint,
+//       afterUseTextReviewPoint, afterUsePhotoVideoReviewPoint, storeMemberReviewPoint },
+//     freeInterestPolicy: { value: 3 },
+//   }
+// Note discountMethod is an OBJECT, not an array.
+// Rule (operator-approved): what the seller typed in seed planting is what
+// Naver gets. Fields the form does not edit (storeMemberReviewPoint, purchase
+// points, gifts, multi-purchase discount, discount dates) are carried over from
+// the live Naver value so an app update never wipes them.
+// ============================================================================
+
+export type NaverCustomerBenefit = Record<string, unknown>;
+
+function obj(v: unknown): Record<string, unknown> | undefined {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+}
+
+/** Discount method may be an object (verified live) or, defensively, a 1-item array. */
+function firstMethod(v: unknown): Record<string, unknown> | undefined {
+  if (Array.isArray(v)) return obj(v[0]);
+  return obj(v);
+}
+
+/** Naver live customerBenefit -> app blob (used by import and backfill). Pure. */
+export function fromNaverCustomerBenefit(cb: unknown): CustomerBenefit {
+  const c = obj(cb) ?? {};
+  const method = firstMethod(obj(c.immediateDiscountPolicy)?.discountMethod);
+  const review = obj(c.reviewPointPolicy) ?? {};
+  const interest = obj(c.freeInterestPolicy);
+  return normalizeCustomerBenefit({
+    discountValue: typeof method?.value === 'number' ? method.value : null,
+    discountUnit: method?.unitType === 'WON' ? 'WON' : 'PERCENT',
+    textReviewPoint: review.textReviewPoint ?? 0,
+    photoReviewPoint: review.photoVideoReviewPoint ?? 0,
+    installmentMonths: interest?.value ?? 0,
+    reviewVisible: 'Y',
+  });
+}
+
+/**
+ * App blob -> Naver customerBenefit, merged over the live Naver value.
+ * `current` is the live originProduct.customerBenefit (undefined for a new
+ * product). Pure.
+ */
+export function toNaverCustomerBenefit(b: CustomerBenefit, current?: unknown): NaverCustomerBenefit {
+  const cur = obj(current) ?? {};
+  const out: NaverCustomerBenefit = { ...cur };
+
+  // Instant discount — app value wins; none in the app means none on Naver.
+  if (b.discountValue !== null && b.discountValue > 0) {
+    const curPolicy = obj(cur.immediateDiscountPolicy) ?? {};
+    const curMethod = firstMethod(curPolicy.discountMethod) ?? {};
+    const method = { ...curMethod, value: b.discountValue, unitType: b.discountUnit };
+    const policy: Record<string, unknown> = { ...curPolicy, discountMethod: method };
+    // Keep mobile in step with PC (same rule the Excel export uses).
+    if (curPolicy.mobileDiscountMethod) {
+      policy.mobileDiscountMethod = { ...(firstMethod(curPolicy.mobileDiscountMethod) ?? {}), value: b.discountValue, unitType: b.discountUnit };
+    }
+    out.immediateDiscountPolicy = policy;
+  } else {
+    delete out.immediateDiscountPolicy;
+  }
+
+  // Review points — text/photo from the app; "after one month" mirror them
+  // (Excel export rule); storeMemberReviewPoint kept from Naver (default 100,
+  // same as the Excel notification-consent review point column).
+  const curReview = obj(cur.reviewPointPolicy) ?? {};
+  out.reviewPointPolicy = {
+    ...curReview,
+    textReviewPoint: b.textReviewPoint,
+    photoVideoReviewPoint: b.photoReviewPoint,
+    afterUseTextReviewPoint: b.textReviewPoint,
+    afterUsePhotoVideoReviewPoint: b.photoReviewPoint,
+    storeMemberReviewPoint: typeof curReview.storeMemberReviewPoint === 'number' ? curReview.storeMemberReviewPoint : 100,
+  };
+
+  // Interest-free installment — app value wins; 0 means none.
+  if (b.installmentMonths > 0) {
+    out.freeInterestPolicy = { ...(obj(cur.freeInterestPolicy) ?? {}), value: b.installmentMonths };
+  } else {
+    delete out.freeInterestPolicy;
+  }
+  return out;
+}
+
+/**
+ * Instant discount in won for the margin column (Product.instant_discount),
+ * derived from the benefit blob so the two can never drift. Pure.
+ */
+export function benefitDiscountWon(b: CustomerBenefit, salePrice: number): number | null {
+  if (b.discountValue === null || b.discountValue <= 0 || !(salePrice > 0)) return null;
+  return b.discountUnit === 'PERCENT'
+    ? Math.floor((salePrice * Math.min(b.discountValue, 100)) / 100)
+    : Math.min(b.discountValue, salePrice);
+}
