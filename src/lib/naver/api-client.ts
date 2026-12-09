@@ -137,8 +137,12 @@ function classifyHttpStatus(status: number, bodyHead: string): NaverFailKind {
   // NAVER 분류 GAP (#62): client_secret_sign not-valid.args — body-based, status-
   // agnostic (also catches a proxy 200-wrapped error body), before HTTP_ERROR.
   if (isClientSecretSignBody(bodyHead)) return 'AUTH_SIGN_INVALID';
+  // D-IP-2 (2026-12-09): body-based like the two checks above. Through the home
+  // proxy the token failure arrives re-wrapped as HTTP 500 with the Naver 403
+  // body inside, so the old `status === 403` gate mis-classified a changed home
+  // IP as a generic NAVER_ERROR and the dashboard never said "register this IP".
+  if (/GW\.IP_NOT_ALLOWED/i.test(bodyHead)) return 'IP_NOT_ALLOWED';
   if (status === 429) return 'RATE_LIMIT';
-  if (status === 403 && /GW\.IP_NOT_ALLOWED/i.test(bodyHead)) return 'IP_NOT_ALLOWED';
   if (status >= 400) return 'HTTP_ERROR';
   return 'UNKNOWN';
 }
@@ -757,6 +761,9 @@ export interface NaverHealthResult {
   errorClass?: NaverHealthErrorClass;
   message?: string;
   checkedAt: string;      // ISO — when this check actually ran
+  /** D-IP-2: the home proxy's current public IP, reported only on IP_NOT_ALLOWED
+   *  so the operator knows exactly which IP to register in Commerce API Center. */
+  proxyPublicIp?: string;
 }
 
 // Map the fine-grained classifier (kind) + raw transport status onto the coarse
@@ -815,7 +822,22 @@ export async function checkNaverHealth(): Promise<NaverHealthResult> {
       errorClass === 'NAVER_ERROR' && e instanceof NaverApiError && isNaverAppStatusInvalid(e)
         ? NAVER_APP_STATUS_USER_MESSAGE
         : HEALTH_CLASS_MESSAGE[errorClass];
-    return { healthy: false, errorClass, message, checkedAt };
+    const proxyPublicIp = errorClass === 'IP_NOT_ALLOWED' ? await fetchProxyPublicIp() : undefined;
+    return { healthy: false, errorClass, message, checkedAt, ...(proxyPublicIp ? { proxyPublicIp } : {}) };
+  }
+}
+
+/** Ask the home proxy (unauthenticated GET /health) for its public IP. Never throws. */
+async function fetchProxyPublicIp(): Promise<string | undefined> {
+  const { url } = getProxyConfig();
+  if (!url) return undefined;
+  try {
+    const r = await fetch(new URL('/health', url).toString(), { signal: AbortSignal.timeout(5000), cache: 'no-store' });
+    if (!r.ok) return undefined;
+    const j = (await r.json()) as { public_ip?: unknown };
+    return typeof j.public_ip === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(j.public_ip) ? j.public_ip : undefined;
+  } catch {
+    return undefined;
   }
 }
 

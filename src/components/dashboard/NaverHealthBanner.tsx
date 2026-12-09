@@ -38,6 +38,7 @@ interface HealthResponse {
   message?: string;
   checkedAt: string;
   cached?: boolean;
+  proxyPublicIp?: string;
 }
 
 const ICON_BY_CLASS: Record<ErrorClass, typeof AlertTriangle> = {
@@ -145,6 +146,16 @@ export default function NaverHealthBanner() {
         <p style={{ margin: '4px 0 0', fontSize: 12, color: tone.text, lineHeight: 1.5, opacity: 0.92 }}>
           {guide}
         </p>
+        {errorClass === 'IP_NOT_ALLOWED' && data.proxyPublicIp && (
+          <p style={{ margin: '8px 0 0', fontSize: 13, fontWeight: 800, color: tone.text, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span>{strings.ipToRegister}</span>
+            <code style={{ background: '#fff', border: `1px solid ${tone.border}`, borderRadius: 6, padding: '2px 8px', fontSize: 13 }}>{data.proxyPublicIp}</code>
+            <button type="button" onClick={() => { try { void navigator.clipboard.writeText(data.proxyPublicIp ?? ''); } catch { /* ignore */ } }}
+              style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, border: `1px solid ${tone.border}`, background: '#fff', color: tone.text, cursor: 'pointer' }}>
+              {strings.copy}
+            </button>
+          </p>
+        )}
         <p style={{ margin: '8px 0 0', fontSize: 11, color: '#9ca3af', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <span>{strings.footer.spofNote}</span>
           <span>·</span>
