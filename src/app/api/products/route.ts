@@ -4,7 +4,8 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
+import { normalizeCustomerBenefit, benefitDiscountWon } from '@/lib/products/customer-benefit';
 import { calcHoneyScore } from '@/lib/honey-score';
 import { sendDiscord, buildScoreDropEmbed } from '@/lib/discord';
 import { prisma } from '@/lib/prisma';
@@ -381,7 +382,15 @@ export async function POST(request: NextRequest) {
             );
             return parsed;
           })(),
-          instant_discount: data.instant_discount != null ? data.instant_discount : null,
+          // D-NAVER-2 (2026-12-09): the create path used an explicit field list and
+          // dropped customer_benefit, so a brand-new product published right after
+          // its first save went to Naver without the seller's discount/points.
+          ...(data.customer_benefit && typeof data.customer_benefit === 'object'
+            ? { customer_benefit: normalizeCustomerBenefit(data.customer_benefit) as unknown as Prisma.InputJsonValue }
+            : {}),
+          instant_discount: data.customer_benefit && typeof data.customer_benefit === 'object'
+            ? benefitDiscountWon(normalizeCustomerBenefit(data.customer_benefit), salePrice)
+            : (data.instant_discount != null ? data.instant_discount : null),
           importer_name: data.importer_name ? String(data.importer_name) : null,
           // §4-A 단위가격 unitCapacity — 대상 카테고리(식품·화장품·생활위생)에서 필수.
           unit_price_yn:        typeof data.unit_price_yn === 'boolean' ? data.unit_price_yn : null,
@@ -513,7 +522,16 @@ export async function PUT(request: NextRequest) {
 
     // Capture previous score + naverCategoryCode BEFORE update (score-drop
     // check + the category_id derivation below both need the prior row).
-    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true } });
+    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true } });
+
+    // D-NAVER-2 (2026-12-09): keep the margin column (instant_discount, won) in
+    // step with the benefit blob whenever the seller saves benefit settings.
+    if (updateData.customer_benefit && typeof updateData.customer_benefit === 'object') {
+      const blob = normalizeCustomerBenefit(updateData.customer_benefit);
+      updateData.customer_benefit = blob as unknown as Prisma.InputJsonValue;
+      const price = typeof updateData.salePrice === 'number' ? updateData.salePrice : (prevData?.salePrice ?? 0);
+      updateData.instant_discount = benefitDiscountWon(blob, price);
+    }
 
     // 2026-09-02 (반자동 개입큐 저장단계 연결), 2026-09-03 재발방지 수정:
     // category_id는 schema-derived allowlist(sanitizeProductWrite)를 이미

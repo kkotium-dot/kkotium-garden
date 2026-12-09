@@ -180,3 +180,14 @@ export function toNaverCustomerBenefit(b: CustomerBenefit, current?: unknown): N
   }
   return out;
 }
+
+/**
+ * Instant discount in won for the margin column (Product.instant_discount),
+ * derived from the benefit blob so the two can never drift. Pure.
+ */
+export function benefitDiscountWon(b: CustomerBenefit, salePrice: number): number | null {
+  if (b.discountValue === null || b.discountValue <= 0 || !(salePrice > 0)) return null;
+  return b.discountUnit === 'PERCENT'
+    ? Math.floor((salePrice * Math.min(b.discountValue, 100)) / 100)
+    : Math.min(b.discountValue, salePrice);
+}
