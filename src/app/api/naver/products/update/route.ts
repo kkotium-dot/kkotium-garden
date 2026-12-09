@@ -45,6 +45,15 @@ function isPlaceholderDetail(html: string): boolean {
 
 const VALID_LEAF_CATEGORY_ID = /^\d{6,10}$/;
 
+// STUDIO 2-A (2026-12-09) — SmartEditor ONE detail marker, measured on two live
+// products edited in Smart Store Center: the stored detailContent starts with
+// <div class="se-viewer ..."> and contains se-main-container / SE_DOC_HEADER_START.
+// The Commerce API cannot author SE ONE content and a re-save breaks its layout
+// (commerce-api discussion #26), so such a detail is preserved by default.
+function isSmartEditorOneDetail(html: string): boolean {
+  return /se-main-container|SE_DOC_HEADER_START|class="se-viewer/.test(html);
+}
+
 // 2026-08-12 — 부분재연동 안전장치 긴급 보강
 // (docs/handoff/CODE_PARTIAL_SYNC_SAFETY_HANDOFF_2026-08-11.md): 초기버전 import
 // route가 naverCategoryCode/원산지를 채우지 않은 채 임포트한 상품이 다수 존재
@@ -64,6 +73,7 @@ async function applyNaverStateDefense(
   payload: ReturnType<typeof buildNaverProductPayload>,
   naverProductId: string,
   appBenefit?: unknown,
+  replaceDetail = false,
 ): Promise<NullDefenseResult> {
   const notes: string[] = [];
   let getFailed = false;
@@ -86,6 +96,11 @@ async function applyNaverStateDefense(
     if (isPlaceholderDetail(payload.originProduct.detailContent) && curDetailContent.trim().length > 0) {
       payload.originProduct.detailContent = curDetailContent;
       notes.push('detailContent=preserved');
+    } else if (!replaceDetail && isSmartEditorOneDetail(curDetailContent)) {
+      // 2-A: keep the store-center (SE ONE) detail unless the seller explicitly
+      // chose to replace it with the app detail (replaceDetail: true).
+      payload.originProduct.detailContent = curDetailContent;
+      notes.push('detailContent=preserved(se-one)');
     }
 
     // seoInfo — 항상 재전송(payload에 이미 객체 존재). 하위 필드만 방어.
@@ -166,11 +181,13 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { productId, dryRun, confirm, fields } = body as {
+    const { productId, dryRun, confirm, fields, replaceDetail } = body as {
       productId: string;
       dryRun?: boolean;
       confirm?: boolean;
       fields?: string[];
+      /** 2-A: true = overwrite a store-center (SE ONE) detail with the app detail. */
+      replaceDetail?: boolean;
     };
 
     if (!productId) {
@@ -217,7 +234,7 @@ export async function POST(request: NextRequest) {
       // preview shows the pre-merge (possibly blank) value and misleads the
       // operator into thinking a real PUT would wipe a field that the real
       // path would actually have preserved (or vice versa — see handoff).
-      const defense = await applyNaverStateDefense(payload, naverProductId, (product as { customer_benefit?: unknown }).customer_benefit);
+      const defense = await applyNaverStateDefense(payload, naverProductId, (product as { customer_benefit?: unknown }).customer_benefit, replaceDetail === true);
       const oa = payload.originProduct.detailAttribute?.originAreaInfo;
       return NextResponse.json({
         success: true,
@@ -310,7 +327,7 @@ export async function POST(request: NextRequest) {
     // 9-2. Null defense (§4-C, extended 2026-08-12) — GET current Naver state,
     // preserve detailContent / sellerTags / metaDescription / leafCategoryId /
     // originAreaInfo.content when the DB-built payload is degenerate.
-    const defense = await applyNaverStateDefense(payload, naverProductId, (product as { customer_benefit?: unknown }).customer_benefit);
+    const defense = await applyNaverStateDefense(payload, naverProductId, (product as { customer_benefit?: unknown }).customer_benefit, replaceDetail === true);
     const nullDefenseNote = defense.notes;
 
     // 9-3. Hard block (2026-08-12, docs/handoff/CODE_PARTIAL_SYNC_SAFETY_HANDOFF_
