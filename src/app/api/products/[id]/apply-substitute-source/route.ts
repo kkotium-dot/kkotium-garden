@@ -24,7 +24,7 @@ const PLATFORM = 'DMM';
 // Operator-facing next steps (shown as a checklist in the substitute flow).
 const NEXT_STEP_VERIFY = '도매꾹 상세에서 같은 상품(옵션·스펙)인지 확인'; // confirm it is the same item
 const NEXT_STEP_MARGIN = '공급가가 바뀌었으면 판매가·마진 확인'; // check price and margin
-const NEXT_STEP_SYNC = "씬앗심기에서 '네이버 수정 반영' → 미리보기 → GO (판매자코드·가격 스토어 반영)"; // sync to store
+const NEXT_STEP_SYNC = "씨앗심기에서 '네이버 수정 반영' → 미리보기 → GO (판매자코드·가격 스토어 반영)"; // sync to store
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
