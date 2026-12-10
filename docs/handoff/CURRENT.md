@@ -36,6 +36,14 @@
 - 미검증(크론 의존): E naverImport · I2 confirmPending · F supplierPricesFilled → 12-11 08시 크론 후 확인.
 - backfill-seller-codes dry-run: 채울 것 14 · 충돌 1 · 모르는 접두 4 · 건너뜀 1. **GO 실행은 J(사슬) 후** — 지금 넣으면 1순위가 내려간 3개가 잘못 '공급사 품절'로 뜸.
 
+## 12-11 02시 Desktop 검증 (D·J·K)
+- J 마이그레이션(supplier_code_chain TEXT[]) Supabase 적용 → main fast-forward 7312d58(tsc 0) → 배포.
+- backfill --go 실행(대표님 GO 12-10): 17행 갱신, 사슬 8개(2순위 추적 3: 머플러·장우산·폴딩바스켓), LED 차량용가습기 DMM/18407865·불멍가습기 DMM/41905975, 오너클랜 공급사 4개 생성·지정(1회차 오너클랜 조회 실패 → 재실행 성공). 발행 상품 플랫폼: DMM 385 · OWC 6(전부 공급사 지정) · 코드 없음 4(폐쇄 공급처). 백업: docs/plan/archive/backup_backfill_seller_codes_2026-12-11.json
+- 브라우저: /crawl?tab=tidy 미아 상품 18(60일+ 미발행 초안) 표시 OK / 대기함 217→221(폐쇄 공급처 4개 합류) OK / 사슬 2순위 상품(장우산·폴딩바스켓) 대기함에 없음 OK / 콘솔 에러 0.
+- 남은 확인: 09:51 재고 점검 후 2순위 배지·SUPPLIER_CHAIN_FALLBACK 이벤트, 08시 daily(naverImport·confirmPending·supplierPricesFilled).
+- 발견(소): 대기함 행에 '대체상품 찾기'가 배지+버튼으로 두 번 보임 / 폐쇄 공급처 사유 문구가 대기함에선 일반 문구 → Code 다듬기 M.
+- D-ENV-1: MCP에 환경변수 삭제 도구 없음 → 대표님이 Vercel 대시보드에서 삭제(코드 참조 0 확인).
+
 ## 진행 중 / 다음
 - **내일 09시 이후**: 재고 점검이 도매꾹 삭제 184건을 not_found로 기록 → 처분 결정 대기함 '대체상품 찾기'에 합류하는지 확인(WORK_SCHEDULE_BOARD 1순위).
 - **Code 레인**: C(대체상품 찾기 화면, API 완료) 최우선 권장 · A(#74) → B / D 병렬 — `docs/handoff/CODE_HANDOFF_2026-12-09.md`.

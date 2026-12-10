@@ -131,6 +131,14 @@
 - 교체 시 스토어에 넣을 **표준 판매자코드 문자열**을 미리보기로 생성(예: `DMM_12345678-OWC_WFAB123`) → 씨앗심기 편집 화면의 판매자코드 칸에 채워 두기만(스토어 반영은 대표님 동기화).
 - write set: src/app/api/products/[id]/substitute-sources/route.ts, apply-substitute-source/route.ts(J 이후), src/components/products/SubstituteSourcePanel.tsx
 
+### M. 대기함 다듬기 — P3 (Desktop 실측 12-11)
+- 처분 결정 대기함 행에 '대체상품 찾기'가 배지와 버튼으로 두 번 보임 → 배지는 사유(공급사 품절 / 공급처 폐쇄 / 판매종료)로, 버튼만 '대체상품 찾기'.
+- 폐쇄 공급처(K) 사유 문구를 대기함·꼬띠 위젯에도 노출.
+- write set: src/app/products/out-of-stock/page.tsx
+
+### L 보강 (D-CODE-1 확정)
+- 판매자코드 미리 작성 형식: 같은 공급사 사슬 `DMM_a-b`, 다른 공급사 섞이면 조각마다 약자 `DMM_a-OWC_Wxxxxxx`. 옵션별 공급처는 메인 코드 대신 네이버 옵션별 판매자관리코드(sellerManagerCode) 칸 값으로 제안(G 옵션 재고와 연결).
+
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
 |---|---|---|
