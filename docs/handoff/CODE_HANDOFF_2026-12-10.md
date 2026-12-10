@@ -90,6 +90,47 @@
 - write set 추가: `src/app/orders/page.tsx`(주문 화면 버튼).
 - write set: `src/app/api/cron/daily/route.ts`(E 작업과 같은 파일 → E와 같은 커밋 묶음으로 순차 진행).
 
+## 1-B. 12-10 22:52 대표님 지시 반영 (추가 작업 J·K·L)
+
+### 대표님 판매자코드 법칙 (확정 · DOMAIN_FACTS §판매자코드)
+- `<공급사약자>_<코드1>-<코드2>-...` = **우선순위 사슬.** 코드1이 우선, 코드1이 공급사에서 없어지면 `-`(또는 `_`) 뒤 코드2로 대체. 모든 공급사에 같은 법칙.
+- `WF…`(W+영숫자 6자리) = 오너클랜. 숫자만 있는 코드(접두 없음·dmgg·DOMEME) = 도매꾹/도매매 기준으로 조회해 상품명이 확실히 맞으면 맞춘다.
+- `TRHB2B` = 트렌드헌터B2B(사이트 폐쇄) → **공급처 교체 필요.** `domepartner` = 도매파트너(코드 규칙 이전 상품) → **공급처 교체 + 판매자코드 재작성 필요.**
+
+### 실측 근거 (12-10 23시, 도매꾹 getItemView 읽기 전용)
+| 네이버 | 사슬 | 코드1 | 코드2 |
+|---|---|---|---|
+| 11477814436 머플러 | DMM_18450868_51494509 | 없어짐(code 40) | 판매중 '울 슬림 타이 머플러' |
+| 10523252898 장우산 | DMM_40042507_43294183 | 없어짐 | 판매중 '파스텔 거꾸로 우산' |
+| 10416437891 폴딩바스켓 | DMM_36443981-36753075 | 없어짐 | 판매중 '폴딩 바스켓 테이블' |
+| 10529755324 배변팬티 | DMM_45959564_48003082 | 없어짐 | 없어짐 |
+| 10398226177 음쓰냉장고 | DMM_62453385_63297915 | 판매중 '탁상 휴지통' | 판매중 '음식물 쓰레기통' |
+| 10333188029 샴푸캡 | DMM_29810698-TRHB2B_336188 | 없어짐 | 트렌드헌터(폐쇄) |
+→ **코드1만 추적하면 판매 가능한 상품 3개를 '공급사 품절'로 잘못 알린다.** 사슬 추적이 필수.
+- 숫자 코드 확인: 33400270 토퍼·43339064 힙색·23320667 쿨팬츠·63546935 고블렛 = 판매중·상품명 일치. 46154334 바라클라바 = 없어짐(공급사 품절로 정상 표시).
+- Q-SUP-2 해소: 11431754363 LED 차량용가습기 → 스토어 코드 DMM 18407865 판매중·'LED가습기' 일치 → **DMM/18407865로 맞춤.**
+- 충돌 해소: 11431754376 불멍가습기 → 스토어 DMM 41905975 판매중·'불멍 물멍 가습기' 일치, 앱 52104452는 없어짐 → **DMM/41905975로 맞춤.**
+
+### J. 공급처 우선순위 사슬 — P1 (backfill GO 전에 선행)
+1. 저장: Product에 `supplier_code_chain`(text[] 또는 jsonb, 순서 보존) 추가 — prisma migration. 첫 원소 = 대표님이 정한 1순위. `supplier_product_code` = **현재 추적 중인 코드**(사슬 중 앞에서부터 첫 번째 판매중).
+2. 재고 점검(poller): 사슬 전체를 묶음 조회(같은 플랫폼끼리 batch) → 현재 코드가 내려가면 다음 판매중 코드로 **앱 내부 추적만** 넘기고 productEvent `SUPPLIER_CHAIN_FALLBACK` 기록 + 배지 '예비 공급처로 전환됨(2순위)'. 사슬 전부 내려가야 비로소 '공급사 품절' → RESOURCE.
+   - 1순위가 다시 판매중이 되면 1순위로 복귀(이벤트 기록).
+   - **스토어는 건드리지 않는다(#409).** 공급가가 달라져 마진이 바뀌면 배지에 표시만.
+3. disposition.ts/source-gone.ts: '사슬 전체 단절'일 때만 sourceGone. 판정 재발명 금지 — 입력만 사슬 기준으로.
+4. backfill-seller-codes.ts: 사슬 전체 저장 + 추적 코드 = 첫 판매중. Q-SUP-2·충돌 2건은 위 결론대로 스토어 코드로 맞추는 분기 추가(SKIP 해제). 이후 Desktop이 dry-run 확인 → 대표님 GO는 받음(12-10 22:52 '확실하면 맞추는 것으로 진행').
+5. 대체상품 적용(apply-substitute-source): 새 공급처를 사슬 1순위로 넣고 기존 코드는 뒤로 보존(되돌리기 가능).
+- write set: prisma/schema.prisma(+migration), src/lib/dome-inventory-poller.ts, src/lib/products/disposition.ts(입력부만), scripts/backfill-seller-codes.ts, src/app/api/products/[id]/apply-substitute-source/route.ts, src/components/products/InventoryBadge.tsx
+
+### K. 폐쇄·구형 공급처 상품 → '공급처 교체 필요' — P1
+- 대상: 플랫폼 TRHB2B 3개(10336604654·10331893508·10330939216), DOMEPARTNER 1개(10332856733). 사슬 안의 TRHB2B 조각(샴푸캡)은 '폐쇄 공급처'로 간주해 건너뜀.
+- 처리: 별칭 표에 `CLOSED_PLATFORMS = {TRHB2B, DOMEPARTNER}` 추가 → disposition에서 발행 상품이면 RESOURCE(사유 문구 '공급처가 문을 닫았어요 · 다른 공급사로 교체'). 대기함 '공급사 품절 · 대체상품 찾기' 그룹에 합류.
+- write set: src/lib/products/seller-code-parse.ts, src/lib/products/disposition.ts, disposition.strings.ko.json — J와 disposition.ts가 겹치므로 **J 다음 같은 레인에서 순차.**
+
+### L. 대체상품 찾기 여러 플랫폼 + 판매자코드 자동 작성 — P2 (H 결과 '미진행' 후속)
+- substitute-sources / apply-substitute-source 라우트를 H에서 만든 다중 플랫폼 검색 함수로 확장(도매꾹+오너클랜 동시, 결과에 플랫폼 배지).
+- 교체 시 스토어에 넣을 **표준 판매자코드 문자열**을 미리보기로 생성(예: `DMM_12345678-OWC_WFAB123`) → 씨앗심기 편집 화면의 판매자코드 칸에 채워 두기만(스토어 반영은 대표님 동기화).
+- write set: src/app/api/products/[id]/substitute-sources/route.ts, apply-substitute-source/route.ts(J 이후), src/components/products/SubstituteSourcePanel.tsx
+
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
 |---|---|---|
@@ -101,6 +142,9 @@
 | A | 없음 | C1·C2·E·F·D |
 | B | A(대형 파일·레인 집중) | C1·C2·E·F·D |
 | G | 없음 | 전부(InventoryBadge는 G만) |
+| J | 없음(H 완료) | D, L(라우트 외) |
+| K | J(disposition.ts 공유) | D |
+| L | J(apply 라우트 공유) | D, K |
 | H | 없음 | C1·C2·E·F·D·A (substitute-finder는 H만) |
 | I | E와 같은 파일 → E 직후 | E 외 전부 |
 
