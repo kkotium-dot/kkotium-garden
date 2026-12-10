@@ -15,6 +15,7 @@ import {
   ShieldCheck, Eye, Link2, Store, Hash,
   CheckCircle2, PackageX, RotateCcw, ShieldAlert, PauseCircle, Unplug,
   Skull, Sprout, ArrowUpDown, MoreHorizontal,
+  TrendingDown,
 } from 'lucide-react';
 import { ExcelExportButton } from '@/components/naver/ExcelExportButton';
 import { calcHoneyScore } from '@/lib/honey-score';
@@ -147,7 +148,9 @@ const TAB_CONFIG: Record<TabKey, {
   // 작업 H-2 — 꽃밭 돌보기 전용 탭(oos/reactivation/lowMargin/drift)은 뷰 스코프를
   // naverProductId로 강제해 정원 창고 상품이 새어 들어오지 않게 한다.
   oos:          { label: '품절',          dot: 'bg-[#F63B28]',  dotLabel: '품절',          filter: p => p.status === 'OUT_OF_STOCK' && !!p.naverProductId },
-  reactivation: { label: '판매중지',      dot: 'bg-orange-400', dotLabel: '재활성화',      filter: p => needsReactivation(p) && !!p.naverProductId },
+  // C2 (2026-12-10): the filter mixes OUT_OF_STOCK / INACTIVE·HIDDEN / 30 days
+  // without a sale (getReactivationReason), so '판매중지' was misleading.
+  reactivation: { label: '재활성화 필요', dot: 'bg-orange-400', dotLabel: '재활성화',      filter: p => needsReactivation(p) && !!p.naverProductId },
   revival:      { label: '좀비꽃 발견',   dot: 'bg-purple-500', dotLabel: '좀비꽃',        filter: p => isZombieProduct(p) && !!p.naverProductId },
   lowMargin:    { label: '마진 낮음',     dot: 'bg-rose-500',   dotLabel: '마진 낮음',     filter: p => isLowMargin(p) && !!p.naverProductId },
   drift:        { label: '동기화 필요',   dot: 'bg-yellow-500', dotLabel: '동기화 필요',   filter: p => hasDrift(p) && !!p.naverProductId },
@@ -157,12 +160,47 @@ const TAB_CONFIG: Record<TabKey, {
 // 소싱추천의 /growth?highlight={recordId} 패턴을 전 알림으로 확장. ?from=
 // 값별로 "이 알림 때문에 왔어요" 배너 문구를 재현해 디스코드에서 본 맥락이
 // 웹앱 진입 순간 사라지지 않게 한다. 여기 없는 from 값은 조용히 배너를 생략.
-const HIGHLIGHT_FROM_BANNER: Record<string, { emoji: string; text: string }> = {
-  stock:   { emoji: '🔴', text: '품절 알림에서 왔어요 — 재입고 일정과 대체상품을 확인해보세요' },
-  price:   { emoji: '💰', text: '가격 변동 알림에서 왔어요 — 마진 변화를 확인해보세요' },
-  publish: { emoji: '✅', text: '발행 준비 완료 알림에서 왔어요' },
-  margin:  { emoji: '⚠️', text: '마진 경고 알림에서 왔어요 — 순마진이 낮아졌어요' },
+// C2: Lucide icons instead of emoji (no emoji in JSX).
+const HIGHLIGHT_FROM_BANNER: Record<string, { icon: typeof AlertTriangle; text: string }> = {
+  stock:   { icon: PackageX,      text: '품절 알림에서 왔어요 — 공급사 재고가 복구됐는지와 대체상품을 확인해보세요' },
+  price:   { icon: TrendingDown,  text: '가격 변동 알림에서 왔어요 — 마진 변화를 확인해보세요' },
+  publish: { icon: CheckCircle2,  text: '발행 준비 완료 알림에서 왔어요' },
+  margin:  { icon: AlertTriangle, text: '마진 경고 알림에서 왔어요 — 순마진이 낮아졌어요' },
 };
+
+// C2 (2026-12-10): two chip rows under the tabs. Both read existing fields
+// only (no new verdict):
+//   - store status   = naver_status_type
+//   - supplier status = the latest inventory snapshot, with the same rules as
+//     InventoryBadge (isPollFailure / pickSourcingLevel): no snapshot or a
+//     lookup failure -> check needed; source gone, a non-selling supplier
+//     status or qty 0 -> supplier out of stock; otherwise normal.
+type NaverChip = 'all' | 'SALE' | 'OUTOFSTOCK' | 'SUSPENSION' | 'PROHIBITION';
+const NAVER_CHIPS: { key: NaverChip; label: string; match: (st: string | null) => boolean }[] = [
+  { key: 'all',         label: '전체',     match: () => true },
+  { key: 'SALE',        label: '판매중',   match: st => st === 'SALE' || st === 'ON_SALE' },
+  { key: 'OUTOFSTOCK',  label: '품절',     match: st => st === 'OUTOFSTOCK' },
+  { key: 'SUSPENSION',  label: '판매중지', match: st => st === 'SUSPENSION' },
+  { key: 'PROHIBITION', label: '판매금지', match: st => st === 'PROHIBITION' },
+];
+type SupplierChip = 'all' | 'ok' | 'soldout' | 'check';
+const SUPPLIER_CHIPS: { key: SupplierChip; label: string }[] = [
+  { key: 'all',     label: '전체' },
+  { key: 'ok',      label: '정상' },
+  { key: 'soldout', label: '공급사 품절' },
+  { key: 'check',   label: '공급사 확인 필요' },
+];
+const SUPPLIER_GONE_STATUSES_C2 = ['not_found', 'not_on_sale'];
+const SUPPLIER_SELLING = '\uD310\uB9E4\uC911'; // 판매중
+function supplierChipOf(inv: InventoryBadgeData | undefined): Exclude<SupplierChip, 'all'> {
+  if (!inv) return 'check';
+  const gone = !!inv.status && SUPPLIER_GONE_STATUSES_C2.includes(inv.status);
+  if (inv.sourceGone || gone) return 'soldout';
+  if (inv.qty < 0 || inv.status === 'unknown') return 'check';
+  if (inv.status && inv.status !== SUPPLIER_SELLING) return 'soldout';
+  if (inv.qty <= 0) return 'soldout';
+  return 'ok';
+}
 
 // 정원창고 필터 밀도 완화(2026-07-13 P1·PRODUCT_IA_REDESIGN_V2) — 10개 버튼을
 // 판매중/판매중지/좀비발견 3개 상시탭 + 나머지는 "더보기" 드롭다운으로 이동.
@@ -999,7 +1037,7 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
   const recommendReason = (() => {
     if (dispositionVerdict.action === 'SUSPEND') return '2주 넘게 품절이에유. 순위 깎이기 전에 잠깐 내려두어유 — 리뷰는 안 사라져유.';
     if (dispositionVerdict.action === 'RESOURCE') return '공급처가 사라졌지만 팔린 적 있는 꽃이에유. 지우지 말고 판매중지 후 다른 공급처를 찾아주어유.';
-    if (dispositionVerdict.action === 'MARK_OUT_OF_STOCK') return '지금 주문 들어오면 취소해야 해유. 품절로 바꿔두어유 — 재입고되면 바로 살아나유.';
+    if (dispositionVerdict.action === 'MARK_OUT_OF_STOCK') return '지금 주문 들어오면 취소해야 해유. 품절로 바꿔두어유 — 공급사 재고가 복구되면 바로 살아나유.';
     return null;
   })();
   const appDriftCount = (() => {
@@ -1044,7 +1082,7 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
     if (!canReset) return;
     if (!window.confirm(
       '리셋하면 상품명·이미지·가격이 공급사/네이버 원본으로 되돌아갑니다.\n' +
-      '⚠ 수동으로 정정한 내용(SEO 상품명·가격 등)이 유실될 수 있습니다.\n' +
+      '주의: 수동으로 정정한 내용(SEO 상품명·가격 등)이 유실될 수 있습니다.\n' +
       '(원산지 등 검증 필드는 보존됩니다.)\n\n비가역입니다. 진행할까요?'
     )) return;
     setMutating(true);
@@ -2274,6 +2312,8 @@ function ProductsPageInner() {
   const [gardenReadiness, setGardenReadiness] = useState<'all' | 'notReady' | 'reviewPending' | 'ready'>('all');
   // supplierFilter: pre-populated from ?supplier= URL param (거래처 명단 연결)
   const [supplierFilter, setSupplierFilter]   = useState<string>(() => searchParams?.get('supplier') ?? '');
+  const [naverChip, setNaverChip]             = useState<NaverChip>('all');
+  const [supplierChip, setSupplierChip]       = useState<SupplierChip>('all');
   const [selected, setSelected]               = useState<Set<string>>(new Set());
   const [sideProduct, setSide]                = useState<ScoredProduct | null>(null);
   // Per-row 발행준비 X/8 (#245) — batched from the same getPublishReadiness gate.
@@ -2464,8 +2504,19 @@ function ProductsPageInner() {
       .filter(p => !search || p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase()))
       .filter(p => !supplierFilter || p.supplierId === supplierFilter)
       .filter(p => !showUploadReady || getReadinessIssues(p).length > 0)
+      .filter(p => isGarden || naverChip === 'all' || NAVER_CHIPS.find(c => c.key === naverChip)!.match(p.naver_status_type ?? null))
+      .filter(p => isGarden || supplierChip === 'all' || supplierChipOf(inventoryByProductId[p.id]) === supplierChip)
       .sort((a, b) => b._hs.total - a._hs.total);
-  }, [scored, tab, isGarden, gardenReadiness, readinessMap, search, supplierFilter, showUploadReady]);
+  }, [scored, tab, isGarden, gardenReadiness, readinessMap, search, supplierFilter, showUploadReady, naverChip, supplierChip, inventoryByProductId]);
+
+  // C2: chip counts within the current tab (before the chip filters).
+  const chipCounts = useMemo(() => {
+    const base = scored.filter(TAB_CONFIG[tab].filter);
+    const naver = Object.fromEntries(NAVER_CHIPS.map(c => [c.key, base.filter(p => c.match(p.naver_status_type ?? null)).length])) as Record<NaverChip, number>;
+    const supplier = { all: base.length, ok: 0, soldout: 0, check: 0 } as Record<SupplierChip, number>;
+    for (const p of base) supplier[supplierChipOf(inventoryByProductId[p.id])] += 1;
+    return { naver, supplier };
+  }, [scored, tab, inventoryByProductId]);
 
   const counts = useMemo(() =>
     Object.fromEntries((Object.keys(TAB_CONFIG) as TabKey[]).map(k => [k, scored.filter(TAB_CONFIG[k].filter).length])) as Record<TabKey, number>,
@@ -3184,7 +3235,8 @@ function ProductsPageInner() {
           <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl"
             style={{ background: '#FFF1F1', border: '1px solid #FFB3CE' }}>
             <p className="text-xs font-semibold" style={{ color: '#9a3412' }}>
-              {HIGHLIGHT_FROM_BANNER[highlightFrom].emoji} {HIGHLIGHT_FROM_BANNER[highlightFrom].text}
+              {(() => { const BannerIcon = HIGHLIGHT_FROM_BANNER[highlightFrom].icon; return <BannerIcon size={13} className="inline -mt-0.5 mr-1" />; })()}
+              {HIGHLIGHT_FROM_BANNER[highlightFrom].text}
             </p>
             <button onClick={() => setHighlightBannerDismissed(true)} className="p-1 rounded-lg hover:bg-black/5 flex-shrink-0" aria-label="배너 닫기">
               <X size={13} style={{ color: '#9a3412' }} />
@@ -3314,6 +3366,32 @@ function ProductsPageInner() {
             }}>
             <Upload size={12} /> 업로드 준비 미흡만
           </button>
+
+          {/* C2: store status / supplier status chips (selling view only). */}
+          {!isGarden && (
+            <div className="w-full flex flex-col gap-1.5">
+              {([
+                ['스토어 상태', NAVER_CHIPS.map(c => ({ key: c.key, label: c.label, count: chipCounts.naver[c.key] })), naverChip, (k: string) => setNaverChip(k as NaverChip)],
+                ['공급처 상태', SUPPLIER_CHIPS.map(c => ({ key: c.key, label: c.label, count: chipCounts.supplier[c.key] })), supplierChip, (k: string) => setSupplierChip(k as SupplierChip)],
+              ] as const).map(([rowLabel, items, active, onPick]) => (
+                <div key={rowLabel} className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-bold w-16 shrink-0" style={{ color: '#B0A0A8' }}>{rowLabel}</span>
+                  {items.map(it => (
+                    <button key={it.key} type="button" onClick={() => { onPick(it.key); setSelected(new Set()); }}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap"
+                      style={{
+                        background: active === it.key ? '#F63B28' : '#fff',
+                        color: active === it.key ? '#fff' : '#6B6B6B',
+                        border: '1.5px solid', borderColor: active === it.key ? '#F63B28' : '#F8DCE5',
+                      }}>
+                      {it.label}
+                      <span className="text-[10px] font-bold" style={{ opacity: 0.8 }}>{it.count}</span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Supplier filter badge — shown when navigated from 거래처 명단 */}
           {supplierFilter && (() => {
