@@ -65,14 +65,29 @@
 - **스토어 자동 변경 금지**(#409). 표시와 대체상품 찾기 연결까지만.
 - write set: 신규 `src/lib/sources/option-stock.ts`, 배지 표시는 `src/components/products/InventoryBadge.tsx`(F와 파일 다름).
 
-### H. 오너클랜 공급사 동등 지원 — P2 (대표님 12-10: 오너클랜 상품도 스토어에 있음)
-- 현황(DB 12-10): 오너클랜 연결 상품 4개(공급사 지정 1·미지정 3), 공급처 코드 형식을 못 읽은 발행 상품 16개.
-- 할 일: ① 네이버 판매자코드 형식 전수 확인 후 오너클랜 코드 파싱 보강(seller-code-parse.ts) ② 오너클랜 상품의 공급사 자동 매칭(오너클랜 GraphQL 상품 정보에서 공급사 식별값 확인 — 없으면 '오너클랜' 단일 공급사로 연결) ③ 대체상품 찾기에 오너클랜 검색 추가(어댑터 searchItems 구현 여부 확인, 프로젝트 문서·오너클랜 셀러 매뉴얼 근거)
-- write set: `src/lib/products/seller-code-parse.ts`, `src/lib/sources/ownerclan-adapter.ts`, `src/lib/sources/substitute-finder.ts`(플랫폼 분기), `src/lib/suppliers/auto-assign.ts`.
+### H. 오너클랜 공급사 동등 지원 + 판매자코드 해석 보강 — P1로 상향 (대표님 12-10 17:28)
+**실측 근거 (12-10 17:30, 스토어 판매자코드 읽기 전용 조회 393건, /api/naver/products/search?debug=1)**
+- 현재 parseSellerManagementCode가 읽는 코드 377건, 못 읽는 코드 16건. 16건 원문:
+  - 도매꾹 두 번호형 7건: `DMM_18450868_51494509` `DMM_31763951_61533847` `DMM_45959564_48003082` `DMM_40042507_43294183` `DMM_62453385_63297915` `DMM_36443981-36753075` `DMM_29810698-TRHB2B_336188`
+  - 오너클랜 2건: `OWC_ WFIW2PG-WFIW2R4`(공백 + 코드 2개) · `카키 : W82AF8B | 화이트 : W7C6CAC`(옵션별 코드)
+  - 도매꾹 다른 표기 4건: `DOMEME_33400270` `dmgg43339064` `dmgg23320667` `dmgg46154334`
+  - 미확인 공급처 3건: `domepartner105850` `TRHB2B_272011` `TRHB2B_60510` (대표님 확인 대기 Q-SUP-1)
+- 오너클랜 코드 형식 = `W` + 영숫자 6자리(예 WFIZ1DF, W82AF8B). 접두 표기는 `OWC-` `OWC_` `ONCL_` 혼재.
+- 스토어 오너클랜 상품 7개: WFIZ1DF · WFOGZEH · WFIW2PG(+WFIW2R4) · WFPK5M7 · WFMSPM8 · W82AF8B(+W7C6CAC) · (아래 충돌 1건)
+- **충돌 1건**: 네이버 11431754363(LED 차량용가습기) — 스토어 코드 `DMM_18407865`, 앱은 OWC/WFNY571. 대표님 확인 전 자동 수정 금지(Q-SUP-2).
+
+**할 일**
+1. seller-code-parse.ts 보강: 공백 제거 · 대소문자 무시 · 별칭 표(OWC/ONCL→OWC, DMM/DOMEME/DMGG→DMM) · 두 번호형은 첫 번호=상품번호, 나머지는 `extraCodes[]` · 오너클랜 `W[A-Z0-9]{6}` 패턴을 문자열 어디서든 추출(옵션별 코드는 전부 extraCodes) · 미확인 접두(TRHB2B, domepartner)는 platform 원문 보존(추측 매핑 금지).
+2. 해석 결과로 Product.supplier_platform_code/supplier_product_code 백필 스크립트(dryRun 기본, 변경 전후 건수 출력, 충돌 건은 건너뛰고 목록 출력).
+3. 오너클랜 공급사 자동 지정: 오너클랜 상품 정보(GraphQL)에 공급사 식별값이 있으면 사용, 없으면 '오너클랜' 단일 공급사로 연결. auto-assign.ts에 OWC 분기.
+4. 오너클랜 재고 점검이 백필된 7개를 실제로 도는지 확인(dome-inventory-poller는 F 작업 소유 — 플랫폼 분기만 F와 조율).
+5. 대체상품 찾기에 오너클랜 검색 추가(ownerclan-adapter searchItems 구현 여부 확인 후).
+- write set: `src/lib/products/seller-code-parse.ts`, `src/lib/sources/ownerclan-adapter.ts`, `src/lib/sources/substitute-finder.ts`, `src/lib/suppliers/auto-assign.ts`, 신규 `scripts/backfill-seller-codes.ts`.
 
 ### I. 자동 스토어 쓰기 경로 제거 — P1 (#409)
 - `src/app/api/cron/daily/route.ts` 0단계 자동 품절(PUT) 코드를 삭제하고 '네이버 재고 0 후보' 읽기 전용 목록으로만 남기거나 제거.
-- 자동 발주확인(C-10)은 **D-AUTO-1 대표님 답 전까지 손대지 않는다**(현재 동작 유지). 답이 '끄기'면 알림 + 앱에서 원클릭 확인으로 전환.
+- 자동 발주확인(C-10): **D-AUTO-1 확정(12-10) = 끈다.** 크론에서 confirm POST 제거 → '발주확인 대기 N건' 디스코드 알림 문구에 포함(발송은 기존 크론 알림 경로 그대로, 수동 실행 금지) → 주문 화면에 '발주확인' 원클릭 버튼(선택 주문만, 확인 모달에 공급사 품절 여부 표시, dryRun 미리보기 후 실행). 기존 /api/naver/orders/confirm 재사용.
+- write set 추가: `src/app/orders/page.tsx`(주문 화면 버튼).
 - write set: `src/app/api/cron/daily/route.ts`(E 작업과 같은 파일 → E와 같은 커밋 묶음으로 순차 진행).
 
 ## 2. 의존성
