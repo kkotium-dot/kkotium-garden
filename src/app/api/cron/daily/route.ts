@@ -21,12 +21,17 @@ import { naverRequest } from '@/lib/naver/api-client';
 import { scoreProduct, computeOpsDigestSignals, computeRecommendation } from '@/lib/notifications/daily-signals';
 import { withCronLogging } from '@/lib/cron/with-logging';
 import { runStockOutAlertCheck } from '@/lib/cron/stock-alert-check';
+import { runDailyNaverImport } from '@/lib/products/import-naver';
 
 export const dynamic = 'force-dynamic';
 // #333 후속 — 8단계 순차 실행(외부 API 다수)이 Hobby 기본 10초를 초과해
 // E-7 도달 전 강제종료되던 것이 미발송 근본원인이었다. E-7은 별도 크론
 // (sourcing-daily)으로 분리했지만 나머지 단계도 여전히 무겁다.
 export const maxDuration = 60;
+
+// Time budget for the store-import step (E): leaves the later steps (order
+// sync, recommendations) room inside maxDuration.
+const NAVER_IMPORT_BUDGET_MS = 15_000;
 
 // ── Auth guard ──────────────────────────────────────────────────────────────
 function isAuthorized(req: NextRequest): boolean {
@@ -148,6 +153,18 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
       }
     } catch (e) {
       results.autoSuspend = { error: e instanceof Error ? e.message.slice(0, 80) : String(e) };
+    }
+
+    // ── 0.5 E: Naver store import + orphan marking (2026-12-10) ──────────
+    // Products added in the store (Excel / store center) get linked to the app
+    // the next morning; products deleted in the store are marked
+    // naver_status_type='DELETED' (restored if they reappear). Bulk list
+    // search only (4 calls for ~400 products) + one GET per NEW product,
+    // capped per run and by the time budget. App DB only, no Naver write.
+    try {
+      results.naverImport = await runDailyNaverImport({ deadline: Date.now() + NAVER_IMPORT_BUDGET_MS });
+    } catch (e) {
+      results.naverImport = { error: e instanceof Error ? e.message.slice(0, 100) : String(e) };
     }
 
     // ── 1. OOS detection ──────────────────────────────────────────────────
