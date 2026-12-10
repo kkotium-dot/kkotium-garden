@@ -17,7 +17,6 @@ import {
   GRADE_EMOJI,
 } from '@/lib/discord';
 import { refreshCategoryTrendCache } from '@/lib/naver/category-trend-cache';
-import { naverRequest } from '@/lib/naver/api-client';
 import { scoreProduct, computeOpsDigestSignals, computeRecommendation } from '@/lib/notifications/daily-signals';
 import { withCronLogging } from '@/lib/cron/with-logging';
 import { runStockOutAlertCheck } from '@/lib/cron/stock-alert-check';
@@ -277,8 +276,12 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
       results.naverSyncError = syncErr instanceof Error ? syncErr.message.slice(0, 80) : String(syncErr);
     }
 
-    // ── C-10: Auto order confirmation ────────────────────────────────────
-    // Automatically confirm PAID orders that are older than 2 hours
+    // ── C-10: Order-confirmation reminder (D-AUTO-1, 2026-12-10) ─────────
+    // Auto confirm (Naver POST) was switched off: the operator confirms in
+    // /orders with one click, after seeing each order's supplier stock (#409 —
+    // the app never changes store state by itself). This step only counts
+    // PAID orders older than 2 hours and mentions them on the existing
+    // OPS_REPORT channel. No Naver write, no local status change.
     try {
       const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
       const pendingOrders = await prisma.order.findMany({
@@ -287,42 +290,32 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
           paidAt: { lt: twoHoursAgo },
         },
         select: { id: true, orderNumber: true, productName: true },
+        orderBy: { paidAt: 'asc' },
       });
+      results.confirmPending = pendingOrders.length;
 
       if (pendingOrders.length > 0) {
-        const ids = pendingOrders.map(o => o.id);
-        try {
-          await naverRequest('POST', '/v1/pay-order/seller/product-orders/confirm', {
-            productOrderIds: ids,
-          });
-          // Update local status
-          await prisma.order.updateMany({
-            where: { id: { in: ids } },
-            data: { status: 'CONFIRMED', updatedAt: new Date() },
-          });
-          results.autoConfirmed = ids.length;
-
-          // Discord notification
-          await sendDiscord('OPS_REPORT', '', [{
-            title: ':white_check_mark: Auto Order Confirmation',
-            description: `${ids.length}건 주문 자동 발주확인 완료`,
-            color: 0x16a34a,
-            fields: pendingOrders.slice(0, 5).map(o => ({
-              name: o.orderNumber?.slice(-12) ?? '',
-              value: o.productName ?? '',
-              inline: true,
-            })),
-            footer: { text: '꽃틔움 가든 · 자동 발주' },
-            timestamp: new Date().toISOString(),
-          }]).catch(() => null);
-        } catch (confirmErr) {
-          results.autoConfirmError = String(confirmErr);
-        }
-      } else {
-        results.autoConfirmed = 0;
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? '';
+        const r = await sendDiscord('OPS_REPORT', '', [{
+          title: `발주확인 대기 ${pendingOrders.length}건`,
+          description: [
+            '결제 후 2시간이 지난 주문입니다. 자동 발주확인은 꺼져 있습니다.',
+            '주문 화면에서 공급사 재고를 확인한 뒤 [발주확인]을 눌러 주세요.',
+            appUrl ? `${appUrl}/orders?status=PAID` : '',
+          ].filter(Boolean).join('\n'),
+          color: 0xf59e0b,
+          fields: pendingOrders.slice(0, 5).map(o => ({
+            name: o.orderNumber?.slice(-12) ?? '',
+            value: o.productName ?? '',
+            inline: true,
+          })),
+          footer: { text: '꽃틔움 가든 · 발주확인 알림' },
+          timestamp: new Date().toISOString(),
+        }]).catch(() => null);
+        results.confirmReminderSent = r?.ok ?? false;
       }
     } catch (e) {
-      results.autoConfirmError = String(e);
+      results.confirmPendingError = String(e);
     }
 
     // ── D-3: Competition monitoring (daily scan) ─────────────────────────

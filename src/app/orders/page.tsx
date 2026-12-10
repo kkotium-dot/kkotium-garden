@@ -34,7 +34,44 @@ interface Order {
   claimDetail?: string;
   refundStatus?: string;
   shippingRequest?: string;
+  /** Naver origin product no. (Product.naverProductId). */
+  productId?: string | null;
 }
+
+// D-AUTO-1 (2026-12-10): order confirmation is a one-click operator action
+// (#409). Before sending, the modal shows each order's supplier stock from the
+// latest inventory poll so sold-out orders can be held back.
+type SupplierStock =
+  | { kind: 'ok'; qty: number; polledAt: string }
+  | { kind: 'soldout'; polledAt: string }
+  | { kind: 'gone'; polledAt: string }
+  | { kind: 'unknown' }      // lookup failed / not polled yet
+  | { kind: 'unlinked' };    // no app product for this listing
+
+interface ConfirmRow {
+  order: Order;
+  stock: SupplierStock;
+  checked: boolean;
+}
+
+interface BadgeLite { qty: number; status: string; polledAt: string; sourceGone: boolean }
+
+function toSupplierStock(b: BadgeLite | undefined): SupplierStock {
+  if (!b) return { kind: 'unknown' };
+  if (b.sourceGone) return { kind: 'gone', polledAt: b.polledAt };
+  if (b.qty < 0 || b.status === 'unknown') return { kind: 'unknown' };
+  // Same rule as disposition.ts isOutOfStock: qty 0 or a non-selling status.
+  if (b.qty === 0 || (b.status && b.status !== '\uD310\uB9E4\uC911')) return { kind: 'soldout', polledAt: b.polledAt };
+  return { kind: 'ok', qty: b.qty, polledAt: b.polledAt };
+}
+
+const STOCK_VIEW: Record<SupplierStock['kind'], { label: string; color: string; bg: string }> = {
+  ok:       { label: '\uACF5\uAE09\uC0AC \uC7AC\uACE0 \uC788\uC74C', color: '#15803d', bg: '#f0fdf4' },
+  soldout:  { label: '\uACF5\uAE09\uC0AC \uD488\uC808',       color: '#b91c1c', bg: '#fef2f2' },
+  gone:     { label: '\uACF5\uAE09\uCC98 \uB2E8\uC808',       color: '#b91c1c', bg: '#fef2f2' },
+  unknown:  { label: '\uC7AC\uACE0 \uD655\uC778 \uC548 \uB428',  color: '#a16207', bg: '#fefce8' },
+  unlinked: { label: '\uC571 \uC0C1\uD488 \uC5F0\uACB0 \uC5C6\uC74C', color: '#6b7280', bg: '#f3f4f6' },
+};
 
 // ── Status config ─────────────────────────────────────────────────────────────
 
@@ -330,6 +367,7 @@ function OrdersInner() {
   const [query, setQuery]           = useState('');
   const [selected, setSelected]     = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<{ rows: ConfirmRow[]; loading: boolean; error: string; done: number | null } | null>(null);
   const [hours, setHours]           = useState(48);
   const [drawer, setDrawer]         = useState<Order | null>(null);
   // ORDER-UI-1: inline per-row expand for shipping info (fulfillment view).
@@ -398,20 +436,66 @@ function OrdersInner() {
     finally { setSyncing(false); }
   };
 
+  // Step 1 (preview): build the confirm list with supplier stock. Nothing is
+  // sent to Naver here.
   const handleConfirm = async () => {
-    if (!selected.size) return;
+    const picked = orders.filter(o => selected.has(o.id) && isPaid(o.status));
+    if (!picked.length) return;
+    setConfirmModal({ rows: [], loading: true, error: '', done: null });
+    try {
+      const badgeRes = await fetch('/api/products/inventory-badges').then(r => r.json()).catch(() => ({ data: {} }));
+      const badges: Record<string, BadgeLite> = badgeRes?.data ?? {};
+      const origins = [...new Set(picked.map(o => o.productId).filter((x): x is string => !!x))];
+      const appIdByOrigin = new Map<string, string>();
+      await Promise.all(origins.map(async (origin) => {
+        const d = await fetch(`/api/products/linked?q=${encodeURIComponent(origin)}&pageSize=5`).then(r => r.json()).catch(() => null);
+        const hit = (d?.items ?? []).find((it: { id: string; naverProductId: string | null }) => it.naverProductId === origin);
+        if (hit) appIdByOrigin.set(origin, hit.id);
+      }));
+      const rows: ConfirmRow[] = picked.map((order) => {
+        const appId = order.productId ? appIdByOrigin.get(order.productId) : undefined;
+        const stock: SupplierStock = appId ? toSupplierStock(badges[appId]) : { kind: 'unlinked' };
+        // Sold-out / gone orders start unchecked: confirming them means a
+        // shipment the supplier cannot fill.
+        return { order, stock, checked: stock.kind !== 'soldout' && stock.kind !== 'gone' };
+      });
+      setConfirmModal({ rows, loading: false, error: '', done: null });
+    } catch {
+      setConfirmModal({ rows: picked.map(order => ({ order, stock: { kind: 'unknown' }, checked: true })), loading: false, error: '\uACF5\uAE09\uC0AC \uC7AC\uACE0\uB97C \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.', done: null });
+    }
+  };
+
+  // Step 2 (execute): the operator pressed the confirm button in the modal.
+  const executeConfirm = async () => {
+    if (!confirmModal) return;
+    const ids = confirmModal.rows.filter(r => r.checked).map(r => r.order.id);
+    if (!ids.length) return;
     setConfirming(true);
     try {
       const r = await fetch('/api/naver/orders/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productOrderIds: [...selected] }),
+        body: JSON.stringify({ productOrderIds: ids }),
       });
       const d = await r.json();
-      if (d.success) { setSelected(new Set()); fetchOrders(); }
-    } catch { }
+      if (d.success) {
+        setConfirmModal(m => m && { ...m, error: '', done: ids.length });
+        setSelected(new Set());
+        // The confirm route does not touch local rows; re-sync so the list
+        // shows the new Naver status.
+        await fetch(`/api/naver/orders?manual=1&hours=${hours}`).catch(() => null);
+        fetchOrders();
+      } else {
+        setConfirmModal(m => m && { ...m, error: d.ipError ? '\uB124\uC774\uBC84 API IP \uD5C8\uC6A9 \uC624\uB958\uC785\uB2C8\uB2E4. \uD504\uB85D\uC2DC \uC0C1\uD0DC\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.' : (d.error ?? '\uBC1C\uC8FC\uD655\uC778 \uC2E4\uD328') });
+      }
+    } catch {
+      setConfirmModal(m => m && { ...m, error: '\uB124\uD2B8\uC6CC\uD06C \uC624\uB958' });
+    }
     finally { setConfirming(false); }
   };
+
+  const toggleConfirmRow = (id: string) =>
+    setConfirmModal(m => m && { ...m, rows: m.rows.map(r => r.order.id === id ? { ...r, checked: !r.checked } : r) });
 
   const handleDispatch = async () => {
     if (!dispatchModal || !dispatchTracking.trim()) return;
@@ -899,6 +983,106 @@ function OrdersInner() {
           </div>
         )}
       </div>
+
+      {/* Confirm modal — 발주확인 (D-AUTO-1: preview with supplier stock, then send) */}
+      {confirmModal && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 20,
+        }} onClick={() => !confirming && setConfirmModal(null)}>
+          <div style={{
+            background: '#fff', borderRadius: 18, padding: 24, width: '100%', maxWidth: 520,
+            maxHeight: '80vh', display: 'flex', flexDirection: 'column',
+            boxShadow: '0 8px 40px rgba(230,35,16,0.13)',
+          }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <div style={{ fontWeight: 800, fontSize: 17, color: '#1a0a0a' }}>발주확인</div>
+              <button onClick={() => !confirming && setConfirmModal(null)} aria-label="닫기"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#B0A0A8', display: 'flex' }}>
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: '#8a6f78', marginBottom: 14, wordBreak: 'keep-all', lineHeight: 1.5 }}>
+              체크한 주문만 네이버에 발주확인을 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다.
+              공급사 품절·단절 주문은 처음부터 체크가 빠져 있습니다.
+            </div>
+
+            {confirmModal.loading ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '24px 0', justifyContent: 'center', fontSize: 12, color: '#B0A0A8' }}>
+                <RefreshCw size={14} className="animate-spin" /> 공급사 재고 확인 중
+              </div>
+            ) : confirmModal.done != null ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '18px 14px', borderRadius: 12, background: '#f0fdf4', color: '#15803d', fontSize: 13, fontWeight: 700 }}>
+                <CheckCircle2 size={16} /> {confirmModal.done}건 발주확인을 보냈습니다.
+              </div>
+            ) : (
+              <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {confirmModal.rows.map(({ order, stock, checked }) => {
+                  const v = STOCK_VIEW[stock.kind];
+                  return (
+                    <label key={order.id} style={{
+                      display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px',
+                      border: '1.5px solid ' + (checked ? '#F8DCE5' : '#eee'), borderRadius: 10,
+                      cursor: 'pointer', opacity: checked ? 1 : 0.7,
+                    }}>
+                      <input type="checkbox" checked={checked} onChange={() => toggleConfirmRow(order.id)}
+                        style={{ width: 13, height: 13, accentColor: '#16a34a' }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: '#1a0a0a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {order.productName ?? '-'}
+                        </div>
+                        <div style={{ fontSize: 10, color: '#B0A0A8' }}>
+                          {order.orderNumber?.slice(-12)} · {order.customerName} · {order.quantity ?? 1}개
+                        </div>
+                      </div>
+                      <span style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0,
+                        fontSize: 10, fontWeight: 700, color: v.color, background: v.bg,
+                        padding: '3px 7px', borderRadius: 999,
+                      }}>
+                        {(stock.kind === 'soldout' || stock.kind === 'gone') && <AlertTriangle size={10} />}
+                        {v.label}{stock.kind === 'ok' ? ` ${stock.qty}` : ''}
+                      </span>
+                    </label>
+                  );
+                })}
+                <div style={{ fontSize: 10, color: '#B0A0A8', marginTop: 2 }}>
+                  재고는 마지막 재고 점검 기준입니다. 품절이면 공급사에 먼저 확인하거나 취소 절차를 진행하세요.
+                </div>
+              </div>
+            )}
+
+            {confirmModal.error && (
+              <div style={{ marginTop: 10, fontSize: 12, color: '#b91c1c', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <AlertTriangle size={12} /> {confirmModal.error}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+              <button onClick={() => setConfirmModal(null)} disabled={confirming} style={{
+                padding: '8px 14px', borderRadius: 9, border: '1.5px solid #F8DCE5', background: '#fff',
+                fontSize: 12, fontWeight: 700, color: '#8a6f78', cursor: 'pointer',
+              }}>
+                {confirmModal.done != null ? '닫기' : '취소'}
+              </button>
+              {confirmModal.done == null && !confirmModal.loading && (() => {
+                const n = confirmModal.rows.filter(r => r.checked).length;
+                return (
+                  <button onClick={executeConfirm} disabled={confirming || n === 0} style={{
+                    display: 'flex', alignItems: 'center', gap: 5,
+                    padding: '8px 14px', borderRadius: 9, border: 'none',
+                    background: n === 0 ? '#d1d5db' : '#16a34a', color: '#fff',
+                    fontSize: 12, fontWeight: 700, cursor: n === 0 ? 'not-allowed' : 'pointer',
+                  }}>
+                    <Check size={12} /> {confirming ? '보내는 중' : `${n}건 발주확인 보내기`}
+                  </button>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Dispatch modal — 송장 등록 */}
       {dispatchModal && (
