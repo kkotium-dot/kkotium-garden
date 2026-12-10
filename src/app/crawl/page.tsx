@@ -1,6 +1,6 @@
 'use client';
 // /crawl — Kkotium Unified Crawler v2
-// Tabs: [단건] single URL | [대량] bulk SSE | [이력] crawl logs
+// Tabs: [단건] single URL | [대량] bulk SSE | [이력] crawl logs | [미발행 정리] (D, 2026-12-10)
 // Design: Kkotium system (red #F63B28, pink lines, white cards)
 
 import { useState, useRef, useCallback, useEffect, Suspense } from 'react';
@@ -10,7 +10,9 @@ import {
   Layers, Search, RefreshCw, ExternalLink, ArrowRight,
   Package, Download, X, CheckCircle, AlertCircle, Clock, History, TrendingUp, Tag,
   Pencil, Trash2, RotateCcw, Play, Store, ArrowUp, ArrowDown, Eye, EyeOff,
+  Link2, AlertTriangle, Loader2,
 } from 'lucide-react';
+import LinkNaverDialog, { type LinkShell } from '@/components/products/LinkNaverDialog';
 import { StageBadge } from '@/components/products/StageBadge';
 import { OverflowMenu } from '@/components/common';
 import { calcHoneyScore, calcSourcingScore } from '@/lib/honey-score';
@@ -82,7 +84,7 @@ interface SourcingItem {
   linked_product_status?: string | null; linked_naver_id?: string | null;
 }
 
-type Tab = 'single' | 'bulk' | 'history';
+type Tab = 'single' | 'bulk' | 'history' | 'tidy';
 
 // ── Honey score mini badge ──────────────────────────────────────────────────
 // Sourcing score mini badge — uses calcSourcingScore (no SEO weight, sourcing-focused)
@@ -232,7 +234,7 @@ function CrawlPageInner() {
   const searchParams = useSearchParams();
   // Z-3b: tab is derived from URL query — URL is the single source of truth (no useState/useEffect to avoid race conditions)
   const tabParam = searchParams.get('tab');
-  const tab: Tab = (tabParam === 'single' || tabParam === 'bulk') ? tabParam : 'history';
+  const tab: Tab = (tabParam === 'single' || tabParam === 'bulk' || tabParam === 'tidy') ? tabParam : 'history';
   // setTab updates URL only — tab automatically re-derives on next render via useSearchParams
   const setTab = useCallback((next: Tab) => {
     router.replace(next === 'history' ? '/crawl' : `/crawl?tab=${next}`, { scroll: false });
@@ -740,6 +742,7 @@ function CrawlPageInner() {
             { key: 'history', label: '꿀통 꽃수레',     icon: <Package size={14} /> },
             { key: 'single',  label: '꽃 한 송이 담기', icon: <Search size={14} /> },
             { key: 'bulk',    label: '꽃 한아름 담기',  icon: <Layers size={14} /> },
+            { key: 'tidy',    label: '미발행 정리',     icon: <Link2 size={14} /> },
           ] as const).map(({ key, label, icon }) => (
             <button
               key={key}
@@ -759,6 +762,9 @@ function CrawlPageInner() {
             </button>
           ))}
         </div>
+
+        {/* ════ 미발행 정리 탭 (D) ════ */}
+        {tab === 'tidy' && <UnpublishedTidyPanel />}
 
         {/* ════ 단건 탭 ════ */}
         {tab === 'single' && (
@@ -2267,6 +2273,215 @@ function CrawlPageInner() {
               <button onClick={() => { setAddedModalOpen(false); resetSingleForm(); }}
                 style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center', gap:6, padding:'10px', background:'#F63B28', border:'none', borderRadius:10, fontSize:13, fontWeight:800, color:'#fff', cursor:'pointer' }}>
                 <Search size={13}/> 계속 담기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// D (2026-12-10) — unpublished drafts + 'orphan' products (operator rules).
+//   - Never delete a product the supplier dropped: that goes to substitute
+//     finding. Published products (on the store) cannot be deleted here.
+//   - Orphans = in the app but not on the store:
+//       1) the store deleted the listing (E marks naver_status_type='DELETED')
+//       2) an unpublished draft untouched for ORPHAN_DRAFT_DAYS days
+//     shown as one group with a 'cleanup suggested' badge.
+//   - Delete asks once more (names + reasons, cannot be undone) and goes
+//     through DELETE /api/products/[id] (deletion snapshot + event recorded).
+//   - Link: LinkNaverDialog (draft -> imported store listing, preview first).
+// ════════════════════════════════════════════════════════════════════════════
+
+const ORPHAN_DRAFT_DAYS = 60;
+const NAVER_DELETED = 'DELETED';
+const SHELL_SKU_PREFIX = 'NAVER-';
+
+interface TidyProduct {
+  id: string;
+  name: string;
+  sku: string;
+  status: string;
+  naverProductId: string | null;
+  naver_status_type: string | null;
+  createdAt: string;
+  updatedAt: string;
+  mainImage?: string | null;
+}
+
+type TidyKind = 'storeDeleted' | 'staleDraft' | 'draft';
+
+function tidyKindOf(p: TidyProduct, now: number): TidyKind | null {
+  if (p.naverProductId && p.naver_status_type === NAVER_DELETED) return 'storeDeleted';
+  if (p.naverProductId) return null; // on the store — not part of this list
+  const ageDays = (now - new Date(p.updatedAt).getTime()) / 86_400_000;
+  return ageDays >= ORPHAN_DRAFT_DAYS ? 'staleDraft' : 'draft';
+}
+
+const TIDY_REASON: Record<TidyKind, string> = {
+  storeDeleted: '스토어에서 삭제됨',
+  staleDraft: `${ORPHAN_DRAFT_DAYS}일 넘게 손대지 않은 미발행 초안`,
+  draft: '미발행 초안',
+};
+
+function UnpublishedTidyPanel() {
+  const [products, setProducts] = useState<TidyProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [linkFor, setLinkFor] = useState<TidyProduct | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteMsg, setDeleteMsg] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const d = await fetch('/api/products').then(r => r.json());
+      if (!d.success) throw new Error(d.error ?? 'load failed');
+      setProducts(d.products ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '불러오기 실패');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const now = Date.now();
+  const rows = products
+    .map(p => ({ p, kind: tidyKindOf(p, now) }))
+    .filter((r): r is { p: TidyProduct; kind: TidyKind } => r.kind !== null);
+  const orphans = rows.filter(r => r.kind !== 'draft');
+  const drafts = rows.filter(r => r.kind === 'draft');
+  const shells: LinkShell[] = products
+    .filter(p => p.naverProductId && p.sku.startsWith(SHELL_SKU_PREFIX) && p.naver_status_type !== NAVER_DELETED)
+    .map(p => ({ id: p.id, name: p.name, sku: p.sku, naverProductId: p.naverProductId as string, naver_status_type: p.naver_status_type }));
+
+  const selectedRows = rows.filter(r => selected.has(r.p.id));
+  const linkable = selectedRows.length === 1 && !selectedRows[0].p.naverProductId ? selectedRows[0].p : null;
+  const toggle = (id: string) => setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+
+  const runDelete = async () => {
+    setDeleting(true); setDeleteMsg('');
+    let ok = 0; const failed: string[] = [];
+    for (const { p } of selectedRows) {
+      // Guard again on the client: only orphan / unpublished rows reach here.
+      if (p.naverProductId && p.naver_status_type !== NAVER_DELETED) continue;
+      try {
+        const d = await fetch(`/api/products/${p.id}`, { method: 'DELETE' }).then(r => r.json());
+        if (d.success) ok += 1; else failed.push(p.name);
+      } catch { failed.push(p.name); }
+    }
+    setDeleting(false); setConfirmDelete(false); setSelected(new Set());
+    setDeleteMsg(failed.length ? `${ok}개 삭제, ${failed.length}개 실패: ${failed.slice(0, 3).join(', ')}` : `${ok}개 삭제했어요.`);
+    void load();
+  };
+
+  const renderRow = ({ p, kind }: { p: TidyProduct; kind: TidyKind }) => (
+    <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: '1px solid #F8DCE5', cursor: 'pointer', background: selected.has(p.id) ? '#FFF5F8' : '#fff' }}>
+      <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)} style={{ accentColor: '#F63B28' }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#1A1A1A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
+        <div style={{ fontSize: 11, color: '#B0A0A8' }}>
+          {p.sku} · 수정 {new Date(p.updatedAt).toLocaleDateString('ko-KR')}{p.naverProductId ? ` · 네이버 ${p.naverProductId}` : ''}
+        </div>
+      </div>
+      <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, flexShrink: 0,
+        color: kind === 'draft' ? '#6b7280' : '#b45309', background: kind === 'draft' ? '#f3f4f6' : '#fffbeb', border: '1px solid ' + (kind === 'draft' ? '#e5e7eb' : '#fde68a') }}>
+        {TIDY_REASON[kind]}
+      </span>
+    </label>
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ fontSize: 12, color: '#7A6873', lineHeight: 1.6, background: '#FFF8FA', border: '1px solid #F8DCE5', borderRadius: 12, padding: '10px 14px' }}>
+        스토어에 없는데 앱에만 남은 상품을 정리하는 곳이에요. 스토어에 올라간 상품과 공급사에서 사라진 상품은 여기서 지우지 않아요(대체상품 찾기로).
+        스토어에 이미 올린 초안은 [네이버 상품과 연결]로 합칠 수 있어요.
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <button onClick={() => linkable && setLinkFor(linkable)} disabled={!linkable}
+          title={linkable ? '' : '미발행 초안 1개를 선택하세요'}
+          style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', borderRadius: 10, border: 'none', fontSize: 12, fontWeight: 700,
+            background: linkable ? '#F63B28' : '#e5e7eb', color: linkable ? '#fff' : '#9ca3af', cursor: linkable ? 'pointer' : 'not-allowed' }}>
+          <Link2 size={13} /> 네이버 상품과 연결
+        </button>
+        <button onClick={() => selectedRows.length && setConfirmDelete(true)} disabled={!selectedRows.length}
+          style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', borderRadius: 10, fontSize: 12, fontWeight: 700,
+            border: '1.5px solid ' + (selectedRows.length ? '#fecaca' : '#e5e7eb'), background: '#fff',
+            color: selectedRows.length ? '#b91c1c' : '#9ca3af', cursor: selectedRows.length ? 'pointer' : 'not-allowed' }}>
+          <Trash2 size={13} /> 선택 삭제{selectedRows.length ? ` ${selectedRows.length}` : ''}
+        </button>
+        <button onClick={() => void load()} style={{ display: 'flex', alignItems: 'center', padding: '8px 9px', borderRadius: 10, border: '1.5px solid #F8DCE5', background: '#fff', cursor: 'pointer' }}>
+          <RefreshCw size={13} color="#B0A0A8" />
+        </button>
+        {deleteMsg && <span style={{ fontSize: 12, color: '#15803d', fontWeight: 700 }}>{deleteMsg}</span>}
+      </div>
+
+      {loading ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center', padding: 30, color: '#B0A0A8', fontSize: 12 }}>
+          <Loader2 size={14} className="animate-spin" /> 불러오는 중
+        </div>
+      ) : error ? (
+        <div style={{ color: '#b91c1c', fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}><AlertCircle size={13} /> {error}</div>
+      ) : (
+        <>
+          <section style={{ border: '1.5px solid #fde68a', borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: '#fffbeb', borderBottom: '1px solid #fde68a' }}>
+              <AlertTriangle size={14} color="#b45309" />
+              <span style={{ fontSize: 13, fontWeight: 800, color: '#92400e' }}>미아 상품 {orphans.length}</span>
+              <span style={{ fontSize: 10, fontWeight: 800, color: '#fff', background: '#f59e0b', borderRadius: 999, padding: '2px 8px' }}>정리 제안</span>
+              <span style={{ fontSize: 11, color: '#b45309' }}>스토어에서 삭제됐거나 {ORPHAN_DRAFT_DAYS}일 넘게 손대지 않은 초안</span>
+            </div>
+            {orphans.length === 0
+              ? <div style={{ padding: 14, fontSize: 12, color: '#9ca3af' }}>정리할 미아 상품이 없어요.</div>
+              : orphans.map(renderRow)}
+          </section>
+
+          <section style={{ border: '1.5px solid #F8DCE5', borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ padding: '10px 12px', background: '#FFF0F5', borderBottom: '1px solid #F8DCE5', fontSize: 13, fontWeight: 800, color: '#F63B28' }}>
+              미발행 초안 {drafts.length}
+            </div>
+            {drafts.length === 0
+              ? <div style={{ padding: 14, fontSize: 12, color: '#9ca3af' }}>미발행 초안이 없어요.</div>
+              : drafts.map(renderRow)}
+          </section>
+        </>
+      )}
+
+      {linkFor && (
+        <LinkNaverDialog
+          draft={{ id: linkFor.id, name: linkFor.name, sku: linkFor.sku }}
+          shells={shells}
+          onClose={() => setLinkFor(null)}
+          onLinked={() => { setSelected(new Set()); void load(); }}
+        />
+      )}
+
+      {confirmDelete && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}
+          onClick={() => !deleting && setConfirmDelete(false)}>
+          <div style={{ background: '#fff', borderRadius: 18, padding: 22, width: '100%', maxWidth: 460, maxHeight: '80vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 16, color: '#b91c1c', marginBottom: 6 }}>
+              <Trash2 size={16} /> {selectedRows.length}개 삭제할까요?
+            </div>
+            <div style={{ fontSize: 12, color: '#b91c1c', fontWeight: 700, marginBottom: 10 }}>삭제하면 되돌릴 수 없어요.</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 14 }}>
+              {selectedRows.map(({ p, kind }) => (
+                <div key={p.id} style={{ fontSize: 12, color: '#3a2a30', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                  <span style={{ color: '#9ca3af', flexShrink: 0 }}>{TIDY_REASON[kind]}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button onClick={() => setConfirmDelete(false)} disabled={deleting} style={{ padding: '8px 14px', borderRadius: 9, border: '1.5px solid #F8DCE5', background: '#fff', fontSize: 12, fontWeight: 700, color: '#8a6f78', cursor: 'pointer' }}>취소</button>
+              <button onClick={() => void runDelete()} disabled={deleting} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', borderRadius: 9, border: 'none', background: '#dc2626', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                {deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />} 삭제
               </button>
             </div>
           </div>
