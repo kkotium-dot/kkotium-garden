@@ -184,6 +184,7 @@ export function inventoryBadgeRank(inv: InventoryBadgeData, product?: Dispositio
     qty: inv.qty,
     supplierStatus: inv.status,
     daysOutOfStock: inv.daysOutOfStock,
+    closedSource: inv.closedSource,
   });
   return hasDisposition(v) ? BADGE_PRIORITY.disposition : BADGE_PRIORITY.stock;
 }
@@ -302,6 +303,7 @@ function MainInventoryBadge({ inv, mode = 'selling', product }: InventoryBadgePr
     qty: inv.qty,
     supplierStatus: inv.status,
     daysOutOfStock: inv.daysOutOfStock,
+    closedSource: inv.closedSource,
   });
   if (hasDisposition(verdict)) return <DispositionBadge inv={inv} mode={mode} verdict={verdict} />;
   if (mode === 'sourcing') return <SourcingBadge inv={inv} />;
@@ -315,7 +317,8 @@ function DispositionBadge({ inv, mode, verdict }: { inv: InventoryBadgeData; mod
   const action = verdict.action as Exclude<DispositionAction, 'NONE'>;
   const p = DISPOSITION_COLOR[action];
   const Icon = DISPOSITION_ICON[action];
-  const copy = dispositionCopy[action];
+  // K: a closed supplier gets its own wording (same action and colour).
+  const copy = verdict.reason === 'closedSource' ? dispositionCopy.closedSource : dispositionCopy[action];
   const relTime = formatRelativeTime(inv.polledAt);
 
   // 품절 권고는 "며칠째"가 붙어야 운영자가 체감한다 (3일째 품절 vs 21일째 품절).

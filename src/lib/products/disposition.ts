@@ -78,6 +78,11 @@ export interface DispositionInput extends SalesAssetInput {
   naverProductId?: string | null;
   /** 마지막으로 관측된 네이버 상태(SALE / OUTOFSTOCK / SUSPENSION / ...). */
   naverStatusType?: string | null;
+  /**
+   * K (2026-12-10): the store seller code points only at closed suppliers
+   * (seller-code-parse isClosedSourceCode — TRHB2B / DOMEPARTNER).
+   */
+  closedSource?: boolean | null;
 }
 
 export interface DispositionVerdict {
@@ -87,6 +92,8 @@ export interface DispositionVerdict {
   hasAssets: boolean;
   /** 판정에 쓰인 품절 지속일 (모르면 null). 문구에 일수를 넣을 때 쓴다. */
   daysOutOfStock: number | null;
+  /** K: why RESOURCE — 'closedSource' picks the closed-supplier copy. */
+  reason?: 'closedSource';
 }
 
 const SUPPLIER_STATUS_ACTIVE = '\uD310\uB9E4\uC911'; // 판매중 (한글 리터럴 이스케이프 — InventoryBadge.tsx 관례)
@@ -135,6 +142,13 @@ export function decideDisposition(p: DispositionInput): DispositionVerdict {
   //    it in Store Center). Sales-asset data only covers orders the app has
   //    synced, so "no assets" must not be read as "safe to delete".
   //    DELETE_SAFE stays in the type for manual cleanup paths only.
+  // 0. K — the supplier itself has closed (operator 12-10 22:52). Same action
+  //    as source-gone (find a substitute, keep the listing), own copy.
+  //    Published only: an unpublished draft has nothing to protect.
+  if (p.naverProductId && p.closedSource === true) {
+    return { action: 'RESOURCE', severity: hasAssets ? 'critical' : 'warn', hasAssets, daysOutOfStock: days, reason: 'closedSource' };
+  }
+
   if (p.sourceGone === true) {
     return { action: 'RESOURCE', severity: hasAssets ? 'critical' : 'warn', hasAssets, daysOutOfStock: days };
   }

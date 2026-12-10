@@ -19,6 +19,7 @@
 import { prisma } from '@/lib/prisma';
 import { countLeadingNegatives, countLeadingOutOfStockDays, isSourceGoneFromCount } from './source-gone';
 import { decideDisposition, type DispositionVerdict } from './disposition';
+import { isClosedSourceCode } from './seller-code-parse';
 
 export interface DispositionRow {
   productId: string;
@@ -39,6 +40,7 @@ export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
         salesCount: true,
         lastSaleDate: true,
         supplier_product_code: true,
+        sellerProductCode: true,
       },
     });
     if (products.length === 0) return [];
@@ -69,6 +71,8 @@ export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
           qty: snap?.qty,
           supplierStatus: snap?.status,
           daysOutOfStock: oosDays.get(p.id) ?? null,
+          // K: no tracked code left, and the seller code names a closed supplier.
+          closedSource: !p.supplier_product_code && isClosedSourceCode(p.sellerProductCode),
         }),
       };
     });

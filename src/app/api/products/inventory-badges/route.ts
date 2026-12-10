@@ -10,6 +10,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { chainRankOf } from '@/lib/products/supplier-chain';
+import { isClosedSourceCode } from '@/lib/products/seller-code-parse';
 import {
   countLeadingNegatives,
   countLeadingOutOfStockDays,
@@ -43,6 +44,10 @@ export interface InventoryBadgeData {
   // supplierPrice — the badge shows a margin note when they differ.
   trackedSupplyPrice: number | null;
   appSupplierPrice: number | null;
+  // K: published listing whose seller code names only a closed supplier
+  // (TRHB2B / DOMEPARTNER). Such products have no supplier code to poll, so
+  // the entry is synthetic: no snapshot, sourceGone = true.
+  closedSource?: boolean;
 }
 
 export async function GET() {
@@ -129,6 +134,32 @@ export async function GET() {
       chainRank: chainRankOf(product.supplier_code_chain, product.supplier_platform_code, product.supplier_product_code),
       trackedSupplyPrice: snap.supplierPrice ?? null,
       appSupplierPrice: product.supplierPrice > 0 ? product.supplierPrice : null,
+    };
+  }
+
+  // 6. K — closed-supplier listings (no code to poll -> no snapshot above).
+  const closedCandidates = await prisma.product.findMany({
+    where: { supplier_product_code: null, naverProductId: { not: null }, sellerProductCode: { not: null } },
+    select: { id: true, sellerProductCode: true, updatedAt: true },
+  });
+  for (const c of closedCandidates) {
+    if (data[c.id] || !isClosedSourceCode(c.sellerProductCode)) continue;
+    data[c.id] = {
+      productId: c.id,
+      productNo: c.sellerProductCode as string,
+      qty: -1,
+      status: 'closed_source',
+      minq: 1,
+      isTrustworthy: true,
+      polledAt: c.updatedAt.toISOString(),
+      alertLevel: null,
+      alertThreshold: null,
+      sourceGone: true,
+      daysOutOfStock: null,
+      chainRank: null,
+      trackedSupplyPrice: null,
+      appSupplierPrice: null,
+      closedSource: true,
     };
   }
 

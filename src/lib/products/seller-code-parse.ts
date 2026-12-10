@@ -32,10 +32,26 @@ export interface ParsedSellerCode {
   supplierProductCode: string | null;
   /** Further supplier items of a bundled / per-option listing (first one is supplierProductCode). */
   extraCodes: string[];
+  /**
+   * K (2026-12-10, #411): the whole priority chain across supported platforms,
+   * in order — e.g. "DMM_1-OWC_WAB1234" -> [DMM:1, OWC:WAB1234]. Codes of
+   * closed platforms are left out (they can never be bought again).
+   */
+  chain: Array<{ platform: string; code: string }>;
+  /** Closed / legacy platforms seen in the code (TRHB2B, DOMEPARTNER). */
+  closedPlatforms: string[];
 }
 
 /** Platforms with a source adapter — only these get a product code. */
 export const SUPPORTED_SUPPLIER_PLATFORMS = new Set(['DMM', 'OWC']);
+
+/**
+ * K (2026-12-10, operator): suppliers that cannot be bought from any more.
+ * TRHB2B = TrendHunter B2B (site closed); DOMEPARTNER = Domepartner (listed
+ * before the seller-code rule). A store listing whose seller code has only
+ * these needs a new supplier (disposition RESOURCE, closed-source copy).
+ */
+export const CLOSED_PLATFORMS = new Set(['TRHB2B', 'DOMEPARTNER']);
 
 const APP_CONVENTION = /^([A-Za-z]{2,5})-([A-Z0-9]{2,4})-(\d{5,})$/;
 const PREFIXED = /^([A-Za-z][A-Za-z0-9]{1,11})[_-](.+)$/;
@@ -65,16 +81,45 @@ function isCodeFor(platform: string, token: string): boolean {
 // "NAVER-<originNo>" is the app's own sku for imported listings, not a supplier code.
 const NOT_A_SUPPLIER_PLATFORM = new Set(['NAVER']);
 
-function result(platform: string | null, codes: string[], abbr: string | null = null): ParsedSellerCode {
-  if (!platform || NOT_A_SUPPLIER_PLATFORM.has(platform)) {
-    return { platform: null, supplierAbbr: null, supplierProductCode: null, extraCodes: [] };
+type Entry = { platform: string; code: string };
+
+function normCode(platform: string, code: string): string {
+  return platform === 'OWC' ? code.toUpperCase() : code;
+}
+
+/**
+ * entries = every (platform, code) token in order; the primary platform is
+ * the first SUPPORTED entry's (or the leading prefix when there is none).
+ */
+function result(lead: string | null, entries: Entry[], abbr: string | null = null, closedSeen: string[] = []): ParsedSellerCode {
+  const closedPlatforms = Array.from(new Set([...closedSeen, ...(lead && CLOSED_PLATFORMS.has(lead) ? [lead] : [])]));
+  if (!lead || NOT_A_SUPPLIER_PLATFORM.has(lead)) {
+    return { platform: null, supplierAbbr: null, supplierProductCode: null, extraCodes: [], chain: [], closedPlatforms: [] };
   }
-  if (!SUPPORTED_SUPPLIER_PLATFORMS.has(platform) || codes.length === 0) {
-    // Unknown platform: keep the raw prefix for the operator, no code (#410).
-    return { platform, supplierAbbr: null, supplierProductCode: null, extraCodes: [] };
+  const seen = new Set<string>();
+  const chain: Entry[] = [];
+  for (const e of entries) {
+    if (!SUPPORTED_SUPPLIER_PLATFORMS.has(e.platform)) continue;
+    const entry = { platform: e.platform, code: normCode(e.platform, e.code) };
+    const k = `${entry.platform}:${entry.code}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    chain.push(entry);
   }
-  const norm = platform === 'OWC' ? codes.map((c) => c.toUpperCase()) : codes;
-  return { platform, supplierAbbr: abbr, supplierProductCode: norm[0], extraCodes: norm.slice(1) };
+  if (chain.length === 0) {
+    // Unknown / closed platform: keep the raw prefix for the operator, no code (#410).
+    return { platform: lead, supplierAbbr: null, supplierProductCode: null, extraCodes: [], chain: [], closedPlatforms };
+  }
+  const platform = chain[0].platform;
+  const same = chain.filter((e) => e.platform === platform).map((e) => e.code);
+  return {
+    platform,
+    supplierAbbr: platform === lead ? abbr : null,
+    supplierProductCode: same[0],
+    extraCodes: same.slice(1),
+    chain,
+    closedPlatforms,
+  };
 }
 
 export function parseSellerManagementCode(raw: string | null | undefined): ParsedSellerCode {
@@ -82,30 +127,43 @@ export function parseSellerManagementCode(raw: string | null | undefined): Parse
   if (!code) return result(null, []);
 
   let m = code.match(APP_CONVENTION);
-  if (m) return result(normalizePlatform(m[1]), [m[3]], m[2]);
+  if (m) {
+    const platform = normalizePlatform(m[1]);
+    return result(platform, [{ platform, code: m[3] }], m[2]);
+  }
 
   m = code.match(PREFIXED);
   if (m) {
     const platform = normalizePlatform(m[1]);
     // Walk the tail tokens; a token that is not a code of the current platform
-    // and looks like a prefix switches platform — its codes are not ours.
-    const codes: string[] = [];
+    // and looks like a prefix switches platform (K: its codes join the chain
+    // when that platform is supported; closed platforms are only recorded).
+    const entries: Entry[] = [];
+    const closed: string[] = [];
     let current = platform;
     for (const tok of m[2].split(/[-_]/).map((t) => t.trim()).filter(Boolean)) {
       if (isCodeFor(current, tok)) {
-        if (current === platform) codes.push(tok);
+        entries.push({ platform: current, code: tok });
+      } else if (/^[A-Za-z]+\d+$/.test(tok) && isCodeFor(normalizePlatform(tok.replace(/\d+$/, '')), tok.replace(/^[A-Za-z]+/, ''))) {
+        // glued prefix inside a chain, e.g. "...-dmgg123456"
+        current = normalizePlatform(tok.replace(/\d+$/, ''));
+        entries.push({ platform: current, code: tok.replace(/^[A-Za-z]+/, '') });
       } else if (/^[A-Za-z][A-Za-z0-9]*$/.test(tok)) {
         current = normalizePlatform(tok);
       }
+      if (CLOSED_PLATFORMS.has(current)) closed.push(current);
     }
-    return result(platform, codes);
+    return result(platform, entries, null, closed);
   }
 
   m = code.match(GLUED);
-  if (m) return result(normalizePlatform(m[1]), [m[2]]);
+  if (m) {
+    const platform = normalizePlatform(m[1]);
+    return result(platform, [{ platform, code: m[2] }]);
+  }
 
   const owc = code.match(OWC_CODE_ANYWHERE);
-  if (owc && owc.length > 0) return result('OWC', Array.from(new Set(owc)));
+  if (owc && owc.length > 0) return result('OWC', Array.from(new Set(owc)).map((c) => ({ platform: 'OWC', code: c })));
 
   return result(null, []);
 }
@@ -115,3 +173,13 @@ export const UNASSIGNED_SUPPLIER = {
   code: 'UNASSIGNED',
   abbr: 'UNK',
 } as const;
+
+/**
+ * K: the store seller code points only at closed suppliers — nothing in it can
+ * be bought again, so the listing needs a new supplier. A chain that still has
+ * a supported code is NOT closed (the chain is tracked instead, J).
+ */
+export function isClosedSourceCode(raw: string | null | undefined): boolean {
+  const p = parseSellerManagementCode(raw);
+  return p.chain.length === 0 && p.closedPlatforms.length > 0;
+}

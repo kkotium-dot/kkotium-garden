@@ -130,8 +130,8 @@ async function main() {
       unknownPlatform.push({ origin: s.origin, storeCode: s.code, platform: p.platform });
       continue;
     }
-    const platform = p.platform;
-    parsed.push({ s, platform, chain: [p.supplierProductCode, ...p.extraCodes].map((code) => ({ platform, code })) });
+    // K: the parser's chain spans platforms (DMM_x-OWC_y) and drops closed ones.
+    parsed.push({ s, platform: p.platform, chain: p.chain });
   }
   const byPlatform = new Map<string, Set<string>>();
   for (const x of parsed) for (const e of x.chain) {
