@@ -39,6 +39,8 @@ interface Plan {
   from: { platform: string | null; supplierProductCode: string | null; supplierPrice: number | null; sellerProductCode: string | null };
   to: { platform: string; supplierProductCode: string; supplierPrice: number | null; seller: string | null; qty: number; sellerProductCode: string };
   grossMarginPct: number | null;
+  /** D-CODE-1: per-option listing — the new code goes into an option row, not the main code. */
+  optionCode: { code: string; options: Array<{ option: string; code: string }> } | null;
   nextSteps: string[];
 }
 
@@ -137,7 +139,9 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
     if (!j.success) {
       const msg = r.status === 409 && j.clash
         ? `이미 다른 상품(${j.clash.sku ?? j.clash.id})이 이 공급 상품을 쓰고 있어요.`
-        : r.status === 409
+        : r.status === 503 && j.lookupFailed
+          ? '공급사 조회가 잠시 안 돼요(요청이 몰렸거나 응답이 늦어요). 1~2분 뒤 다시 시도하세요.'
+          : r.status === 409
           ? '선택한 상품이 판매중이 아니거나 재고가 없어요.'
           : (j.error ?? '요청 실패');
       throw new Error(msg);
@@ -361,7 +365,19 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                   </tr>
                 </tbody>
               </table>
-              <p className="text-[11px] text-gray-500">판매자코드는 새 공급처가 1순위, 기존 코드는 예비 순위로 뒤에 남아요. 교체 확정 때 앱에 저장되고, 스토어에는 씨앗심기에서 반영할 때 들어가요.</p>
+              {plan.optionCode ? (
+                <div className="rounded-xl px-3 py-2.5 text-[11px] leading-relaxed" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a' }}>
+                  <p className="font-extrabold">옵션별 공급처 상품이에요</p>
+                  <p>메인 판매자코드는 그대로 둬요. 교체한 옵션의 판매자관리코드 칸에 <span className="font-mono font-bold">{plan.optionCode.code}</span>을(를) 넣으세요.</p>
+                  <ul className="mt-1 list-disc pl-4">
+                    {plan.optionCode.options.map(o => (
+                      <li key={o.option}>{o.option} — 지금 <span className="font-mono">{o.code}</span></li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="text-[11px] text-gray-500">판매자코드는 새 공급처가 1순위이고, 기존 코드 중 아직 쓸 수 있는 공급처 코드는 예비 순위로 뒤에 남아요(문 닫은 공급처 코드는 빠져요). 교체 확정 때 앱에 저장되고, 스토어에는 씨앗심기에서 반영할 때 들어가요.</p>
+              )}
               <p className="text-xs">판매가 {won(plan.product.salePrice)} 기준 <MarginText pct={plan.grossMarginPct} /> <span className="text-gray-400">(수수료·배송비 전)</span></p>
               {plan.grossMarginPct !== null && plan.grossMarginPct < 0 && (
                 <p className="text-[11px] font-bold text-red-600">이대로면 팔수록 손해예요. 판매가를 먼저 확인하세요.</p>

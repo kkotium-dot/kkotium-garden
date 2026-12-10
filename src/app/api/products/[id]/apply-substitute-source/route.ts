@@ -22,7 +22,7 @@ import { getAdapter } from '@/lib/sources';
 import { resolveSupplierForSeller } from '@/lib/suppliers/auto-assign';
 import { pollSingleProduct } from '@/lib/dome-inventory-poller';
 import { chainKey, chainOf, formatSellerCode } from '@/lib/products/supplier-chain';
-import { SUPPORTED_SUPPLIER_PLATFORMS } from '@/lib/products/seller-code-parse';
+import { SUPPORTED_SUPPLIER_PLATFORMS, parsePerOptionSellerCode } from '@/lib/products/seller-code-parse';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +36,8 @@ const NEXT_STEP_VERIFY = (platform: string) => `${PLATFORM_NAME[platform] ?? pla
 const NEXT_STEP_MARGIN = '공급가가 바뀌었으면 판매가·마진 확인'; // check price and margin
 const NEXT_STEP_SYNC = "씨앗심기에서 '네이버 수정 반영' → 미리보기 → GO (판매자코드·가격 스토어 반영)"; // sync to store
 const NEXT_STEP_SELLER_CODE = (code: string) => `스토어 판매자코드가 '${code}'(으)로 바뀌어요 — 스토어 반영 전에 확인`; // seller code note
+// D-CODE-1: per-option listings keep the main code; the new code goes into the option row.
+const NEXT_STEP_OPTION_CODE = (code: string) => `옵션별 공급처 상품이에요 — 메인 판매자코드는 그대로 두고, 교체한 옵션의 '판매자관리코드' 칸에 '${code}'을(를) 넣으세요 (스마트스토어센터 옵션 목록)`;
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -56,6 +58,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const adapter = getAdapter(PLATFORM);
     if (!adapter) return NextResponse.json({ success: false, error: `${PLATFORM} adapter not registered` }, { status: 500 });
     const [snap] = await adapter.getInventory([productNo]);
+    // A read that failed (rate limit, timeout) is not "not on sale" — say so (#260).
+    if (snap && (snap.status === 'unknown' || snap.status === 'error' || !snap.status)) {
+      return NextResponse.json({ success: false, error: 'supplier lookup failed — try again shortly', lookupFailed: true, snapshot: snap }, { status: 503 });
+    }
     if (!snap || snap.status !== STATUS_ACTIVE || snap.qty <= 0) {
       return NextResponse.json({ success: false, error: 'chosen item is not on sale or has no stock', snapshot: snap ?? null }, { status: 409 });
     }
@@ -74,14 +80,24 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const newKey = chainKey({ platform: PLATFORM, code: productNo });
     const newEntries = [{ platform: PLATFORM, code: productNo }, ...chainOf(p).filter((e) => chainKey(e) !== newKey)];
     const newChain = newEntries.map(chainKey);
-    const newSellerCode = formatSellerCode(newEntries);
+    // D-CODE-1 (2026-12-11): per-option seller code -> keep it, suggest the option-row code.
+    const perOption = parsePerOptionSellerCode(p.sellerProductCode);
+    const optionCode = perOption.length > 0 ? formatSellerCode([{ platform: PLATFORM, code: productNo }]) : null;
+    const newSellerCode = optionCode ? (p.sellerProductCode as string) : formatSellerCode(newEntries);
     const plan = {
       product: { id: p.id, name: p.name, salePrice: p.salePrice },
       from: { platform: p.supplier_platform_code ?? (p.supplier_product_code ? DEFAULT_PLATFORM : null), supplierProductCode: p.supplier_product_code, supplierPrice: p.supplierPrice, sellerProductCode: p.sellerProductCode },
       to: { platform: PLATFORM, supplierProductCode: productNo, supplierPrice: supplyPrice, seller: snap.sellerName ?? snap.sellerId, qty: snap.qty, sellerProductCode: newSellerCode },
       chain: { from: chainOf(p).map(chainKey), to: newChain },
       grossMarginPct: supplyPrice && p.salePrice > 0 ? Math.round(((p.salePrice - supplyPrice) / p.salePrice) * 1000) / 10 : null,
-      nextSteps: [NEXT_STEP_VERIFY(PLATFORM), NEXT_STEP_MARGIN, NEXT_STEP_SELLER_CODE(newSellerCode), ...(p.naverProductId ? [NEXT_STEP_SYNC] : [])],
+      // D-CODE-1: per-option listing -> option-row code suggestion instead of a new main code.
+      optionCode: optionCode ? { code: optionCode, options: perOption } : null,
+      nextSteps: [
+        NEXT_STEP_VERIFY(PLATFORM),
+        NEXT_STEP_MARGIN,
+        optionCode ? NEXT_STEP_OPTION_CODE(optionCode) : NEXT_STEP_SELLER_CODE(newSellerCode),
+        ...(p.naverProductId ? [NEXT_STEP_SYNC] : []),
+      ],
     };
     if (dryRun) return NextResponse.json({ success: true, dryRun: true, plan });
 

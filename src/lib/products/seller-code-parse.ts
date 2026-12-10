@@ -183,3 +183,21 @@ export function isClosedSourceCode(raw: string | null | undefined): boolean {
   const p = parseSellerManagementCode(raw);
   return p.chain.length === 0 && p.closedPlatforms.length > 0;
 }
+
+/**
+ * L (D-CODE-1, 2026-12-11): a seller code written per option — e.g.
+ * "카키 : W82AF8B | 화이트 : W7C6CAC" — means each option has its own supplier
+ * item. Such a listing keeps its main code; a new source goes into the Naver
+ * option's seller management code (sellerManagerCode) instead.
+ * Returns the option -> code pairs, or [] when the code is not per-option.
+ */
+export function parsePerOptionSellerCode(raw: string | null | undefined): Array<{ option: string; code: string }> {
+  const s = String(raw ?? '').trim();
+  if (!s.includes('|') && !/[:：].+[:：]/.test(s)) return [];
+  const pairs = s
+    .split('|')
+    .map((part) => part.split(/[:：]/))
+    .filter((kv) => kv.length === 2 && kv[0].trim() && kv[1].trim())
+    .map(([option, code]) => ({ option: option.trim(), code: code.trim() }));
+  return pairs.length >= 2 ? pairs : [];
+}
