@@ -74,7 +74,15 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
       const autoSuspendEnabled = process.env.NAVER_AUTOSUSPEND_ENABLED === 'true';
       const wouldSuspend: string[] = [];
 
-      for (const p of naverProducts) {
+      // CRON_DAILY_TIMEOUT_2026-12-10 — after the full store link (7 -> 395
+      // published products) this loop made one Naver GET per product and the
+      // whole cron hit the 60s limit before order sync / auto-confirm /
+      // recommendations ever ran (measured: 12-09 23:58 UTC timeout). The loop
+      // only produces read-only candidates while auto-suspend is off, and the
+      // D-SOURCE-1 decision is to keep listings visible, so skip it unless the
+      // operator explicitly enables auto-suspend.
+      const loopTargets = autoSuspendEnabled ? naverProducts : [];
+      for (const p of loopTargets) {
         try {
           // The stored naverProductId is the originProductNo (verified 2026-06-06
           // via the inspect probe). channel-products 404s on an origin number, so
@@ -118,7 +126,8 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
       }
 
       results.autoSuspend = {
-        checked: naverProducts.length,
+        checked: loopTargets.length,
+        skippedReason: autoSuspendEnabled ? null : 'auto-suspend disabled (D-SOURCE-1)',
         suspended: suspendedCount,
         items: suspendedList,
         enabled: autoSuspendEnabled,
