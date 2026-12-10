@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import { calcHoneyScore } from '@/lib/honey-score';
 import type { HoneyScoreResult } from '@/lib/honey-score';
-import { decideDisposition, LONG_OUT_OF_STOCK_DAYS, type DispositionAction } from '@/lib/products/disposition';
+import { decideDisposition, resourceReasonOf, LONG_OUT_OF_STOCK_DAYS, type DispositionAction, type ResourceReason } from '@/lib/products/disposition';
 import dispositionCopy from '@/lib/products/disposition.strings.ko.json';
 import { useInventoryBadges } from '@/lib/hooks/useInventoryBadges';
 import { deriveLifecycleState, isQueueEligible } from '@/lib/products/surfaceRules';
@@ -59,7 +59,16 @@ interface QueueProduct {
   daysOutOfStock?: number | null;
   action: DispositionAction;
   hasAssets: boolean;
+  // M (2026-12-11): why RESOURCE — shown as the row badge.
+  resourceReason: ResourceReason | null;
 }
+
+// M: reason badge colours (closed supplier stands out — it needs a new code too).
+const REASON_TONE: Record<ResourceReason, { fg: string; bg: string; bd: string }> = {
+  gone: { fg: '#86198f', bg: '#fdf4ff', bd: '#f5d0fe' },
+  ended: { fg: '#9a3412', bg: '#fff7ed', bd: '#fed7aa' },
+  closedSource: { fg: '#991b1b', bg: '#fef2f2', bd: '#fecaca' },
+};
 
 /** 일괄 반영이 가능한 그룹(스토어 상태 push로 의미가 통일되는 것만). */
 type BulkTarget = 'OUTOFSTOCK' | 'SUSPENSION';
@@ -83,7 +92,7 @@ const GROUPS: Array<{
     action: 'RESOURCE',
     // D-SOURCE-1 (2026-12-09): the listing stays visible; no bulk store write.
     title: '공급사 품절 · 대체상품 찾기',
-    why: '공급사가 이 상품을 내렸거나 판매를 끝냈어요. 스토어 상품은 그대로 두고, 같은 카테고리의 대체상품을 찾아 공급처를 교체한 뒤 스토어에 동기화하거나 스토어센터에서 직접 수정하세요. 삭제하면 리뷰·검색순위가 영구히 사라져요.',
+    why: '공급사가 이 상품을 내렸거나 판매를 끝냈어요(공급처가 문을 닫은 경우 포함). 스토어 상품은 그대로 두고, 같은 카테고리의 대체상품을 찾아 공급처를 교체한 뒤 스토어에 동기화하거나 스토어센터에서 직접 수정하세요. 삭제하면 리뷰·검색순위가 영구히 사라져요.',
     tone: { fg: '#86198f', bg: '#fdf4ff', bd: '#f5d0fe' },
     icon: Unplug,
     bulk: null,
@@ -185,10 +194,12 @@ export default function DispositionQueuePage() {
         qty: inv?.qty,
         supplierStatus: inv?.status,
         daysOutOfStock: inv?.daysOutOfStock,
+        closedSource: inv?.closedSource,
       });
       return {
         ...p,
         action: v.action,
+        resourceReason: resourceReasonOf(v, inv?.status),
         hasAssets: v.hasAssets,
         daysOutOfStock: v.daysOutOfStock,
         honeyScore: calcHoneyScore({
@@ -430,7 +441,14 @@ export default function DispositionQueuePage() {
                                 </span>
                               )}
                             </div>
-                            {copy && (
+                            {/* M: RESOURCE rows show the reason as a badge; the action is the button. */}
+                            {p.resourceReason ? (
+                              <span title={dispositionCopy.resourceReasonTooltips[p.resourceReason]}
+                                className="inline-flex items-center mt-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded"
+                                style={{ color: REASON_TONE[p.resourceReason].fg, background: REASON_TONE[p.resourceReason].bg, border: `1px solid ${REASON_TONE[p.resourceReason].bd}` }}>
+                                {dispositionCopy.resourceReasons[p.resourceReason]}
+                              </span>
+                            ) : copy && (
                               <p className="text-[11px] mt-1" style={{ color: g.tone.fg }}>{copy.action}</p>
                             )}
                           </div>

@@ -18,7 +18,8 @@ import { calcHoneyScore } from '@/lib/honey-score';
 import { KKOTTI_FACE as KKOTTI_FACE_STATES, GRADE_TO_FACE } from '@/lib/kkotti-vocab';
 import type { DashboardProduct } from '@/lib/dashboard-product';
 import { useInventoryBadges } from '@/lib/hooks/useInventoryBadges';
-import { decideDisposition } from '@/lib/products/disposition';
+import { decideDisposition, resourceReasonOf } from '@/lib/products/disposition';
+import dispositionCopy from '@/lib/products/disposition.strings.ko.json';
 import { deriveLifecycleState, isQueueEligible } from '@/lib/products/surfaceRules';
 
 interface DailyRec {
@@ -30,6 +31,8 @@ interface DailyRec {
 interface OosProduct {
   id: string; name: string; sku: string;
   daysOos: number; honeyScore: number; honeyGrade: string;
+  // M (2026-12-11): 'find a substitute' items say why (supplier gone / sale ended / closed).
+  reasonLabel: string | null;
 }
 
 interface WidgetStats {
@@ -137,6 +140,7 @@ export default function KkottiDashboardWidget({ products: propProducts, products
       qty: invRef.current[p.id]?.qty,
       supplierStatus: invRef.current[p.id]?.status,
       daysOutOfStock: invRef.current[p.id]?.daysOutOfStock,
+      closedSource: invRef.current[p.id]?.closedSource,
     });
     // 작업2(#295 실배선) — 대시보드 할일도 작업 큐(발행 전용, T-19). action==='NONE'인
     // 상태에서 status만 보고 다시 주워담으면(원래 fallback) 미발행 상품이 새어
@@ -163,6 +167,10 @@ export default function KkottiDashboardWidget({ products: propProducts, products
         honeyScore: p.hs.total, honeyGrade: p.hs.grade,
         // 실제 품절 지속일(#273)이 있으면 그걸 쓰고, 없으면 updatedAt 추정치로 degrade.
         daysOos: p._v?.daysOutOfStock ?? Math.floor((Date.now() - new Date(p.updatedAt ?? Date.now()).getTime()) / 86_400_000),
+        reasonLabel: (() => {
+          const r = resourceReasonOf(p._v, invRef.current[p.id]?.status);
+          return r ? dispositionCopy.resourceReasons[r] : null;
+        })(),
       }));
 
     const avg = activeScored.length > 0
@@ -421,7 +429,9 @@ export default function KkottiDashboardWidget({ products: propProducts, products
                   <Package size={13} style={{ color: '#F63B28', flexShrink: 0 }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ fontSize: 12, fontWeight: 700, color: '#1A1A1A', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</p>
-                    <p style={{ fontSize: 10, color: '#B0A0A8', margin: 0 }}>{p.daysOos > 0 ? `${p.daysOos}일째 품절` : '방금 품절'}</p>
+                    <p style={{ fontSize: 10, color: p.reasonLabel ? '#86198f' : '#B0A0A8', margin: 0 }}>
+                      {p.reasonLabel ? `${p.reasonLabel} · 대체상품 찾기` : p.daysOos > 0 ? `${p.daysOos}일째 품절` : '방금 품절'}
+                    </p>
                   </div>
                   <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 6px', borderRadius: 99, background: gs.bg, color: gs.text, flexShrink: 0 }}>{p.honeyScore}</span>
                 </div>

@@ -189,6 +189,24 @@ export function decideDisposition(p: DispositionInput): DispositionVerdict {
   return { action: 'MARK_OUT_OF_STOCK', severity: 'info', hasAssets, daysOutOfStock: days };
 }
 
+/**
+ * M (2026-12-11): why a RESOURCE verdict — the queue shows this as the row's
+ * badge (the action itself, 'find a substitute', is the button).
+ *   closedSource = the supplier closed (K)
+ *   ended        = the supplier ended the sale (판매종료 / 기간종료)
+ *   gone         = the supplier item disappeared (not found / repeated misses)
+ * null for any other action.
+ */
+export type ResourceReason = 'closedSource' | 'ended' | 'gone';
+const SUPPLIER_SALE_ENDED = ['\uD310\uB9E4\uC885\uB8CC', '\uAE30\uAC04\uC885\uB8CC']; // 판매종료 / 기간종료
+
+export function resourceReasonOf(v: DispositionVerdict, supplierStatus?: string | null): ResourceReason | null {
+  if (v.action !== 'RESOURCE') return null;
+  if (v.reason === 'closedSource') return 'closedSource';
+  if (supplierStatus && SUPPLIER_SALE_ENDED.includes(supplierStatus)) return 'ended';
+  return 'gone';
+}
+
 /** 권고가 실제로 있는지 (severity 'none'이면 렌더하지 않는다). */
 export function hasDisposition(v: DispositionVerdict): boolean {
   return v.action !== 'NONE';
