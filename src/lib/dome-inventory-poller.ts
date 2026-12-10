@@ -40,6 +40,7 @@ import { sendDiscord } from '@/lib/discord';
 import { evaluatePriceMovement } from '@/lib/dome-price-analyzer';
 import { evaluateCompetitor } from '@/lib/dome-competitor-tracker';
 import { autoAssignSuppliers } from '@/lib/suppliers/auto-assign';
+import { calculateMargin } from '@/lib/utils/format';
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
 
@@ -87,6 +88,8 @@ interface PollResult {
   // SUPPLIER_AUTO_ASSIGN_2026-12-09
   suppliersAssigned: number;
   suppliersCreated: number;
+  // F (2026-12-10): products whose empty supplierPrice was filled this run
+  supplierPricesFilled: number;
   errors: string[];
   durationMs: number;
 }
@@ -128,6 +131,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     competitorErrors: 0,
     suppliersAssigned: 0,
     suppliersCreated: 0,
+    supplierPricesFilled: 0,
     errors: [],
     durationMs: 0,
   };
@@ -234,6 +238,18 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     result.errors.push(...assigned.errors);
   } catch (err) {
     result.errors.push(`Supplier auto-assign failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  // Step 4c: F (2026-12-10) — fill supplierPrice from the supply price the
+  // same poll returned, ONLY where it is 0/NULL (imported products). A value
+  // the operator entered is never overwritten: the update is guarded by
+  // supplierPrice = 0 in the WHERE clause, so a concurrent edit also wins.
+  // margin uses the same rule as PUT /api/products/[id] (calculateMargin:
+  // 5.8% fee + the product's shippingFee, rounded). Best-effort.
+  try {
+    result.supplierPricesFilled = await fillEmptySupplierPrices(allSnapshots, productByNo);
+  } catch (err) {
+    result.errors.push(`Supplier price fill failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   // Step 5: Process alerts (ACTIVE only)
@@ -391,6 +407,9 @@ export async function pollSingleProduct(
     },
   });
 
+  // F: same empty-only supplierPrice fill as the scheduled poll.
+  await fillEmptySupplierPrices([snap], new Map([[productNo, meta]])).catch(() => 0);
+
   if (!meta.isDraft) {
     await evaluateAlert(meta, snap);
     await evaluatePriceMovement(meta, snap);
@@ -435,6 +454,41 @@ async function loadProductsToPoll(): Promise<ProductMeta[]> {
       // every code stored before 2026-09-09 came from the Domeggook crawl flow.
       platformCode: r.supplier_platform_code ?? 'DMM',
     }));
+}
+
+/**
+ * F (2026-12-10): set supplierPrice (+ margin) for products whose supplierPrice
+ * is 0 or missing, from this poll's supply price. Returns rows updated.
+ */
+async function fillEmptySupplierPrices(
+  snapshots: AdapterSnapshot[],
+  productByNo: Map<string, ProductMeta>,
+): Promise<number> {
+  const priceById = new Map<string, number>();
+  for (const s of snapshots) {
+    const meta = productByNo.get(s.productNo);
+    const price = s.supplierPrice;
+    if (!meta || typeof price !== 'number' || !Number.isFinite(price) || price <= 0) continue;
+    priceById.set(meta.id, Math.round(price));
+  }
+  if (priceById.size === 0) return 0;
+
+  // supplierPrice is a non-null Int (default 0), so "empty" means 0.
+  const empty = await prisma.product.findMany({
+    where: { id: { in: Array.from(priceById.keys()) }, supplierPrice: 0 },
+    select: { id: true, salePrice: true, shippingFee: true },
+  });
+  let filled = 0;
+  for (const p of empty) {
+    const supplierPrice = priceById.get(p.id)!;
+    const data: { supplierPrice: number; margin?: number } = { supplierPrice };
+    if (p.salePrice > 0) {
+      data.margin = Math.round(calculateMargin(supplierPrice, p.salePrice, p.shippingFee ?? 0).margin);
+    }
+    const r = await prisma.product.updateMany({ where: { id: p.id, supplierPrice: 0 }, data });
+    filled += r.count;
+  }
+  return filled;
 }
 
 /**
