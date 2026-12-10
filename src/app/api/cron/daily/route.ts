@@ -58,102 +58,13 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
       take: 300,
     });
 
-    // ── 0. B-4: Auto suspend out-of-stock products via Naver API ─────────
-    // Checks naverProductId products for stock=0 and suspends them on Naver
-    try {
-      const naverProducts = await (prisma as any).product.findMany({
-        where: {
-          naverProductId: { not: null },
-          status: { in: ['ACTIVE', 'OUT_OF_STOCK'] },
-        },
-        select: { id: true, name: true, naverProductId: true, status: true, sku: true },
-      });
-
-      let suspendedCount = 0;
-      const suspendedList: string[] = [];
-      // Auto-suspend performs a LIVE Naver mutation (PUT) + local OOS write. It
-      // is OFF by default and only runs when NAVER_AUTOSUSPEND_ENABLED=true, so
-      // fixing the read endpoint below cannot silently re-activate suspensions —
-      // operator opt-in is required. While disabled the cron still reads stock
-      // correctly and surfaces candidates in `wouldSuspend` (no mutation).
-      const autoSuspendEnabled = process.env.NAVER_AUTOSUSPEND_ENABLED === 'true';
-      const wouldSuspend: string[] = [];
-
-      // CRON_DAILY_TIMEOUT_2026-12-10 — after the full store link (7 -> 395
-      // published products) this loop made one Naver GET per product and the
-      // whole cron hit the 60s limit before order sync / auto-confirm /
-      // recommendations ever ran (measured: 12-09 23:58 UTC timeout). The loop
-      // only produces read-only candidates while auto-suspend is off, and the
-      // D-SOURCE-1 decision is to keep listings visible, so skip it unless the
-      // operator explicitly enables auto-suspend.
-      const loopTargets = autoSuspendEnabled ? naverProducts : [];
-      for (const p of loopTargets) {
-        try {
-          // The stored naverProductId is the originProductNo (verified 2026-06-06
-          // via the inspect probe). channel-products 404s on an origin number, so
-          // read stock/status from origin-products instead.
-          const raw = await naverRequest(
-            'GET',
-            `/v2/products/origin-products/${p.naverProductId}`
-          ) as Record<string, unknown>;
-
-          const origin = (raw?.originProduct ?? raw ?? {}) as Record<string, unknown>;
-          const stock  = Number(origin.stockQuantity ?? 999);
-          const status = String(origin.statusType ?? '');
-
-          // If Naver stock is 0 and not already suspended
-          if (stock === 0 && status !== 'SUSPENSION' && status !== 'CLOSE') {
-            if (!autoSuspendEnabled) {
-              // Read-only candidate — surfaced for review, no mutation.
-              wouldSuspend.push(p.name);
-              continue;
-            }
-            // Suspend on Naver. §3-7 full-replace: merge the full origin and
-            // override only statusType (v2 origin-products endpoint).
-            await naverRequest(
-              'PUT',
-              `/v2/products/origin-products/${p.naverProductId}`,
-              { originProduct: { ...origin, statusType: 'SUSPENSION' } }
-            ).catch(() => null); // non-fatal if update fails
-
-            // Update local DB
-            await (prisma as any).product.update({
-              where: { id: p.id },
-              data: { status: 'OUT_OF_STOCK', updatedAt: new Date() },
-            }).catch(() => null);
-
-            suspendedList.push(p.name);
-            suspendedCount++;
-          }
-        } catch {
-          // Per-product error — skip silently
-        }
-      }
-
-      results.autoSuspend = {
-        checked: loopTargets.length,
-        skippedReason: autoSuspendEnabled ? null : 'auto-suspend disabled (D-SOURCE-1)',
-        suspended: suspendedCount,
-        items: suspendedList,
-        enabled: autoSuspendEnabled,
-        wouldSuspend: autoSuspendEnabled ? [] : wouldSuspend,
-      };
-
-      // Discord alert if any suspended
-      if (suspendedCount > 0) {
-        await sendDiscord(
-          'STOCK_ALERT',
-          '',
-          [{
-            title: `B-4 자동 품절 처리 — ${suspendedCount}건`,
-            description: suspendedList.map(n => `• ${n}`).join('\n'),
-            color: 0xe62310,
-          }]
-        ).catch(() => null);
-      }
-    } catch (e) {
-      results.autoSuspend = { error: e instanceof Error ? e.message.slice(0, 80) : String(e) };
-    }
+    // ── 0. (removed 2026-12-10, I / #409) ─────────────────────────────
+    // B-4 auto-suspend used to PUT statusType=SUSPENSION on Naver for products
+    // with store stock 0 (behind NAVER_AUTOSUSPEND_ENABLED). Rule #409: the app
+    // never changes store status by itself — it shows the state and the
+    // operator applies it (preview -> GO). The read-only variant was dropped
+    // too: it needed one Naver GET per product, which timed out this cron on
+    // 12-10. NAVER_AUTOSUSPEND_ENABLED is no longer read anywhere.
 
     // ── 0.5 E: Naver store import + orphan marking (2026-12-10) ──────────
     // Products added in the store (Excel / store center) get linked to the app
