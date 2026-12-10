@@ -30,6 +30,12 @@
 - 핑퐁: PING_PONG_PROTOCOL §3-A-2 양방향 핵심 인계 메시지 템플릿.
 - 17:30 D-AUTO-1 확정(끄기 + 원클릭). 스토어 판매자코드 393건 실측: 파서 실패 16건, 오너클랜 7개(코드 W+6자리), 충돌 1건. CODE_HANDOFF §H 상세화. 대기: Q-SUP-1·Q-SUP-2. 스토어 상품 수 393(앱 연동 395 → 2건 미아 후보, E 작업에서 표시).
 
+## 12-10 23시 Desktop 검증
+- Code 브랜치 claude/kkotteueum-code-handoff-fa5062(C1·E·I·G·H·I2·C2·F) → main fast-forward be6ae76, tsc 0, 크론 네이버 쓰기 grep 0(발주확인 POST 제거 확인) → 배포 READY.
+- 브라우저 실측(운영): /products 스토어 상태 칩(판매중 384·품절 4·판매중지 5·판매금지 2)·공급처 상태 칩(정상 158·공급사 품절 217·확인 필요 20)·'재활성화 필요' 탭 OK / 대기함 217건 OK / C1 대체상품 패널 후보 6개·미리보기 버튼 OK / /orders 발주확인 버튼은 결제완료 주문 0건이라 미노출(실주문 생기면 확인) / 콘솔 에러 0.
+- 미검증(크론 의존): E naverImport · I2 confirmPending · F supplierPricesFilled → 12-11 08시 크론 후 확인.
+- backfill-seller-codes dry-run: 채울 것 14 · 충돌 1 · 모르는 접두 4 · 건너뜀 1. **GO 실행은 J(사슬) 후** — 지금 넣으면 1순위가 내려간 3개가 잘못 '공급사 품절'로 뜸.
+
 ## 진행 중 / 다음
 - **내일 09시 이후**: 재고 점검이 도매꾹 삭제 184건을 not_found로 기록 → 처분 결정 대기함 '대체상품 찾기'에 합류하는지 확인(WORK_SCHEDULE_BOARD 1순위).
 - **Code 레인**: C(대체상품 찾기 화면, API 완료) 최우선 권장 · A(#74) → B / D 병렬 — `docs/handoff/CODE_HANDOFF_2026-12-09.md`.
