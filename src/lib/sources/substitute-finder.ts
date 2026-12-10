@@ -12,8 +12,11 @@
 // ============================================================================
 
 import type { SourceAdapter, ItemSummary } from './source-adapter';
+import { getAdapter } from './index';
 
 export interface SubstituteSource {
+  /** Supplier platform of the candidate ('DMM' | 'OWC'). */
+  platform: string;
   productNo: string;
   name: string;
   sellerId: string | null;
@@ -89,6 +92,7 @@ export async function findSubstituteSources(
     if (!s || s.status !== STATUS_ACTIVE || s.qty <= 0) continue;
     const supply = s.supplierPrice ?? it.supplierPrice ?? null;
     out.push({
+      platform: adapter.platformCode,
       productNo: it.productNo,
       name: it.name,
       sellerId: s.sellerId ?? it.sellerId ?? null,
@@ -105,4 +109,40 @@ export async function findSubstituteSources(
   // Loss-making candidates (supply above sale price) go last; similarity decides otherwise.
   out.sort((a, b) => Number((a.grossMarginPct ?? 0) < 0) - Number((b.grossMarginPct ?? 0) < 0) || b.similarity - a.similarity);
   return out.slice(0, RETURN_TOP);
+}
+
+// H (2026-12-10): OwnerClan parity — search every platform that implements
+// searchItems and merge. A platform that fails (not configured, auth, network)
+// only drops its own candidates. Default order: Domeggook first, then OwnerClan.
+export const SUBSTITUTE_PLATFORMS = ['DMM', 'OWC'] as const;
+// Per-platform time limit (the GET route allows 30s; Domeggook alone ~8s).
+const PLATFORM_BUDGET_MS = 20_000;
+
+export async function findSubstituteSourcesMulti(
+  listing: { name: string; salePrice: number; currentProductNo: string | null },
+  platforms: readonly string[] = SUBSTITUTE_PLATFORMS,
+  budgetMs: number = PLATFORM_BUDGET_MS,
+): Promise<{ candidates: SubstituteSource[]; errors: Array<{ platform: string; error: string }> }> {
+  const errors: Array<{ platform: string; error: string }> = [];
+  const lists = await Promise.all(platforms.map(async (code) => {
+    const adapter = getAdapter(code);
+    if (!adapter) { errors.push({ platform: code, error: 'adapter not registered' }); return []; }
+    try {
+      // OwnerClan reads were measured to hang up to the 15s fetch timeout per
+      // call (12-10); one slow platform must not hold the other's results.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`timeout ${budgetMs}ms`)), budgetMs); });
+      try {
+        return await Promise.race([findSubstituteSources(adapter, listing), timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (e) {
+      errors.push({ platform: code, error: e instanceof Error ? e.message.slice(0, 120) : String(e) });
+      return [];
+    }
+  }));
+  const merged = lists.flat();
+  merged.sort((a, b) => Number((a.grossMarginPct ?? 0) < 0) - Number((b.grossMarginPct ?? 0) < 0) || b.similarity - a.similarity);
+  return { candidates: merged.slice(0, RETURN_TOP), errors };
 }

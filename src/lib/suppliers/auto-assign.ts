@@ -15,6 +15,12 @@
 //      later in supplier management.
 // Only products currently on the UNASSIGNED placeholder are touched; a supplier
 // the operator chose by hand is never overwritten.
+//
+// H (2026-12-10): OwnerClan parity. The OwnerClan adapter reports the vendor as
+// "owc:<vendorKey>" (metadata.vendorKey) with the vendor name from
+// `production`. The prefix keeps it from colliding with Domeggook seller ids in
+// the shared Supplier.domeggookSellerId column, and decides the platform of a
+// created supplier and of the product's supplier_platform_code.
 // ============================================================================
 
 import { prisma } from '@/lib/prisma';
@@ -36,6 +42,26 @@ export interface AutoAssignResult {
 const PLATFORM_CODE = 'DMM';
 // "auto-registered from Domeggook seller info" — shown in supplier management
 const AUTO_DESCRIPTION = '도매꾹 판매자 정보로 자동 등록';
+// "auto-registered from OwnerClan vendor info"
+const AUTO_DESCRIPTION_OWC = '오너클랜 공급사 정보로 자동 등록';
+const OWC_PREFIX = 'owc:';
+
+/** Platform of a (possibly namespaced) seller id. */
+export function platformOfSellerId(sellerId: string): 'DMM' | 'OWC' {
+  return sellerId.startsWith(OWC_PREFIX) ? 'OWC' : 'DMM';
+}
+/** Abbr source: Korean vendor names strip to nothing, so OWC uses "OWC<vendorKey>". */
+function abbrSeed(sellerId: string): string {
+  return platformOfSellerId(sellerId) === 'OWC' ? `OWC${sellerId.slice(OWC_PREFIX.length)}` : sellerId;
+}
+/** Fallback supplier name when the platform gives none: "오너클랜 공급사 <vendorKey>". */
+function displayName(nameKey: string, sellerId: string): string {
+  if (nameKey) return nameKey;
+  return platformOfSellerId(sellerId) === 'OWC' ? `오너클랜 공급사 ${sellerId.slice(OWC_PREFIX.length)}` : sellerId;
+}
+function descriptionFor(platform: string): string {
+  return platform === 'OWC' ? AUTO_DESCRIPTION_OWC : AUTO_DESCRIPTION;
+}
 
 function alnumUpper(s: string): string {
   return s.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -69,7 +95,9 @@ export function pickAbbr(sellerId: string, taken: Set<string>): string {
 }
 
 function pickCode(sellerId: string, taken: Set<string>): string {
-  const base = `${PLATFORM_CODE}-${alnumUpper(sellerId).slice(0, 12) || 'SELLER'}`;
+  const platform = platformOfSellerId(sellerId);
+  const raw = platform === 'OWC' ? sellerId.slice(OWC_PREFIX.length) : sellerId;
+  const base = `${platform}-${alnumUpper(raw).slice(0, 12) || 'SELLER'}`;
   let code = base;
   for (let n = 2; taken.has(code); n += 1) code = `${base}-${n}`;
   taken.add(code);
@@ -107,7 +135,8 @@ export async function autoAssignSuppliers(hints: SellerHint[]): Promise<AutoAssi
   }
   const takenAbbr = new Set(suppliers.map((s) => s.abbr.toUpperCase()));
   const takenCode = new Set(suppliers.map((s) => s.code.toUpperCase()));
-  const platform = await prisma.platform.findFirst({ where: { code: PLATFORM_CODE }, select: { id: true } });
+  const platforms = await prisma.platform.findMany({ where: { code: { in: [PLATFORM_CODE, 'OWC'] } }, select: { id: true, code: true } });
+  const platformIdByCode = new Map(platforms.map((pl) => [pl.code, pl.id]));
 
   // Group products per seller so each supplier is resolved once.
   const groups = new Map<string, { name: string | null; productIds: string[] }>();
@@ -119,6 +148,7 @@ export async function autoAssignSuppliers(hints: SellerHint[]): Promise<AutoAssi
   }
 
   for (const [sellerId, g] of groups) {
+    const sellerPlatform = platformOfSellerId(sellerId);
     try {
       let supplierId = bySeller.get(sellerId) ?? null;
       const nameKey = g.name?.trim() ?? '';
@@ -133,13 +163,13 @@ export async function autoAssignSuppliers(hints: SellerHint[]): Promise<AutoAssi
       } else {
         const created = await prisma.supplier.create({
           data: {
-            name: (nameKey || sellerId).slice(0, 100),
+            name: displayName(nameKey, sellerId).slice(0, 100),
             code: pickCode(sellerId, takenCode),
-            abbr: pickAbbr(sellerId, takenAbbr),
-            platformCode: PLATFORM_CODE,
-            platformId: platform?.id ?? null,
+            abbr: pickAbbr(abbrSeed(sellerId), takenAbbr),
+            platformCode: sellerPlatform,
+            platformId: platformIdByCode.get(sellerPlatform) ?? null,
             domeggookSellerId: sellerId,
-            description: AUTO_DESCRIPTION,
+            description: descriptionFor(sellerPlatform),
           },
           select: { id: true },
         });
@@ -149,7 +179,7 @@ export async function autoAssignSuppliers(hints: SellerHint[]): Promise<AutoAssi
       }
       const upd = await prisma.product.updateMany({
         where: { id: { in: g.productIds }, supplierId: placeholder.id },
-        data: { supplierId, supplier_platform_code: PLATFORM_CODE },
+        data: { supplierId, supplier_platform_code: sellerPlatform },
       });
       result.assignedProducts += upd.count;
     } catch (err) {
@@ -179,16 +209,17 @@ export async function resolveSupplierForSeller(sellerId: string, sellerName: str
     }
   }
   const existing = await prisma.supplier.findMany({ select: { code: true, abbr: true } });
-  const platform = await prisma.platform.findFirst({ where: { code: PLATFORM_CODE }, select: { id: true } });
+  const sellerPlatform = platformOfSellerId(sellerId);
+  const platform = await prisma.platform.findFirst({ where: { code: sellerPlatform }, select: { id: true } });
   const created = await prisma.supplier.create({
     data: {
-      name: (nameKey || sellerId).slice(0, 100),
+      name: displayName(nameKey, sellerId).slice(0, 100),
       code: pickCode(sellerId, new Set(existing.map((s) => s.code.toUpperCase()))),
-      abbr: pickAbbr(sellerId, new Set(existing.map((s) => s.abbr.toUpperCase()))),
-      platformCode: PLATFORM_CODE,
+      abbr: pickAbbr(abbrSeed(sellerId), new Set(existing.map((s) => s.abbr.toUpperCase()))),
+      platformCode: sellerPlatform,
       platformId: platform?.id ?? null,
       domeggookSellerId: sellerId,
-      description: AUTO_DESCRIPTION,
+      description: descriptionFor(sellerPlatform),
     },
     select: { id: true },
   });

@@ -222,7 +222,41 @@ async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown
 interface OwnerClanItemOption {
   price?: number;
   quantity?: number;
+  optionAttributes?: Array<{ name?: string | null; value?: string | null } | null>;
 }
+
+// H (2026-12-10) — verified live (item WFOGZEH): Item has no vendor field,
+// but metadata.vendorKey is the supplier's stable id and `production` carries
+// the supplier's business name (matched the existing supplier "씨엔에스글로벌").
+interface OwnerClanMetadata {
+  vendorKey?: number | string | null;
+}
+
+/** Namespaced seller id stored in Supplier.domeggookSellerId (the shared seller-id column). */
+export const OWC_SELLER_PREFIX = 'owc:';
+const OWC_FALLBACK_SELLER = 'owc:ownerclan';
+const OWC_FALLBACK_NAME = '\uC624\uB108\uD074\uB79C'; // 오너클랜
+function owcSellerId(meta: OwnerClanMetadata | null | undefined): string | null {
+  const k = meta?.vendorKey;
+  return k === null || k === undefined || String(k).trim() === '' ? null : `${OWC_SELLER_PREFIX}${String(k).trim()}`;
+}
+
+// `production` is a free-text manufacturer field: often the vendor's business
+// name, but measured values also include "상세설명참조" / "상세참조" (see detail
+// page). Those are not names — return null so callers fall back to the key.
+const NOT_A_NAME = /(상세|참조|참고)/;
+function vendorName(production: string | null | undefined): string | null {
+  const v = (production ?? '').trim();
+  return v && !NOT_A_NAME.test(v) ? v : null;
+}
+
+function optionLabel(o: OwnerClanItemOption): string {
+  const attrs = (o.optionAttributes ?? []).filter((a): a is { name?: string | null; value?: string | null } => !!a);
+  return attrs.map((a) => (a.value ?? '').trim()).filter(Boolean).join(' / ');
+}
+
+const PRODUCT_URL = (key: string) => `https://www.ownerclan.com/V2/product/view.php?selfcode=${encodeURIComponent(key)}`;
+const SEARCH_MAX_PAGE_SIZE = 50;
 
 interface OwnerClanItem {
   key: string;
@@ -243,6 +277,9 @@ interface OwnerClanItem {
   // visible failure. Fixed by summing options[].quantity instead.
   status?: string;
   options?: OwnerClanItemOption[];
+  production?: string | null;
+  metadata?: OwnerClanMetadata | null;
+  images?: string[] | null;
 }
 
 // STATUS_VOCAB_2026-12-09 — every consumer (alerts, badges, disposition)
@@ -278,7 +315,7 @@ export class OwnerClanAdapter implements SourceAdapter {
   readonly platformName = PLATFORM_NAME;
 
   async getItemDetail(productNo: string): Promise<ItemDetail | null> {
-    const query = `query($key: ID!) { item(key: $key) { key name price shippingFee origin status options { price quantity } } }`;
+    const query = `query($key: ID!) { item(key: $key) { key name price shippingFee origin status production metadata images(size: large) options { price quantity optionAttributes { name value } } } }`;
     let data: { item: OwnerClanItem | null };
     try {
       data = await fetchGraphQL<{ item: OwnerClanItem | null }>(query, { key: productNo });
@@ -293,28 +330,65 @@ export class OwnerClanAdapter implements SourceAdapter {
       productNo: it.key,
       name: it.name ?? '',
       supplierPrice: it.price ?? 0,
-      images: [],
-      options: [],
+      images: Array.isArray(it.images) ? it.images.filter(Boolean) : [],
+      // Per-option stock (G) with names from optionAttributes. Additional
+      // price is relative to the item price.
+      options: (it.options ?? []).map((o) => ({
+        name: optionLabel(o),
+        qty: o.quantity ?? 0,
+        addPrice: typeof o.price === 'number' && typeof it.price === 'number' ? Math.max(0, Math.round(o.price - it.price)) : 0,
+      })),
       description: '',
-      sourceUrl: `https://www.ownerclan.com/V2/product/view.php?selfcode=${encodeURIComponent(it.key)}`,
+      sourceUrl: PRODUCT_URL(it.key),
       inventory: totalQty,
       shipFee: it.shippingFee ?? 0,
       canMerge: false,
-      sellerNick: '',
-      sellerId: '',
+      sellerNick: vendorName(it.production) ?? '',
+      sellerId: owcSellerId(it.metadata) ?? '',
       sellerRank: 0,
       categoryName: '',
       categoryCode: '',
       country: it.origin ?? '',
-      status: it.status ?? 'unknown',
+      // Shared vocabulary ('판매중' = on sale) — the substitute apply flow and
+      // badges compare against it (was the raw enum before 2026-12-10).
+      status: normalizeOwcStatus(it.status),
       isOnSupply: false,
       minQuantity: 1,
     };
   }
 
+  /**
+   * H (2026-12-10): keyword search via allItems(search:, status: available) —
+   * verified live (edges.node). Cursor paging: only page 1 is supported, which
+   * is all the substitute finder asks for. Read-only.
+   */
   async searchItems(filter: SearchFilter): Promise<ItemListResult> {
-    console.log(`[${PLATFORM_CODE}] searchItems stub called:`, filter);
-    notImplemented(PLATFORM_CODE, 'searchItems');
+    const pageSize = Math.min(SEARCH_MAX_PAGE_SIZE, Math.max(1, filter.pageSize ?? 20));
+    const page = filter.page ?? 1;
+    if (page > 1) return { items: [], totalCount: 0, page, pageSize };
+    const query = `query($s: String, $n: Int, $min: Int, $max: Int) { allItems(first: $n, search: $s, status: available, minPrice: $min, maxPrice: $max) { edges { node { key name price production metadata images(size: small) } } } }`;
+    const data = await fetchGraphQL<{ allItems: { edges: Array<{ node: OwnerClanItem | null } | null> } | null }>(query, {
+      s: filter.keyword ?? '',
+      n: pageSize,
+      min: filter.minPrice ?? null,
+      max: filter.maxPrice ?? null,
+    });
+    const nodes = (data.allItems?.edges ?? []).map((e) => e?.node).filter((n): n is OwnerClanItem => !!n && !!n.key);
+    return {
+      items: nodes.map((n) => ({
+        productNo: n.key,
+        name: n.name ?? '',
+        supplierPrice: typeof n.price === 'number' ? Math.round(n.price) : 0,
+        thumbUrl: Array.isArray(n.images) && n.images[0] ? n.images[0] : '',
+        sellerId: owcSellerId(n.metadata) ?? '',
+        sellerNick: vendorName(n.production) ?? '',
+        sourceUrl: PRODUCT_URL(n.key),
+        minQuantity: 1,
+      })),
+      totalCount: nodes.length,
+      page,
+      pageSize,
+    };
   }
 
   /**
@@ -324,7 +398,7 @@ export class OwnerClanAdapter implements SourceAdapter {
    */
   async getInventory(productNos: string[]): Promise<InventorySnapshot[]> {
     if (productNos.length === 0) return [];
-    const query = `query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key price status options { price quantity } } }`;
+    const query = `query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key price status production metadata options { price quantity } } }`;
     const polledAt = new Date();
     let data: { itemsByKeys: OwnerClanItem[] };
     try {
@@ -355,6 +429,10 @@ export class OwnerClanAdapter implements SourceAdapter {
         qty: it ? sumOptionQuantities(it.options) : -1,
         status: normalizeOwcStatus(it?.status),
         supplierPrice: it?.price ?? null,
+        // H: lets the poller's supplier auto-assign attach the real vendor.
+        // No vendorKey on a found item -> the single "OwnerClan" supplier (spec §H-3).
+        sellerId: it ? (owcSellerId(it.metadata) ?? OWC_FALLBACK_SELLER) : null,
+        sellerName: it ? (owcSellerId(it.metadata) ? vendorName(it.production) : OWC_FALLBACK_NAME) : null,
         polledAt,
       };
     });
