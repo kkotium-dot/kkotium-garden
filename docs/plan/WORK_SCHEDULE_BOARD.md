@@ -22,7 +22,7 @@
 
 | 순위 | 작업 | 레인 | 상태 | 수정 파일(write set) | 의존성 |
 |---|---|---|---|---|---|
-| 1 | 12/10 재고 점검(00시 UTC 크론, 지연 실행 중) 후 '공급사 품절' 184건 대기함 합류 확인 | Desktop | 🟡 크론 실행 대기 | 없음(확인만) | 94d0243 배포(완료) |
+| 1 | '공급사 품절' 대기함 합류 확인 | Desktop | ✅ 215건 확인(12-10 17시) | 없음(확인만) | 94d0243 배포(완료) |
 | 2 | 작업 A — #74 다축 옵션 저장 (C 다음 권장) | Code | 🔵 PARALLEL-OK | products/new/page.tsx(옵션 빌더), crawl-option-mapper | 없음 |
 | 3 | 작업 C — '대체상품 찾기' 화면(API 완료: substitute-sources·apply-substitute-source) + 손볼 상품 화면 + 상태 필터 2줄 + '판매중지' 탭 이름 정정 | Code | 🔵 PARALLEL-OK | products/page.tsx, products/out-of-stock/page.tsx(문구 외), 대시보드 위젯 | 판정 엔진은 Desktop 완료분 사용(수정 금지) |
 | 4 | 작업 D — 꿀통 창고 선택 연결/선택 삭제 UI | Code | 🔵 PARALLEL-OK | crawl/page.tsx(미발행 목록) | link-naver API(완료, prefer=naver 기본으로 호출) |
@@ -30,6 +30,8 @@
 | 6 | 가져온 상품 공급가 자동 채우기(도매꾹 공급가 → supplierPrice, 마진 계산) | Desktop | 🔵 PARALLEL-OK | 재고 폴러/공급가 반영 lib | 공급사 자동 매칭(완료) |
 | 7 | 작업 B — 스튜디오 2-B | Code | 🟡 BLOCKED(A 이후, 같은 레인) | studio/* | 작업 A 완료 |
 | 8 | 화면 문구 정리: 배지 툴팁 이모지(JSX 이모지 금지 위반)·'재입고' 표현 잔여 | Code | 🔵 PARALLEL-OK | KkottiZombie 문구 파일, products/page.tsx 배너 상수 | 작업 C와 같은 파일 → C에 묶어 진행 |
+
+| + | Code 추가: I 자동 스토어 쓰기 제거(P1) · G 옵션 일부 품절 감지(P2) · H 오너클랜 동등 지원(P2) | Code | 🔵 | CODE_HANDOFF_2026-12-10 §G·H·I | I는 E와 같은 파일 → E 직후 |
 
 ## §3 대표님 확인 대기 ⏸️
 - **D-SKILL-2**: 스킬 보강안(카드) 저장 여부.

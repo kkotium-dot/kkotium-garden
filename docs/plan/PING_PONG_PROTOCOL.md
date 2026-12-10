@@ -51,6 +51,23 @@
 [병렬]   의존성 없이 지금 동시에 해도 되는 작업 (write set 명시)
 ```
 
+### 3-A-2. 양방향 '핵심 인계 메시지' 템플릿 (12-10 개정 — 대표님이 복사해서 붙여넣음)
+**Desktop → Claude Code** (Desktop이 매 턴 끝에 채팅 본문에 작성)
+```
+[꽃틔움 → Claude Code] main <커밋해시> 이후
+읽을 것: docs/handoff/CODE_HANDOFF_<날짜>.md §<작업> → PING_PONG_PROTOCOL §1-A
+할 일: <작업 ID 순서>  |  수정 파일: <write set>  |  호출만 할 API: <목록>
+건드리지 말 것: <파일>  |  금지: 네이버 쓰기 실행·디스코드·테스트 데이터 방치, tsc 0
+끝나면: CODE_RESULT_<날짜>_<작업>.md + 아래 'Code → Desktop' 메시지를 채팅에 출력
+```
+**Claude Code → Desktop** (Code가 작업 끝에 채팅 본문에 출력 → 대표님이 Desktop에 붙여넣음)
+```
+[Claude Code → 꽃틔움 Desktop] 완료 작업: <ID>  커밋: <해시들>
+결과 문서: docs/handoff/CODE_RESULT_<날짜>_<작업>.md
+바뀐 화면/API: <경로>  |  검증 요청: <운영에서 볼 화면·상품·기대 결과>
+미진행/막힘: <내용>  |  다음 Code 작업: <ID>
+```
+
 ### 3-B. 인계문서 (트랙 단위, `docs/handoff/`)
 - 지시: `CODE_<트랙>_HANDOFF_<date>.md` (Desktop→Code 배분)
 - 결과: `CODE_<트랙>_RESULT_<date>.md` 또는 `_<date>.md` (Code→Desktop 보고)

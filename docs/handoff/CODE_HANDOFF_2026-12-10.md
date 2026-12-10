@@ -60,6 +60,21 @@
 - 배경 문서: `docs/design/STUDIO_STEP2_DETAIL_DESIGN*.md` §6~7.
 - write set: `src/app/studio/**`, `src/components/studio/**`.
 
+### G. 옵션 일부 품절 감지(앱 표시만) — P2 (대표님 12-10)
+- 옵션 안의 일부 상품이 품절돼도 앱이 알아야 한다. 도매꾹 getItemView의 selectOpt(옵션별 재고)·오너클랜 options[].quantity로 옵션별 재고를 읽어 '옵션 품절 N개' 배지·상세 표시.
+- **스토어 자동 변경 금지**(#409). 표시와 대체상품 찾기 연결까지만.
+- write set: 신규 `src/lib/sources/option-stock.ts`, 배지 표시는 `src/components/products/InventoryBadge.tsx`(F와 파일 다름).
+
+### H. 오너클랜 공급사 동등 지원 — P2 (대표님 12-10: 오너클랜 상품도 스토어에 있음)
+- 현황(DB 12-10): 오너클랜 연결 상품 4개(공급사 지정 1·미지정 3), 공급처 코드 형식을 못 읽은 발행 상품 16개.
+- 할 일: ① 네이버 판매자코드 형식 전수 확인 후 오너클랜 코드 파싱 보강(seller-code-parse.ts) ② 오너클랜 상품의 공급사 자동 매칭(오너클랜 GraphQL 상품 정보에서 공급사 식별값 확인 — 없으면 '오너클랜' 단일 공급사로 연결) ③ 대체상품 찾기에 오너클랜 검색 추가(어댑터 searchItems 구현 여부 확인, 프로젝트 문서·오너클랜 셀러 매뉴얼 근거)
+- write set: `src/lib/products/seller-code-parse.ts`, `src/lib/sources/ownerclan-adapter.ts`, `src/lib/sources/substitute-finder.ts`(플랫폼 분기), `src/lib/suppliers/auto-assign.ts`.
+
+### I. 자동 스토어 쓰기 경로 제거 — P1 (#409)
+- `src/app/api/cron/daily/route.ts` 0단계 자동 품절(PUT) 코드를 삭제하고 '네이버 재고 0 후보' 읽기 전용 목록으로만 남기거나 제거.
+- 자동 발주확인(C-10)은 **D-AUTO-1 대표님 답 전까지 손대지 않는다**(현재 동작 유지). 답이 '끄기'면 알림 + 앱에서 원클릭 확인으로 전환.
+- write set: `src/app/api/cron/daily/route.ts`(E 작업과 같은 파일 → E와 같은 커밋 묶음으로 순차 진행).
+
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
 |---|---|---|
@@ -70,6 +85,9 @@
 | D | 없음(API 완료) | 전부 |
 | A | 없음 | C1·C2·E·F·D |
 | B | A(대형 파일·레인 집중) | C1·C2·E·F·D |
+| G | 없음 | 전부(InventoryBadge는 G만) |
+| H | 없음 | C1·C2·E·F·D·A (substitute-finder는 H만) |
+| I | E와 같은 파일 → E 직후 | E 외 전부 |
 
 ## 3. Desktop이 하는 일(Code는 하지 않음)
 - 12/10 09시 점검 후 도매꾹 삭제 184건이 대기함에 합류했는지 DB·화면 실측.
