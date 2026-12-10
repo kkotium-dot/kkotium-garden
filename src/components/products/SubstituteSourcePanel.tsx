@@ -5,8 +5,11 @@
 // supplier item is gone: find the same item from another Domeggook seller,
 // preview the swap, then confirm it (app DB only; the store is never written
 // here — #409). After the swap the operator syncs the store from the seed page.
-//   GET  /api/products/{id}/substitute-sources              -> candidates
-//   POST /api/products/{id}/apply-substitute-source {productNo, dryRun}
+// L (2026-12-11): candidates come from Domeggook and OwnerClan together (each
+// with a platform badge); the preview shows the standard seller code the store
+// will get on the next sync (e.g. DMM_123-OWC_WAB1234).
+//   GET  /api/products/{id}/substitute-sources              -> candidates, errors
+//   POST /api/products/{id}/apply-substitute-source {productNo, platform, dryRun}
 // ============================================================================
 
 import { useCallback, useEffect, useState } from 'react';
@@ -17,6 +20,7 @@ import {
 } from 'lucide-react';
 
 interface Candidate {
+  platform: string;
   productNo: string;
   name: string;
   sellerId: string | null;
@@ -32,8 +36,8 @@ interface Candidate {
 
 interface Plan {
   product: { id: string; name: string; salePrice: number };
-  from: { supplierProductCode: string | null; supplierPrice: number | null };
-  to: { supplierProductCode: string; supplierPrice: number | null; seller: string | null; qty: number; sellerProductCode: string };
+  from: { platform: string | null; supplierProductCode: string | null; supplierPrice: number | null; sellerProductCode: string | null };
+  to: { platform: string; supplierProductCode: string; supplierPrice: number | null; seller: string | null; qty: number; sellerProductCode: string };
   grossMarginPct: number | null;
   nextSteps: string[];
 }
@@ -49,6 +53,24 @@ type Stage = 'pick' | 'preview' | 'done';
 
 // Same fallback as substitute-finder.ts when the search result has no URL.
 const DMM_ITEM_URL = 'https://domeme.domeggook.com/s/';
+
+type Platform = 'DMM' | 'OWC';
+const PLATFORMS: Platform[] = ['DMM', 'OWC'];
+const PLATFORM_META: Record<Platform, { name: string; fg: string; bg: string; placeholder: string; valid: RegExp }> = {
+  DMM: { name: '도매꾹', fg: '#1d4ed8', bg: '#eff6ff', placeholder: '상품번호 (숫자)', valid: /^\d{5,}$/ },
+  OWC: { name: '오너클랜', fg: '#047857', bg: '#ecfdf5', placeholder: '상품코드 (W로 시작 7자리)', valid: /^W[A-Z0-9]{6}$/i },
+};
+
+function platformMeta(code: string | null | undefined) {
+  return PLATFORM_META[(code as Platform)] ?? { name: code ?? '-', fg: '#4b5563', bg: '#f3f4f6', placeholder: '', valid: /.^/ };
+}
+
+function PlatformBadge({ code }: { code: string | null | undefined }) {
+  const m = platformMeta(code);
+  return (
+    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded" style={{ color: m.fg, background: m.bg }}>{m.name}</span>
+  );
+}
 
 function won(n: number | null | undefined): string {
   return typeof n === 'number' ? n.toLocaleString('ko-KR') + '원' : '-';
@@ -71,20 +93,24 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
   const [loading, setLoading] = useState(true);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [platformErrors, setPlatformErrors] = useState<string[]>([]);
   const [stage, setStage] = useState<Stage>('pick');
-  const [picked, setPicked] = useState<{ productNo: string; candidate: Candidate | null } | null>(null);
+  const [picked, setPicked] = useState<{ productNo: string; platform: string; candidate: Candidate | null } | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [manualNo, setManualNo] = useState('');
+  const [manualPlatform, setManualPlatform] = useState<Platform>('DMM');
 
   const loadCandidates = useCallback(async () => {
-    setLoading(true); setLoadError(null);
+    setLoading(true); setLoadError(null); setPlatformErrors([]);
     try {
       const r = await fetch(`/api/products/${product.id}/substitute-sources`);
       const j = await r.json();
       if (!j.success) throw new Error(j.error ?? '후보 조회 실패');
       setCandidates(Array.isArray(j.candidates) ? j.candidates : []);
+      // A platform that timed out / failed: say whose results are missing.
+      setPlatformErrors(Array.isArray(j.errors) ? j.errors.map((e: { platform: string }) => platformMeta(e.platform).name) : []);
     } catch (e) {
       setCandidates([]);
       setLoadError(e instanceof Error ? e.message : '후보 조회 실패');
@@ -102,10 +128,10 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
     return () => window.removeEventListener('keydown', onKey);
   }, [busy, onClose]);
 
-  async function callApply(productNo: string, dryRun: boolean): Promise<Plan | null> {
+  async function callApply(productNo: string, platform: string, dryRun: boolean): Promise<Plan | null> {
     const r = await fetch(`/api/products/${product.id}/apply-substitute-source`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productNo, dryRun }),
+      body: JSON.stringify({ productNo, platform, dryRun }),
     });
     const j = await r.json();
     if (!j.success) {
@@ -119,11 +145,11 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
     return j.plan as Plan;
   }
 
-  async function preview(productNo: string, candidate: Candidate | null) {
+  async function preview(productNo: string, platform: string, candidate: Candidate | null) {
     setBusy(true); setActionError(null);
     try {
-      const p = await callApply(productNo, true);
-      setPicked({ productNo, candidate });
+      const p = await callApply(productNo, platform, true);
+      setPicked({ productNo, platform, candidate });
       setPlan(p);
       setStage('preview');
     } catch (e) {
@@ -137,13 +163,14 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
     if (!picked || !plan) return;
     const ok = window.confirm(
       `공급처를 교체합니다(앱 정보만 바뀌고 스토어는 아직 그대로예요).\n\n` +
-      `현재: ${plan.from.supplierProductCode ?? '-'} (${won(plan.from.supplierPrice)})\n` +
-      `교체: ${plan.to.supplierProductCode} (${won(plan.to.supplierPrice)}, ${plan.to.seller ?? '판매자 미상'})\n\n계속할까요?`,
+      `현재: ${platformMeta(plan.from.platform).name} ${plan.from.supplierProductCode ?? '-'} (${won(plan.from.supplierPrice)})\n` +
+      `교체: ${platformMeta(plan.to.platform).name} ${plan.to.supplierProductCode} (${won(plan.to.supplierPrice)}, ${plan.to.seller ?? '판매자 미상'})\n` +
+      `판매자코드: ${plan.to.sellerProductCode} (스토어 반영 때 바뀜)\n\n계속할까요?`,
     );
     if (!ok) return;
     setBusy(true); setActionError(null);
     try {
-      const p = await callApply(picked.productNo, false);
+      const p = await callApply(picked.productNo, picked.platform, false);
       setPlan(p);
       setStage('done');
       onApplied?.();
@@ -154,7 +181,7 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
     }
   }
 
-  const manualValid = /^\d+$/.test(manualNo.trim());
+  const manualValid = PLATFORM_META[manualPlatform].valid.test(manualNo.trim());
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" style={{ background: 'rgba(0,0,0,0.35)' }}
@@ -202,7 +229,7 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
               {loading ? (
                 <div className="py-10 text-center text-sm text-gray-500 flex flex-col items-center gap-2">
                   <Loader2 size={22} className="animate-spin text-fuchsia-600" />
-                  도매꾹에서 같은 상품을 찾는 중이에요 (10초 정도 걸려요)
+                  도매꾹·오너클랜에서 같은 상품을 찾는 중이에요 (20초 정도 걸려요)
                 </div>
               ) : (
                 <>
@@ -214,9 +241,14 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                     </button>
                   </div>
                   {loadError && <p className="text-xs text-red-600">{loadError}</p>}
+                  {platformErrors.length > 0 && (
+                    <p className="text-[11px] text-amber-700 flex items-center gap-1">
+                      <AlertTriangle size={11} />{platformErrors.join('·')} 응답이 늦거나 실패해서 그쪽 후보는 빠졌어요. [다시 찾기]로 한 번 더 해 보세요.
+                    </p>
+                  )}
                   <ul className="space-y-2">
                     {candidates.map(c => (
-                      <li key={c.productNo} className="border border-gray-200 rounded-xl p-2.5 flex gap-2.5">
+                      <li key={`${c.platform}:${c.productNo}`} className="border border-gray-200 rounded-xl p-2.5 flex gap-2.5">
                         <div className="w-16 h-16 shrink-0 bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center text-gray-300">
                           {c.thumbUrl
                             // eslint-disable-next-line @next/next/no-img-element
@@ -224,7 +256,7 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                             : <Package size={18} />}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-gray-900 line-clamp-2">{c.name}</p>
+                          <p className="text-xs font-bold text-gray-900 line-clamp-2"><PlatformBadge code={c.platform} /> {c.name}</p>
                           <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-gray-600">
                             <span>공급가 {won(c.supplierPrice)}</span>
                             <MarginText pct={c.grossMarginPct} />
@@ -235,9 +267,9 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                           <div className="mt-1.5 flex items-center gap-2">
                             <a href={c.url || `${DMM_ITEM_URL}${c.productNo}`} target="_blank" rel="noopener noreferrer"
                               className="text-[11px] font-bold text-gray-600 inline-flex items-center gap-1 underline">
-                              도매꾹에서 보기<ExternalLink size={10} />
+                              {platformMeta(c.platform).name}에서 보기<ExternalLink size={10} />
                             </a>
-                            <button onClick={() => void preview(c.productNo, c)} disabled={busy}
+                            <button onClick={() => void preview(c.productNo, c.platform, c)} disabled={busy}
                               className="ml-auto text-[11px] font-extrabold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1"
                               style={{ background: busy ? '#9ca3af' : '#86198f' }}>
                               {busy ? <Loader2 size={11} className="animate-spin" /> : <ArrowRight size={11} />}
@@ -254,12 +286,16 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                     <p className="text-xs font-extrabold text-gray-700">
                       {candidates.length === 0 ? '자동으로 찾은 후보가 없어요' : '원하는 상품이 없나요?'}
                     </p>
-                    <p className="text-[11px] text-gray-500 mt-0.5">도매매·도매꾹에서 찾은 상품번호를 직접 입력하세요.</p>
+                    <p className="text-[11px] text-gray-500 mt-0.5">도매꾹·도매매 상품번호나 오너클랜 상품코드를 직접 입력하세요.</p>
                     <div className="mt-2 flex gap-2">
-                      <input value={manualNo} onChange={e => setManualNo(e.target.value)} inputMode="numeric"
-                        placeholder="상품번호 (숫자)"
+                      <select value={manualPlatform} onChange={e => setManualPlatform(e.target.value as Platform)} aria-label="공급 플랫폼"
+                        className="border border-gray-200 rounded-lg px-1.5 py-1.5 text-xs bg-white">
+                        {PLATFORMS.map(pl => <option key={pl} value={pl}>{PLATFORM_META[pl].name}</option>)}
+                      </select>
+                      <input value={manualNo} onChange={e => setManualNo(e.target.value)} inputMode={manualPlatform === 'DMM' ? 'numeric' : 'text'}
+                        placeholder={PLATFORM_META[manualPlatform].placeholder}
                         className="flex-1 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-fuchsia-300" />
-                      <button onClick={() => void preview(manualNo.trim(), null)} disabled={busy || !manualValid}
+                      <button onClick={() => void preview(manualNo.trim(), manualPlatform, null)} disabled={busy || !manualValid}
                         className="text-xs font-extrabold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1"
                         style={{ background: busy || !manualValid ? '#9ca3af' : '#86198f' }}>
                         <Search size={12} />미리보기
@@ -300,8 +336,8 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                 <tbody>
                   <tr className="border-t border-gray-100">
                     <td className="px-2.5 py-1.5 text-gray-500">공급 상품번호</td>
-                    <td className="px-2.5 py-1.5 font-mono">{plan.from.supplierProductCode ?? '-'}</td>
-                    <td className="px-2.5 py-1.5 font-mono font-bold">{plan.to.supplierProductCode}</td>
+                    <td className="px-2.5 py-1.5 font-mono"><PlatformBadge code={plan.from.platform} /> {plan.from.supplierProductCode ?? '-'}</td>
+                    <td className="px-2.5 py-1.5 font-mono font-bold"><PlatformBadge code={plan.to.platform} /> {plan.to.supplierProductCode}</td>
                   </tr>
                   <tr className="border-t border-gray-100">
                     <td className="px-2.5 py-1.5 text-gray-500">공급가</td>
@@ -319,12 +355,13 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                     <td className="px-2.5 py-1.5">{plan.to.qty.toLocaleString('ko-KR')}</td>
                   </tr>
                   <tr className="border-t border-gray-100">
-                    <td className="px-2.5 py-1.5 text-gray-500">판매자상품코드</td>
-                    <td className="px-2.5 py-1.5">-</td>
-                    <td className="px-2.5 py-1.5 font-mono">{plan.to.sellerProductCode}</td>
+                    <td className="px-2.5 py-1.5 text-gray-500">판매자코드</td>
+                    <td className="px-2.5 py-1.5 font-mono break-all">{plan.from.sellerProductCode ?? '-'}</td>
+                    <td className="px-2.5 py-1.5 font-mono font-bold break-all">{plan.to.sellerProductCode}</td>
                   </tr>
                 </tbody>
               </table>
+              <p className="text-[11px] text-gray-500">판매자코드는 새 공급처가 1순위, 기존 코드는 예비 순위로 뒤에 남아요. 교체 확정 때 앱에 저장되고, 스토어에는 씨앗심기에서 반영할 때 들어가요.</p>
               <p className="text-xs">판매가 {won(plan.product.salePrice)} 기준 <MarginText pct={plan.grossMarginPct} /> <span className="text-gray-400">(수수료·배송비 전)</span></p>
               {plan.grossMarginPct !== null && plan.grossMarginPct < 0 && (
                 <p className="text-[11px] font-bold text-red-600">이대로면 팔수록 손해예요. 판매가를 먼저 확인하세요.</p>

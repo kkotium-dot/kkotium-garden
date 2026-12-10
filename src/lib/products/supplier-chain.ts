@@ -88,3 +88,25 @@ export function chainRankOf(chain: string[] | null | undefined, platform: string
   const idx = chain.indexOf(`${platform ?? 'DMM'}:${code}`);
   return idx >= 0 ? idx + 1 : null;
 }
+
+// L (2026-12-11) — the standard store seller code for a chain, in the
+// operator's notation (DOMAIN_FACTS §판매자코드): consecutive codes of one
+// platform share its prefix -> "DMM_111-222-OWC_WAB1234". parseSellerManagementCode
+// reads it back to the same chain. Naver allows up to 100 characters; trailing
+// (lowest-priority) entries are dropped to fit.
+export const SELLER_CODE_MAX_LEN = 100;
+
+export function formatSellerCode(chain: ChainEntry[], maxLen: number = SELLER_CODE_MAX_LEN): string {
+  const render = (entries: ChainEntry[]) => {
+    const parts: string[] = [];
+    let prev: string | null = null;
+    for (const e of entries) {
+      parts.push(e.platform === prev ? e.code : `${e.platform}_${e.code}`);
+      prev = e.platform;
+    }
+    return parts.join('-');
+  };
+  let n = chain.length;
+  while (n > 1 && render(chain.slice(0, n)).length > maxLen) n -= 1;
+  return render(chain.slice(0, n));
+}
