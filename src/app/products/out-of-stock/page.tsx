@@ -34,6 +34,7 @@ import { decideDisposition, LONG_OUT_OF_STOCK_DAYS, type DispositionAction } fro
 import dispositionCopy from '@/lib/products/disposition.strings.ko.json';
 import { useInventoryBadges } from '@/lib/hooks/useInventoryBadges';
 import { deriveLifecycleState, isQueueEligible } from '@/lib/products/surfaceRules';
+import SubstituteSourcePanel, { type SubstituteTarget } from '@/components/products/SubstituteSourcePanel';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface QueueProduct {
@@ -150,6 +151,8 @@ export default function DispositionQueuePage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkPreview, setBulkPreview] = useState<{ target: BulkTarget; rows: BulkPreviewRow[] } | null>(null);
   const [bulkResult, setBulkResult] = useState<string | null>(null);
+  // C1 (D-SOURCE-1): product whose substitute-source panel is open.
+  const [substituteFor, setSubstituteFor] = useState<SubstituteTarget | null>(null);
 
   const { byProductId: inventory, refresh: refreshInventory } = useInventoryBadges();
 
@@ -431,6 +434,14 @@ export default function DispositionQueuePage() {
                               <p className="text-[11px] mt-1" style={{ color: g.tone.fg }}>{copy.action}</p>
                             )}
                           </div>
+                          {g.action === 'RESOURCE' && (
+                            <button
+                              onClick={() => setSubstituteFor({ id: p.id, name: p.name, salePrice: p.salePrice ?? 0, mainImage: p.mainImage })}
+                              className="shrink-0 inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-lg text-white"
+                              style={{ background: g.tone.fg }}>
+                              <Search size={11} />대체상품 찾기
+                            </button>
+                          )}
                           <Link href={`/products?open=${p.id}`}
                             className="shrink-0 inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg"
                             style={{ color: g.tone.fg, background: g.tone.bg, border: `1px solid ${g.tone.bd}`, textDecoration: 'none' }}>
@@ -446,6 +457,14 @@ export default function DispositionQueuePage() {
           </div>
         )}
       </div>
+
+      {substituteFor && (
+        <SubstituteSourcePanel
+          product={substituteFor}
+          onClose={() => setSubstituteFor(null)}
+          onApplied={() => { void loadProducts(); refreshInventory(); }}
+        />
+      )}
 
       {/* 일괄 반영 미리보기 모달 — #46 이중 게이트의 1단계. */}
       {bulkPreview && (
