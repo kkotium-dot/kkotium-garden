@@ -12,7 +12,7 @@
 // Korean strings live in InventoryBadge.strings.ko.json per work principle #35.
 // ============================================================================
 
-import { ShieldOff, Unplug, PackageX, PauseCircle } from 'lucide-react';
+import { ShieldOff, Unplug, PackageX, PauseCircle, Layers } from 'lucide-react';
 import strings from './InventoryBadge.strings.ko.json';
 import dispositionCopy from '@/lib/products/disposition.strings.ko.json';
 import {
@@ -24,6 +24,7 @@ import {
 } from '@/lib/products/disposition';
 import { BADGE_PRIORITY } from '@/components/common/badge-priority';
 import type { InventoryBadgeData } from '@/lib/hooks/useInventoryBadges';
+import { hasPartialOptionSoldOut, type OptionStockSummary } from '@/lib/sources/option-stock';
 
 type Level = 'green' | 'yellow' | 'orange' | 'red';
 
@@ -161,6 +162,14 @@ export interface InventoryBadgeProps {
    * 말한다(품절 처리 / 판매중지 / 대체 소싱 / 삭제). 없으면 기존 재고 배지 그대로.
    */
   product?: DispositionProduct;
+  /**
+   * G (2026-12-10): per-option supplier stock. When some (not all) options are
+   * sold out an extra "option sold out N" pill is shown next to the badge.
+   * Display only (#409) — the store is never changed from here.
+   */
+  optionStock?: OptionStockSummary | null;
+  /** Optional: open the substitute finder from the option pill. */
+  onFindSubstitute?: () => void;
 }
 
 /**
@@ -179,7 +188,64 @@ export function inventoryBadgeRank(inv: InventoryBadgeData, product?: Dispositio
   return hasDisposition(v) ? BADGE_PRIORITY.disposition : BADGE_PRIORITY.stock;
 }
 
-export default function InventoryBadge({ inv, mode = 'selling', product }: InventoryBadgeProps) {
+export default function InventoryBadge({ inv, mode = 'selling', product, optionStock, onFindSubstitute }: InventoryBadgeProps) {
+  const main = <MainInventoryBadge inv={inv} mode={mode} product={product} />;
+  if (!hasPartialOptionSoldOut(optionStock)) return main;
+  return (
+    <>
+      {main}
+      <OptionSoldOutBadge summary={optionStock as OptionStockSummary} onFindSubstitute={onFindSubstitute} />
+    </>
+  );
+}
+
+// G (2026-12-10) copy. Kept here (unicode-escaped like SUPPLIER_GONE_LABEL)
+// because the strings JSON is outside this task's write set.
+const OPTION_COPY = {
+  label: '\uC635\uC158 \uD488\uC808', // 옵션 품절
+  unit: '\uAC1C', // 개
+  head: '\uACF5\uAE09\uC0AC\uC5D0\uC11C \uC77C\uBD80 \uC635\uC158\uC774 \uD488\uC808\uC774\uC5D0\uC694', // 공급사에서 일부 옵션이 품절이에요
+  storeNote: '\uC2A4\uD1A0\uC5B4\uB294 \uC790\uB3D9\uC73C\uB85C \uBC14\uB00C\uC9C0 \uC54A\uC544\uC694. \uC635\uC158 \uD488\uC808 \uCC98\uB9AC\uB098 \uB300\uCCB4\uC0C1\uD488 \uCC3E\uAE30\uB97C \uC9C1\uC811 \uACB0\uC815\uD558\uC138\uC694.', // 스토어는 자동으로 바뀌지 않아요. ...
+  unnamed: '(\uC774\uB984 \uC5C6\uB294 \uC635\uC158)', // (이름 없는 옵션)
+  find: '\uB300\uCCB4\uC0C1\uD488 \uCC3E\uAE30', // 대체상품 찾기
+};
+const OPTION_COLOR = { fg: '#9a3412', bg: '#fff7ed', border: '#fed7aa' };
+const OPTION_TOOLTIP_MAX_NAMES = 8;
+
+function OptionSoldOutBadge({ summary, onFindSubstitute }: { summary: OptionStockSummary; onFindSubstitute?: () => void }) {
+  const names = summary.soldOutNames.map((n) => n || OPTION_COPY.unnamed);
+  const shown = names.slice(0, OPTION_TOOLTIP_MAX_NAMES);
+  const more = names.length - shown.length;
+  const title = [
+    `${OPTION_COPY.head} (${summary.soldOut}/${summary.total})`,
+    ...shown.map((n) => `- ${n}`),
+    ...(more > 0 ? [`+${more}`] : []),
+    '',
+    OPTION_COPY.storeNote,
+  ].join('\n');
+  const style = {
+    display: 'inline-flex', alignItems: 'center', gap: 4,
+    fontSize: 10, fontWeight: 700, lineHeight: 1,
+    color: OPTION_COLOR.fg, background: OPTION_COLOR.bg, border: `1px solid ${OPTION_COLOR.border}`,
+    borderRadius: 6, padding: '2px 6px', whiteSpace: 'nowrap' as const,
+  };
+  const body = (
+    <>
+      <Layers size={9} style={{ color: OPTION_COLOR.fg, flexShrink: 0 }} />
+      <span>{`${OPTION_COPY.label} ${summary.soldOut}${OPTION_COPY.unit}`}</span>
+    </>
+  );
+  if (onFindSubstitute) {
+    return (
+      <button type="button" onClick={onFindSubstitute} title={`${title}\n\n${OPTION_COPY.find}`} style={{ ...style, cursor: 'pointer' }}>
+        {body}
+      </button>
+    );
+  }
+  return <span title={title} style={{ ...style, cursor: 'help' }}>{body}</span>;
+}
+
+function MainInventoryBadge({ inv, mode = 'selling', product }: InventoryBadgeProps) {
   // 처분 권고는 재고 신호보다 상위다 — 운영자가 알아야 할 건 "재고 몇 개"가
   // 아니라 "그래서 뭘 해야 하나"이기 때문. 배지 개수는 늘리지 않고 같은 자리에서
   // 문구만 승격한다(#233 과밀 방지).
