@@ -9,6 +9,7 @@
 
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { chainRankOf } from '@/lib/products/supplier-chain';
 import {
   countLeadingNegatives,
   countLeadingOutOfStockDays,
@@ -35,13 +36,20 @@ export interface InventoryBadgeData {
   // 연속 품절 지속일(#273). 최신 스냅샷이 품절이 아니면 null. 처분 권고에서
   // "일시 품절(품절 처리)" vs "장기 품절(판매중지)"을 가르는 입력이다.
   daysOutOfStock: number | null;
+  // J (#411): 1-based rank of the tracked code in the seller-code priority
+  // chain (null = no chain / 1-entry chain). >1 = a backup supplier code.
+  chainRank: number | null;
+  // J: supply price of the tracked code (latest poll) vs the product's stored
+  // supplierPrice — the badge shows a margin note when they differ.
+  trackedSupplyPrice: number | null;
+  appSupplierPrice: number | null;
 }
 
 export async function GET() {
   // 1. Products with supplier_product_code (= DMM productNo mapped)
   const products = await prisma.product.findMany({
     where: { supplier_product_code: { not: null } },
-    select: { id: true, supplier_product_code: true },
+    select: { id: true, supplier_product_code: true, supplier_platform_code: true, supplier_code_chain: true, supplierPrice: true },
   });
 
   const productIds = products.map((p) => p.id);
@@ -64,6 +72,7 @@ export async function GET() {
       status: true,
       minq: true,
       polledAt: true,
+      supplierPrice: true,
     },
   });
   const snapshotByProduct = new Map<string, (typeof snapshots)[number]>();
@@ -117,6 +126,9 @@ export async function GET() {
       alertThreshold: alert?.threshold ?? null,
       sourceGone: isSourceGoneFromCount(consecutiveNeg1.get(product.id)),
       daysOutOfStock: oosDays.get(product.id) ?? null,
+      chainRank: chainRankOf(product.supplier_code_chain, product.supplier_platform_code, product.supplier_product_code),
+      trackedSupplyPrice: snap.supplierPrice ?? null,
+      appSupplierPrice: product.supplierPrice > 0 ? product.supplierPrice : null,
     };
   }
 

@@ -228,6 +228,12 @@ model Product {
   // e.g. DMM/OWC) supplier_product_code belongs to. NULL = legacy row, treated
   // as DMM for backward compat (dome-inventory-poller.ts resolveAdapterForProduct).
   supplier_platform_code  String?           @db.VarChar(10)
+  // J (2026-12-10, #411): the store seller code's priority chain, in order,
+  // as "PLATFORM:code" entries (e.g. ["DMM:18450868", "DMM:51494509"]). The
+  // first entry is the operator's 1st choice. supplier_product_code /
+  // supplier_platform_code hold the entry currently tracked (the first one
+  // still on sale). Empty = single-code product (track supplier_product_code).
+  supplier_code_chain     String[]          @default([])
   category_id             String?
   origin_id               String?
   importer_name           String?           @db.VarChar(100)

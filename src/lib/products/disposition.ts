@@ -46,7 +46,9 @@ export const LONG_OUT_OF_STOCK_DAYS = 14;
 // Supplier statuses that mean the listing will not come back (D-SOURCE-1).
 // 판매종료 (sale ended) / 기간종료 (period ended) are Domeggook basis.status
 // values; not_on_sale / not_found come from the adapter's error mapping.
-const SUPPLIER_ENDED_STATUSES = ['\uD310\uB9E4\uC885\uB8CC', '\uAE30\uAC04\uC885\uB8CC', 'not_on_sale', 'not_found'];
+// Exported for J (supplier-chain.ts): the chain moves on only when a code has
+// ended at the supplier — the same statuses this file treats as 'gone'.
+export const SUPPLIER_ENDED_STATUSES = ['\uD310\uB9E4\uC885\uB8CC', '\uAE30\uAC04\uC885\uB8CC', 'not_on_sale', 'not_found'];
 
 export type DispositionAction =
   /** 권고 없음 — 정상이거나, 신호가 불충분하거나, 이미 조치 완료. */

@@ -12,7 +12,7 @@
 // Korean strings live in InventoryBadge.strings.ko.json per work principle #35.
 // ============================================================================
 
-import { ShieldOff, Unplug, PackageX, PauseCircle, Layers } from 'lucide-react';
+import { ShieldOff, Unplug, PackageX, PauseCircle, Layers, Shuffle } from 'lucide-react';
 import strings from './InventoryBadge.strings.ko.json';
 import dispositionCopy from '@/lib/products/disposition.strings.ko.json';
 import {
@@ -190,12 +190,59 @@ export function inventoryBadgeRank(inv: InventoryBadgeData, product?: Dispositio
 
 export default function InventoryBadge({ inv, mode = 'selling', product, optionStock, onFindSubstitute }: InventoryBadgeProps) {
   const main = <MainInventoryBadge inv={inv} mode={mode} product={product} />;
-  if (!hasPartialOptionSoldOut(optionStock)) return main;
+  const chain = (inv.chainRank ?? 1) > 1 ? <ChainFallbackBadge inv={inv} /> : null;
+  if (!chain && !hasPartialOptionSoldOut(optionStock)) return main;
   return (
     <>
       {main}
-      <OptionSoldOutBadge summary={optionStock as OptionStockSummary} onFindSubstitute={onFindSubstitute} />
+      {chain}
+      {hasPartialOptionSoldOut(optionStock) && (
+        <OptionSoldOutBadge summary={optionStock as OptionStockSummary} onFindSubstitute={onFindSubstitute} />
+      )}
     </>
+  );
+}
+
+// J (2026-12-10, #411) — the 1st-choice supplier code has ended and the app
+// now tracks a backup code from the seller-code chain. The store is not
+// changed (#409); if the backup's supply price differs, show it so the
+// operator can review the price.
+const CHAIN_COPY = {
+  label: '\uC608\uBE44 \uACF5\uAE09\uCC98\uB85C \uC804\uD658\uB428', // 예비 공급처로 전환됨
+  rankSuffix: '\uC21C\uC704', // 순위
+  head: '1\uC21C\uC704 \uACF5\uAE09\uC0AC \uCF54\uB4DC\uAC00 \uB0B4\uB824\uAC00 \uD310\uB9E4\uC790\uCF54\uB4DC\uC758 \uB2E4\uC74C \uCF54\uB4DC\uB97C \uCD94\uC801\uD558\uACE0 \uC788\uC5B4\uC694.', // 1순위 공급사 코드가 내려가 판매자코드의 다음 코드를 추적하고 있어요.
+  storeNote: '\uC2A4\uD1A0\uC5B4\uB294 \uBC14\uB00C\uC9C0 \uC54A\uC544\uC694. 1\uC21C\uC704\uAC00 \uB2E4\uC2DC \uD314\uB9AC\uBA74 \uC790\uB3D9\uC73C\uB85C \uB3CC\uC544\uAC00\uC694.', // 스토어는 바뀌지 않아요. 1순위가 다시 팔리면 자동으로 돌아가요.
+  price: '\uACF5\uAE09\uAC00', // 공급가
+  priceCheck: '\uB9C8\uC9C4 \uD655\uC778', // 마진 확인
+  won: '\uC6D0', // 원
+};
+const CHAIN_COLOR = { fg: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe' };
+
+function ChainFallbackBadge({ inv }: { inv: InventoryBadgeData }) {
+  const rank = inv.chainRank ?? 1;
+  const priceChanged =
+    inv.trackedSupplyPrice != null && inv.appSupplierPrice != null && inv.trackedSupplyPrice !== inv.appSupplierPrice;
+  const title = [
+    CHAIN_COPY.head,
+    `${inv.productNo} (${rank}${CHAIN_COPY.rankSuffix})`,
+    priceChanged
+      ? `${CHAIN_COPY.price} ${inv.appSupplierPrice!.toLocaleString()}${CHAIN_COPY.won} \u2192 ${inv.trackedSupplyPrice!.toLocaleString()}${CHAIN_COPY.won}`
+      : '',
+    CHAIN_COPY.storeNote,
+  ].filter(Boolean).join('\n');
+  return (
+    <span
+      title={title}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, lineHeight: 1,
+        color: CHAIN_COLOR.fg, background: CHAIN_COLOR.bg, border: `1px solid ${CHAIN_COLOR.border}`,
+        borderRadius: 6, padding: '2px 6px', whiteSpace: 'nowrap',
+      }}
+    >
+      <Shuffle size={9} style={{ flexShrink: 0 }} />
+      {CHAIN_COPY.label}({rank}{CHAIN_COPY.rankSuffix})
+      {priceChanged && <span style={{ color: '#b45309' }}>{` \u00B7 ${CHAIN_COPY.priceCheck}`}</span>}
+    </span>
   );
 }
 

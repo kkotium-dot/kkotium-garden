@@ -41,6 +41,7 @@ import { evaluatePriceMovement } from '@/lib/dome-price-analyzer';
 import { evaluateCompetitor } from '@/lib/dome-competitor-tracker';
 import { autoAssignSuppliers } from '@/lib/suppliers/auto-assign';
 import { calculateMargin } from '@/lib/utils/format';
+import { chainKey, chainOf, pickTrackedEntry, type ChainEntry, type ChainReading } from '@/lib/products/supplier-chain';
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
 
@@ -90,6 +91,8 @@ interface PollResult {
   suppliersCreated: number;
   // F (2026-12-10): products whose empty supplierPrice was filled this run
   supplierPricesFilled: number;
+  // J: products whose tracked code moved along the chain this run
+  chainSwitched: number;
   errors: string[];
   durationMs: number;
 }
@@ -104,6 +107,8 @@ interface ProductMeta {
   // productNo belongs to (platforms.code). NULL/legacy rows default to DMM
   // for backward compat (pre-migration rows never had a second platform).
   platformCode: string;
+  // J (#411): the seller-code priority chain (1 entry when no chain stored).
+  chain: ChainEntry[];
 }
 
 // ----------------------------------------------------------------------------
@@ -132,6 +137,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     suppliersAssigned: 0,
     suppliersCreated: 0,
     supplierPricesFilled: 0,
+    chainSwitched: 0,
     errors: [],
     durationMs: 0,
   };
@@ -154,39 +160,46 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
   // got polled at all, with no error surfaced). Any platform whose adapter
   // is a stub (throws NotImplemented) degrades to per-product error
   // snapshots for that group only — other platforms keep polling normally.
-  const byPlatform = new Map<string, ProductMeta[]>();
+  // J (2026-12-10, #411): every entry of every product's priority chain is
+  // read in the same per-platform batches, then each product tracks the first
+  // entry that has not ended at the supplier (pickTrackedEntry). App-internal
+  // only — the store listing is never touched (#409).
+  const entriesByPlatform = new Map<string, Set<string>>();
   for (const p of products) {
-    const arr = byPlatform.get(p.platformCode) ?? [];
-    arr.push(p);
-    byPlatform.set(p.platformCode, arr);
+    // The tracked entry is read even if it is not (or no longer) in the chain.
+    for (const e of [{ platform: p.platformCode, code: p.productNo }, ...p.chain]) {
+      const set = entriesByPlatform.get(e.platform) ?? new Set<string>();
+      set.add(e.code);
+      entriesByPlatform.set(e.platform, set);
+    }
   }
 
-  const allSnapshots: AdapterSnapshot[] = [];
+  const readings = new Map<string, AdapterSnapshot>(); // key = PLATFORM:code
 
-  for (const [platformCode, group] of byPlatform) {
+  for (const [platformCode, codeSet] of entriesByPlatform) {
     const adapter = getAdapter(platformCode);
+    const productNos = Array.from(codeSet);
     if (!adapter) {
       result.errors.push(`${platformCode} adapter not registered`);
-      for (const p of group) {
-        allSnapshots.push({ productNo: p.productNo, qty: -1, status: 'error', supplierPrice: null, polledAt: new Date() });
+      for (const no of productNos) {
+        readings.set(`${platformCode}:${no}`, { productNo: no, qty: -1, status: 'error', supplierPrice: null, polledAt: new Date() });
       }
       continue;
     }
 
-    const productNos = group.map((p) => p.productNo);
     const chunks = chunkArray(productNos, CHUNK_SIZE);
 
     // POLL_SCALE_2026-12-09 — chunks are independent; fetch them concurrently.
     await mapPool(chunks, CHUNK_CONCURRENCY, async (chunk) => {
       try {
         const snapshots = await adapter.getInventory(chunk);
-        allSnapshots.push(...snapshots);
+        for (const snap of snapshots) readings.set(`${platformCode}:${snap.productNo}`, snap);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         result.errors.push(`[${platformCode}] Chunk poll failed: ${msg}`);
-        // Push placeholder snapshots so we don't lose track
+        // Placeholder readings so we don't lose track
         for (const no of chunk) {
-          allSnapshots.push({
+          readings.set(`${platformCode}:${no}`, {
             productNo: no,
             qty: -1,
             status: 'error',
@@ -196,6 +209,48 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
         }
       }
     });
+  }
+
+  // One snapshot per product: the reading of the entry it tracks now.
+  const allSnapshots: AdapterSnapshot[] = [];
+  const switches: Array<{ meta: ProductMeta; from: ChainEntry; to: ChainEntry; rank: number }> = [];
+  for (const meta of products) {
+    const current: ChainEntry = { platform: meta.platformCode, code: meta.productNo };
+    let tracked = current;
+    if (meta.chain.length > 1) {
+      const picked = pickTrackedEntry(meta.chain, readings as Map<string, ChainReading>, current);
+      if (chainKey(picked.entry) !== chainKey(current)) {
+        switches.push({ meta, from: current, to: picked.entry, rank: picked.rank });
+        tracked = picked.entry;
+        meta.productNo = tracked.code;
+        meta.platformCode = tracked.platform;
+      }
+    }
+    const snap = readings.get(chainKey(tracked));
+    if (snap) allSnapshots.push({ ...snap, productNo: tracked.code });
+  }
+
+  // Step 3b: J — persist chain moves (tracked code + event). Best-effort per
+  // product; a failed write leaves the old code, retried next poll.
+  for (const sw of switches) {
+    try {
+      await prisma.product.update({
+        where: { id: sw.meta.id },
+        data: { supplier_product_code: sw.to.code, supplier_platform_code: sw.to.platform },
+      });
+      await prisma.productEvent.create({
+        data: {
+          productId: sw.meta.id,
+          type: sw.rank === 0 ? 'SUPPLIER_CHAIN_RESTORED' : 'SUPPLIER_CHAIN_FALLBACK',
+          oldValue: chainKey(sw.from),
+          newValue: chainKey(sw.to),
+          note: sw.rank === 0 ? 'back to the 1st-choice supplier code' : `switched to backup supplier code (rank ${sw.rank + 1})`,
+        },
+      }).catch(() => null);
+      result.chainSwitched += 1;
+    } catch (err) {
+      result.errors.push(`Chain switch failed for ${sw.meta.id}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   // Step 4: Persist snapshots
@@ -380,6 +435,9 @@ export async function pollSingleProduct(
     supplierId: product.supplierId,
     isDraft: !product.naverProductId,
     platformCode,
+    // Single-product sync reads the tracked code only; chain moves happen in
+    // the scheduled poll.
+    chain: [{ platform: platformCode, code: productNo }],
   };
 
   // MULTI_PLATFORM_SUPPLIER_CODE_2026-09-09 — resolve the adapter that
@@ -439,6 +497,7 @@ async function loadProductsToPoll(): Promise<ProductMeta[]> {
       naverProductId: true,
       supplier_product_code: true,
       supplier_platform_code: true,
+      supplier_code_chain: true,
     },
   });
 
@@ -453,6 +512,7 @@ async function loadProductsToPoll(): Promise<ProductMeta[]> {
       // Legacy rows (pre supplier_platform_code migration) default to DMM —
       // every code stored before 2026-09-09 came from the Domeggook crawl flow.
       platformCode: r.supplier_platform_code ?? 'DMM',
+      chain: chainOf(r),
     }));
 }
 

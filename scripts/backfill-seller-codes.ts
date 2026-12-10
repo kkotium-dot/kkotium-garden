@@ -12,9 +12,17 @@
 //   - same code with an empty platform -> platform filled (OwnerClan rows were
 //     polled as Domeggook otherwise)
 //   - unknown platforms (TRHB2B, domepartner — Q-SUP-1) are skipped
-//   - SKIP_ORIGINS (Q-SUP-2: LED car humidifier, store DMM vs app OWC) skipped
-//   - reads Naver (search, read-only) and OwnerClan (read-only); never writes
-//     to any store
+//   - reads Naver (search, read-only) and the supplier APIs (read-only);
+//     never writes to any store
+//
+// J (2026-12-10, #411) — the seller code is a PRIORITY CHAIN:
+//   - supplier_code_chain = every code of the store seller code, in order
+//   - the tracked code (supplier_product_code) = the first chain entry that
+//     has not ended at the supplier (live read, same rule as the poller)
+//   - an app code that is one of the chain's entries is moved to the tracked
+//     entry (not a conflict); a code outside the chain stays a CONFLICT
+//   - ALIGN_TO_STORE (operator decision 12-10 22:52): Q-SUP-2 LED car
+//     humidifier and the bulmeong humidifier conflict follow the store code
 //
 // MODES:
 //   (default)          dry-run: print the plan and counts, mutate NOTHING
@@ -29,8 +37,15 @@ import { loadEnvConfig } from '@next/env';
 
 loadEnvConfig(process.cwd(), true);
 
-// Q-SUP-2 (2026-12-10): wait for the operator's answer.
-const SKIP_ORIGINS = new Set(['11431754363']);
+// Operator decision 12-10 22:52 ('if it is certain, align'): the store code
+// was read live (on sale, same item name) — follow it even though the app had
+// a different code.
+const ALIGN_TO_STORE = new Map<string, string>([
+  ['11431754363', 'Q-SUP-2 LED car humidifier -> DMM/18407865'],
+  ['11431754376', 'conflict bulmeong humidifier -> DMM/41905975 (app 52104452 ended)'],
+]);
+const SKIP_ORIGINS = new Set<string>();
+const READ_CHUNK = 100;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 30;
 
@@ -47,7 +62,9 @@ interface PlanRow {
   storeCode: string;
   from: { platform: string | null; code: string | null };
   to: { platform: string; code: string };
-  extraCodes: string[];
+  chain: string[];
+  trackedRank: number; // 0 = 1st choice
+  aligned?: string; // ALIGN_TO_STORE note
 }
 
 async function main() {
@@ -58,6 +75,7 @@ async function main() {
   const { parseSellerManagementCode, SUPPORTED_SUPPLIER_PLATFORMS, UNASSIGNED_SUPPLIER } = await import('../src/lib/products/seller-code-parse');
   const { getAdapter } = await import('../src/lib/sources');
   const { autoAssignSuppliers } = await import('../src/lib/suppliers/auto-assign');
+  const { chainKey, pickTrackedEntry } = await import('../src/lib/products/supplier-chain');
 
   console.log(`[backfill-seller-codes] mode = ${apply ? 'APPLY' : 'dry-run'}`);
 
@@ -80,50 +98,103 @@ async function main() {
   }
 
   // 2) App rows.
-  const app = await prisma.product.findMany({
-    where: { naverProductId: { in: store.map((s) => s.origin) } },
-    select: { id: true, name: true, naverProductId: true, supplier_product_code: true, supplier_platform_code: true, supplierId: true },
-  });
+  // J: before the migration (docs/design/MIGRATION_supplier_code_chain_2026-12-10.sql)
+  // the chain column does not exist — the dry-run still works, apply refuses.
+  const where = { naverProductId: { in: store.map((s) => s.origin) } };
+  const baseSelect = { id: true, name: true, naverProductId: true, supplier_product_code: true, supplier_platform_code: true, supplierId: true } as const;
+  let chainColumn = true;
+  const app: Array<{ id: string; name: string; naverProductId: string | null; supplier_product_code: string | null; supplier_platform_code: string | null; supplierId: string; supplier_code_chain?: string[] }> =
+    await prisma.product.findMany({ where, select: { ...baseSelect, supplier_code_chain: true } }).catch(async () => {
+      chainColumn = false;
+      return prisma.product.findMany({ where, select: baseSelect });
+    });
+  if (!chainColumn) console.log('NOTE: supplier_code_chain column missing — apply the J migration before --go.');
+  if (apply && !chainColumn) {
+    console.log('ABORT: --go needs the supplier_code_chain column — nothing changed.');
+    return;
+  }
   const appByOrigin = new Map(app.map((a) => [a.naverProductId as string, a]));
   const beforeWithCode = app.filter((a) => a.supplier_product_code).length;
 
-  const fill: PlanRow[] = [];
-  const conflicts: Array<{ origin: string; name: string; storeCode: string; app: string; parsed: string }> = [];
+  // 2b) Parse every store code into its chain and read every entry live.
+  type Parsed = { s: StoreRow; platform: string; chain: Array<{ platform: string; code: string }> };
+  const parsed: Parsed[] = [];
   const unknownPlatform: Array<{ origin: string; storeCode: string; platform: string | null }> = [];
   const skipped: string[] = [];
-  let same = 0;
   let notInApp = 0;
-
   for (const s of store) {
-    if (SKIP_ORIGINS.has(s.origin)) { skipped.push(`${s.origin} ${s.code} (Q-SUP-2)`); continue; }
-    const a = appByOrigin.get(s.origin);
-    if (!a) { notInApp += 1; continue; }
+    if (SKIP_ORIGINS.has(s.origin)) { skipped.push(`${s.origin} ${s.code}`); continue; }
+    if (!appByOrigin.has(s.origin)) { notInApp += 1; continue; }
     const p = parseSellerManagementCode(s.code);
     if (!p.supplierProductCode || !p.platform || !SUPPORTED_SUPPLIER_PLATFORMS.has(p.platform)) {
       unknownPlatform.push({ origin: s.origin, storeCode: s.code, platform: p.platform });
       continue;
     }
-    const appPlatform = a.supplier_platform_code ?? (a.supplier_product_code ? 'DMM' : null); // poller default
-    if (a.supplier_product_code === p.supplierProductCode && appPlatform === p.platform && a.supplier_platform_code) { same += 1; continue; }
-    const codeFree = !a.supplier_product_code;
-    const platformOnly = a.supplier_product_code === p.supplierProductCode && !a.supplier_platform_code;
-    if (codeFree || platformOnly) {
-      fill.push({
-        productId: a.id, origin: s.origin, name: a.name, storeCode: s.code,
-        from: { platform: a.supplier_platform_code, code: a.supplier_product_code },
-        to: { platform: p.platform, code: p.supplierProductCode },
-        extraCodes: p.extraCodes,
-      });
+    const platform = p.platform;
+    parsed.push({ s, platform, chain: [p.supplierProductCode, ...p.extraCodes].map((code) => ({ platform, code })) });
+  }
+  const byPlatform = new Map<string, Set<string>>();
+  for (const x of parsed) for (const e of x.chain) {
+    const set = byPlatform.get(e.platform) ?? new Set<string>();
+    set.add(e.code);
+    byPlatform.set(e.platform, set);
+  }
+  const readings = new Map<string, { status?: string | null; qty: number }>();
+  for (const [platform, set] of byPlatform) {
+    const adapter = getAdapter(platform);
+    if (!adapter) { console.log(`  ${platform} adapter not registered — its chains are not moved`); continue; }
+    const codes = Array.from(set);
+    for (let i = 0; i < codes.length; i += READ_CHUNK) {
+      try {
+        const snaps = await adapter.getInventory(codes.slice(i, i + READ_CHUNK));
+        for (const sn of snaps) readings.set(`${platform}:${sn.productNo}`, { status: sn.status, qty: sn.qty });
+      } catch (e) {
+        console.log(`  ${platform} read failed (${i}..): ${e instanceof Error ? e.message : String(e)} — those chains stay on their 1st entry`);
+      }
+    }
+  }
+  console.log(`chain entries read: ${readings.size}`);
+
+  const fill: PlanRow[] = [];
+  const chainOnly: PlanRow[] = []; // tracked code already right; only the chain is stored
+  const conflicts: Array<{ origin: string; name: string; storeCode: string; app: string; parsed: string }> = [];
+  let same = 0;
+
+  for (const { s, chain } of parsed) {
+    const a = appByOrigin.get(s.origin)!;
+    const keys = chain.map(chainKey);
+    const picked = pickTrackedEntry(chain, readings, chain[0]);
+    const to = picked.entry;
+    const appKey = a.supplier_product_code ? `${a.supplier_platform_code ?? 'DMM'}:${a.supplier_product_code}` : null; // poller default
+    const chainSame = keys.length > 1
+      ? (a.supplier_code_chain ?? []).join('|') === keys.join('|')
+      : (a.supplier_code_chain ?? []).length === 0 || (a.supplier_code_chain ?? []).join('|') === keys.join('|');
+    const row: PlanRow = {
+      productId: a.id, origin: s.origin, name: a.name, storeCode: s.code,
+      from: { platform: a.supplier_platform_code, code: a.supplier_product_code },
+      to, chain: keys.length > 1 ? keys : [], trackedRank: picked.rank,
+    };
+    const aligned = ALIGN_TO_STORE.get(s.origin);
+    if (aligned) row.aligned = aligned;
+    const trackedSame = appKey === chainKey(to) && !!a.supplier_platform_code;
+    if (trackedSame) {
+      if (chainSame) same += 1; else chainOnly.push(row);
       continue;
     }
-    if (a.supplier_product_code === p.supplierProductCode && appPlatform === p.platform) { same += 1; continue; }
-    conflicts.push({ origin: s.origin, name: a.name.slice(0, 30), storeCode: s.code, app: `${a.supplier_platform_code ?? '-'}/${a.supplier_product_code ?? '-'}`, parsed: `${p.platform}/${p.supplierProductCode}` });
+    // Empty code, a code inside the chain, or an operator-decided alignment.
+    if (!appKey || keys.includes(appKey) || aligned) { fill.push(row); continue; }
+    conflicts.push({ origin: s.origin, name: a.name.slice(0, 30), storeCode: s.code, app: `${a.supplier_platform_code ?? '-'}/${a.supplier_product_code ?? '-'}`, parsed: chainKey(to) });
   }
 
-  console.log(`\nalready correct: ${same} | not in app: ${notInApp} | to fill: ${fill.length} | conflicts: ${conflicts.length} | unknown platform: ${unknownPlatform.length} | skipped: ${skipped.length}`);
+  const chains = [...fill, ...chainOnly].filter((r) => r.chain.length > 1);
+  console.log(`\nalready correct: ${same} | not in app: ${notInApp} | to fill/move: ${fill.length} | chain only: ${chainOnly.length} | conflicts: ${conflicts.length} | unknown platform: ${unknownPlatform.length} | skipped: ${skipped.length}`);
+  console.log(`chains stored: ${chains.length} (tracking a backup entry: ${chains.filter((r) => r.trackedRank > 0).length})`);
   console.log(`app rows with a supplier code: before ${beforeWithCode} -> after ${beforeWithCode + fill.filter((f) => !f.from.code).length}`);
-  console.log('\n-- fill --');
-  for (const f of fill) console.log(`  ${f.origin}  ${JSON.stringify(f.storeCode).padEnd(38)} ${f.from.platform ?? '-'}/${f.from.code ?? '-'} -> ${f.to.platform}/${f.to.code}${f.extraCodes.length ? ` (+${f.extraCodes.join(',')})` : ''}  ${f.name.slice(0, 24)}`);
+  const rankNote = (r: PlanRow) => (r.chain.length > 1 ? ` [chain ${r.chain.length}, tracks #${r.trackedRank + 1}]` : '');
+  console.log('\n-- fill / move --');
+  for (const f of fill) console.log(`  ${f.origin}  ${JSON.stringify(f.storeCode).padEnd(38)} ${f.from.platform ?? '-'}/${f.from.code ?? '-'} -> ${f.to.platform}/${f.to.code}${rankNote(f)}${f.aligned ? `  << ${f.aligned}` : ''}  ${f.name.slice(0, 24)}`);
+  console.log('\n-- chain only (tracked code already right) --');
+  for (const c of chainOnly) console.log(`  ${c.origin}  ${JSON.stringify(c.storeCode).padEnd(38)} ${c.chain.join(' > ')}${rankNote(c)}  ${c.name.slice(0, 24)}`);
   console.log('\n-- conflicts (skipped, operator decides) --');
   for (const c of conflicts) console.log(`  ${c.origin}  store ${JSON.stringify(c.storeCode)} -> ${c.parsed} | app ${c.app}  ${c.name}`);
   console.log('\n-- unknown platform (skipped, Q-SUP-1) --');
@@ -133,13 +204,24 @@ async function main() {
 
   if (apply) {
     let updated = 0;
-    for (const f of fill) {
-      // Guard: never overwrite a code someone set meanwhile.
+    for (const f of [...fill, ...chainOnly]) {
+      // Guard: only touch the row if its code is still what the plan read.
       const r = await prisma.product.updateMany({
-        where: { id: f.productId, OR: [{ supplier_product_code: null }, { supplier_product_code: f.to.code }] },
-        data: { supplier_product_code: f.to.code, supplier_platform_code: f.to.platform },
+        where: { id: f.productId, supplier_product_code: f.from.code },
+        data: { supplier_product_code: f.to.code, supplier_platform_code: f.to.platform, supplier_code_chain: f.chain },
       });
       updated += r.count;
+      if (r.count > 0 && f.from.code && f.from.code !== f.to.code) {
+        await prisma.productEvent.create({
+          data: {
+            productId: f.productId,
+            type: 'SUPPLIER_CODE_BACKFILL',
+            oldValue: `${f.from.platform ?? '-'}:${f.from.code}`,
+            newValue: chainKey(f.to),
+            note: f.aligned ?? `store seller code ${f.storeCode} (chain rank ${f.trackedRank + 1})`,
+          },
+        }).catch(() => null);
+      }
     }
     console.log(`\nAPPLIED: ${updated} rows updated`);
   }
