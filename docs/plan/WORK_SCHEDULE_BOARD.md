@@ -2,7 +2,7 @@
 
 > **역할**: "지금 무엇을, 무엇과 동시에, 무엇이 막혀 있는지"를 한 화면에 보여주는 **단일 우선순위 권위 문서**.
 > **갱신 의무**: 작업 착수·완료·요청 추가 시 즉시 갱신(#319). 세션 시작 시 이 파일 → `docs/handoff/CURRENT.md` 순서로 본다.
-> **최종 갱신**: 2026-12-09 23시 (Desktop). 이전판: `docs/plan/archive/WORK_SCHEDULE_BOARD_2026-08-27.md`(8월 이후 미갱신 → #318 재발, 전면 재작성).
+> **최종 갱신**: 2026-12-10 09시 (Desktop). 코드 작업은 전부 `docs/handoff/CODE_HANDOFF_2026-12-10.md`(C1·C2·E·F·D·A·B) — 핑퐁 규칙 PING_PONG_PROTOCOL §1-A. 이전판: `docs/plan/archive/WORK_SCHEDULE_BOARD_2026-08-27.md`(8월 이후 미갱신 → #318 재발, 전면 재작성).
 
 ## §0 읽는 법
 | 표기 | 뜻 |
@@ -22,7 +22,7 @@
 
 | 순위 | 작업 | 레인 | 상태 | 수정 파일(write set) | 의존성 |
 |---|---|---|---|---|---|
-| 1 | 12/10 09시 점검 후 '공급사 품절' 184건 대기함 합류 확인 | Desktop | 🟢 READY(내일 09시 이후) | 없음(확인만) | 94d0243 배포(완료) |
+| 1 | 12/10 재고 점검(00시 UTC 크론, 지연 실행 중) 후 '공급사 품절' 184건 대기함 합류 확인 | Desktop | 🟡 크론 실행 대기 | 없음(확인만) | 94d0243 배포(완료) |
 | 2 | 작업 A — #74 다축 옵션 저장 (C 다음 권장) | Code | 🔵 PARALLEL-OK | products/new/page.tsx(옵션 빌더), crawl-option-mapper | 없음 |
 | 3 | 작업 C — '대체상품 찾기' 화면(API 완료: substitute-sources·apply-substitute-source) + 손볼 상품 화면 + 상태 필터 2줄 + '판매중지' 탭 이름 정정 | Code | 🔵 PARALLEL-OK | products/page.tsx, products/out-of-stock/page.tsx(문구 외), 대시보드 위젯 | 판정 엔진은 Desktop 완료분 사용(수정 금지) |
 | 4 | 작업 D — 꿀통 창고 선택 연결/선택 삭제 UI | Code | 🔵 PARALLEL-OK | crawl/page.tsx(미발행 목록) | link-naver API(완료, prefer=naver 기본으로 호출) |
