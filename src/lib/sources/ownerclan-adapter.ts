@@ -382,7 +382,9 @@ export class OwnerClanAdapter implements SourceAdapter {
     const query = `query($key: ID!) { item(key: $key) { key name price shippingFee origin status production metadata images(size: large) options { price quantity optionAttributes { name value } } } }`;
     let data: { item: OwnerClanItem | null };
     try {
-      data = await fetchGraphQL<{ item: OwnerClanItem | null }>(query, { key: productNo });
+      // P (12-12): interactive single lookup (꿀통 담기 / substitute apply) —
+      // same 30s ceiling as search; 15s was measured to time out at busy hours.
+      data = await fetchGraphQL<{ item: OwnerClanItem | null }>(query, { key: productNo }, { timeoutMs: SEARCH_TIMEOUT_MS });
     } catch (e) {
       if (e instanceof SourceAdapterError && e.kind === 'NotFound') return null;
       throw e;

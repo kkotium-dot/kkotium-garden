@@ -473,13 +473,15 @@ function CrawlPageInner() {
   const parseBulkUrls = () => bUrlText.split(/[\n,\s]+/).map(u => u.trim()).filter(Boolean).map(u => {
     if (u.startsWith('http') && u.includes('domeggook')) return u;
     if (/^\d{7,10}$/.test(u)) return `https://domeme.domeggook.com/s/${u}`;
+    // P (12-12): OwnerClan item code (W + 6) — resolved server-side.
+    if (/^W[A-Z0-9]{6}$/i.test(u)) return u.toUpperCase();
     return null;
   }).filter(Boolean) as string[];
   const validBulkUrls = parseBulkUrls();
 
   const handleBulkCrawl = useCallback(() => {
     const urls = parseBulkUrls();
-    if (urls.length === 0) { setBError('유효한 도매매 URL이 없습니다'); return; }
+    if (urls.length === 0) { setBError('유효한 도매매 URL이나 오너클랜 상품코드가 없습니다'); return; }
     if (urls.length > 50)  { setBError('최대 50개까지 처리 가능합니다'); return; }
 
     setBError(''); setBRunning(true); setBStep('running');
@@ -778,7 +780,7 @@ function CrawlPageInner() {
                   <input
                     type="text" value={sUrl} onChange={e => setSUrl(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleSingleCrawl()}
-                    placeholder="https://domeme.domeggook.com/s/55884601"
+                    placeholder="도매매 URL·상품번호 또는 오너클랜 상품코드 (예: WFOGZEH)"
                     style={{ width: '100%', paddingLeft: 42, paddingRight: 14, paddingTop: 13, paddingBottom: 13, fontSize: 14, background: '#FFF5F8', border: '1.5px solid #F8DCE5', borderRadius: 12, color: '#1A1A1A', outline: 'none', boxSizing: 'border-box' }}
                     onFocus={e => { e.currentTarget.style.background='#fff'; e.currentTarget.style.borderColor='#FF6B8A'; }}
                     onBlur={e => { e.currentTarget.style.background='#FFF5F8'; e.currentTarget.style.borderColor='#F8DCE5'; }}
@@ -1335,14 +1337,14 @@ function CrawlPageInner() {
                   <span style={{ fontSize:12, color:'#888' }}>— 줄바꿈 구분, 최대 50개</span>
                 </div>
                 <textarea value={bUrlText} onChange={e => setBUrlText(e.target.value)}
-                  placeholder={'https://domeme.domeggook.com/s/12345678\nhttps://domeme.domeggook.com/s/87654321'}
+                  placeholder={'https://domeme.domeggook.com/s/12345678\n87654321\nWFOGZEH (오너클랜 상품코드)'}
                   style={{ width:'100%', height:180, padding:'12px 14px', fontSize:13, lineHeight:1.7, background:'#FFF5F8', border:'1.5px solid #F8DCE5', borderRadius:12, color:'#1A1A1A', resize:'vertical', outline:'none', fontFamily:'monospace', boxSizing:'border-box' }}
                   onFocus={e => { e.currentTarget.style.borderColor='#FF6B8A'; }}
                   onBlur={e => { e.currentTarget.style.borderColor='#F8DCE5'; }}
                 />
                 <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8 }}>
                   <span style={{ fontSize:12, color: validBulkUrls.length>0?'#15803d':'#888' }}>
-                    {validBulkUrls.length > 0 ? `${validBulkUrls.length}개 URL 감지됨` : '도매매 URL을 붙여넣으세요'}
+                    {validBulkUrls.length > 0 ? `${validBulkUrls.length}개 URL 감지됨` : '도매매 URL·상품번호 또는 오너클랜 상품코드를 붙여넣으세요'}
                   </span>
                   {validBulkUrls.length > 50 && <span style={{ fontSize:12, color:'#c2410c', fontWeight:600 }}>초과분 무시됨</span>}
                 </div>

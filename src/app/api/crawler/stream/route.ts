@@ -5,6 +5,9 @@ import { prisma } from '@/lib/prisma';
 // fixed in domemae-adapter.ts. Reusing the single-authority version instead
 // of maintaining two copies that can drift out of sync again (#62).
 import { parseOptions } from '@/lib/sources/domemae-adapter';
+import { ownerClanAdapter } from '@/lib/sources/ownerclan-adapter';
+import { describeSourceError } from '@/lib/sources/source-adapter';
+import { resolveSourceInput, resolveFailureMessage } from '@/lib/sources/url-resolver';
 
 // Bulk batch crawler using Domeggook OpenAPI (getItemView ver=4.5)
 // Replaces the old HTML/cheerio scraper entirely
@@ -15,14 +18,6 @@ import { parseOptions } from '@/lib/sources/domemae-adapter';
 export const dynamic = 'force-dynamic';
 const DOMEGGOOK_API = 'https://domeggook.com/ssl/api/';
 
-function extractProductNo(url: string): string | null {
-  const short = url.match(/\/s\/(\d{6,10})/);
-  if (short) return short[1];
-  const uid = url.match(/[?&](?:uid|no)=(\d{6,10})/);
-  if (uid) return uid[1];
-  if (/^\d{6,10}$/.test(url.trim())) return url.trim();
-  return null;
-}
 
 function parseSupplyPrice(val: unknown): number {
   if (typeof val === 'number') return val;
@@ -53,6 +48,42 @@ async function getApiKey(): Promise<string | null> {
     const rows = await prisma.$queryRaw<{ domeggook_api_key: string }[]>`SELECT domeggook_api_key FROM store_settings WHERE id = 'default' LIMIT 1`;
     return rows[0]?.domeggook_api_key?.trim() || null;
   } catch { return null; }
+}
+
+// P (2026-12-12): OwnerClan items go through the adapter. Calls are chained
+// one at a time with a 1.2s gap (parallel OwnerClan calls were measured to be
+// throttled — same pacing as the substitute finder).
+const OWC_GAP_MS = 1_200;
+let owcChain: Promise<unknown> = Promise.resolve();
+function crawlOwnerClan(productNo: string, url: string): Promise<Record<string, unknown>> {
+  const run = owcChain.then(async () => {
+    const detail = await ownerClanAdapter.getItemDetail(productNo);
+    if (!detail) throw new Error('\uC624\uB108\uD074\uB79C\uC5D0\uC11C \uC0C1\uD488\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4');
+    return {
+      url,
+      status: 'success',
+      platform: 'OWC',
+      name: detail.name,
+      supplierPrice: detail.supplierPrice,
+      images: detail.images,
+      options: detail.options,
+      description: '',
+      productNo: detail.productNo,
+      inventory: detail.inventory,
+      shipFee: detail.shipFee,
+      canMerge: false,
+      sellerNick: detail.sellerNick,
+      sellerId: detail.sellerId,
+      sellerRank: 0,
+      categoryName: '',
+      categoryCode: '',
+      country: detail.country,
+      // Stored as crawl_logs.url so downstream can tell the platform by host.
+      sourceUrl: detail.sourceUrl,
+    } as Record<string, unknown>;
+  });
+  owcChain = run.catch(() => null).then(() => new Promise((r) => setTimeout(r, OWC_GAP_MS)));
+  return run;
 }
 
 async function crawlOne(productNo: string, apiKey: string, url: string): Promise<Record<string, unknown>> {
@@ -110,8 +141,10 @@ export async function GET(request: NextRequest): Promise<Response> {
     return new Response('No URLs provided', { status: 400 });
   }
 
-  const apiKey = await getApiKey();
-  if (!apiKey) {
+  // P: the Domeggook API key is only needed when a Domeggook item is in the list.
+  const needsDomeggookKey = urls.some((u) => { const r = resolveSourceInput(u); return r.ok && r.platform === 'DMM'; });
+  const apiKey = needsDomeggookKey ? await getApiKey() : '';
+  if (needsDomeggookKey && !apiKey) {
     return new Response(JSON.stringify({ type: 'error', message: 'API Key가 설정되지 않았습니다. 네이버 기본값 설정에서 API Key를 입력해주세요.' }), { status: 400 });
   }
 
@@ -129,13 +162,16 @@ export async function GET(request: NextRequest): Promise<Response> {
       for (let i = 0; i < urls.length; i += BATCH) {
         const batch = urls.slice(i, i + BATCH);
         await Promise.allSettled(batch.map(async url => {
-          const productNo = extractProductNo(url);
-          if (!productNo) {
-            send({ type: 'result', url, status: 'error', error: '상품번호를 찾을 수 없습니다' });
+          const resolved = resolveSourceInput(url);
+          if (resolved.ok === false) {
+            send({ type: 'result', url, status: 'error', error: resolveFailureMessage(resolved.reason) });
             done++;
           } else {
             try {
-              const result = await crawlOne(productNo, apiKey, url);
+              const result = resolved.platform === 'OWC'
+                ? await crawlOwnerClan(resolved.productNo, url)
+                : { ...(await crawlOne(resolved.productNo, apiKey as string, url)), platform: 'DMM' };
+              const logUrl = String(result.sourceUrl ?? url);
               send({ type: 'result', ...result });
               // Save to crawl_logs. await guarantees the INSERT completes before
               // the serverless instance freezes; .catch keeps it non-blocking.
@@ -146,7 +182,7 @@ export async function GET(request: NextRequest): Promise<Response> {
                   inventory, ship_fee, can_merge, sourcing_status
                 ) VALUES (
                   gen_random_uuid(),
-                  ${url}, ${String(result.name)}, ${Number(result.supplierPrice)},
+                  ${logUrl}, ${String(result.name)}, ${Number(result.supplierPrice)},
                   ${JSON.stringify(result.images)}::jsonb,
                   ${JSON.stringify(result.options)}::jsonb,
                   'success', 'bulk',
@@ -158,7 +194,7 @@ export async function GET(request: NextRequest): Promise<Response> {
                 )
               `.catch((e) => console.error('[crawl-log-insert]', e));
             } catch (e: unknown) {
-              send({ type: 'result', url, status: 'error', error: e instanceof Error ? e.message : '오류' });
+              send({ type: 'result', url, status: 'error', error: e instanceof Error ? describeSourceError(e, 300) : '오류' });
               await prisma.$executeRaw`INSERT INTO crawl_logs (id, url, name, supplier_price, images, options, status, source, error_msg) VALUES (gen_random_uuid(), ${url}, '', 0, '[]'::jsonb, '[]'::jsonb, 'error', 'bulk', ${String(e)})`.catch((er) => console.error('[crawl-log-insert-err]', er));
             }
             done++;

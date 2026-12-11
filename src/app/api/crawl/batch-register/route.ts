@@ -6,6 +6,7 @@
 // Returns: { success, created, skipped, errors }
 
 import { NextRequest, NextResponse } from 'next/server';
+import { sourceRefFromUrl, standardSellerCode } from '@/lib/sources/url-resolver';
 import { prisma } from '@/lib/prisma';
 import { mapCrawlOptions } from '@/lib/sources/crawl-option-mapper';
 
@@ -73,6 +74,14 @@ export async function POST(req: NextRequest) {
         // step previously dropped crawl_logs.options entirely). Null ⇒ no usable
         // options ⇒ keep hasOptions=false and write no product_options row.
         const mapped = mapCrawlOptions(item.options);
+        // P (2026-12-12): supplier reference from the stored source URL
+        // (Domeggook URL or the OwnerClan product URL the crawl routes store),
+        // so the product is polled and auto-assigned to its real supplier.
+        const ref = sourceRefFromUrl(item.url);
+        const owcSellerCode = ref?.platform === 'OWC' ? standardSellerCode(ref) : null;
+        const owcCodeFree = owcSellerCode
+          ? !(await prisma.product.findFirst({ where: { sellerProductCode: owcSellerCode }, select: { id: true } }))
+          : false;
 
         // Create the product + (when present) its product_options row atomically
         // so the publish gate (Product.options) and the register payload
@@ -89,7 +98,7 @@ export async function POST(req: NextRequest) {
               margin,
               status:            'DRAFT',
               brand:             '꽃틔움',
-              manufacturer:      '도매매 공급사',
+              manufacturer:      ref?.platform === 'OWC' ? '\uC624\uB108\uD074\uB79C \uACF5\uAE09\uC0AC' : '도매매 공급사',
               originCode:        '0200037',
               shippingFee,
               images:            imgs,
@@ -98,6 +107,8 @@ export async function POST(req: NextRequest) {
               supplierId:        defaultSupplier.id,
               userId:            defaultUser.id,
               ...(mapped ? mapped.productFields : {}),
+              ...(ref ? { supplier_platform_code: ref.platform, supplier_product_code: ref.productNo } : {}),
+              ...(owcSellerCode && owcCodeFree ? { sellerProductCode: owcSellerCode } : {}),
             },
           });
 

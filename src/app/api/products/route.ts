@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma';
 import { generateUniqueSku } from '@/lib/sku-engine';
 import { mapCrawlOptions } from '@/lib/sources/crawl-option-mapper';
 import { parseDomeProductNo } from '@/lib/sources/parse-dome-no';
+import { platformOfSourceUrl, standardSellerCode } from '@/lib/sources/url-resolver';
 import { sanitizeProductWrite } from '@/lib/product-write-fields';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { loadTuningScores } from '@/lib/products/tuning-signals';
@@ -292,6 +293,24 @@ export async function POST(request: NextRequest) {
         ? parseFloat(((salePrice - supplierPrice) / salePrice * 100).toFixed(2))
         : 0;
 
+    // P (2026-12-12): supplier platform + D-CODE-1 seller code for crawled items.
+    // Platform comes from the prefill (crawlPlatform -> supplier_platform_code)
+    // or, failing that, from the source URL host. An OwnerClan item gets the
+    // standard seller management code OWC_<code> when nobody holds it yet (Product.sellerProductCode is unique and is what
+    // the Naver payload sends).
+    const explicitPlatform = typeof data.supplier_platform_code === 'string' ? data.supplier_platform_code.trim().toUpperCase() : '';
+    const sourcePlatform: 'DMM' | 'OWC' | null =
+      explicitPlatform === 'DMM' || explicitPlatform === 'OWC'
+        ? explicitPlatform
+        : platformOfSourceUrl((data.crawlSourceUrl as string) ?? (data.sourceUrl as string) ?? (data.url as string) ?? null);
+    let defaultSellerProductCode: string | null = null;
+    const owcCode = String(data.supplier_product_code ?? data.productNo ?? '').trim().toUpperCase();
+    if (sourcePlatform === 'OWC' && /^W[A-Z0-9]{6}$/.test(owcCode)) {
+      const candidate = standardSellerCode({ platform: 'OWC', productNo: owcCode });
+      const holder = await prisma.product.findFirst({ where: { sellerProductCode: candidate }, select: { id: true } });
+      if (!holder) defaultSellerProductCode = candidate;
+    }
+
     // G7 SKU fix: the sku column is unique, and an empty string '' counts as a
     // single value -> the 2nd SKU-less product would hit a unique-constraint 500.
     // When no SKU is supplied, auto-issue a collision-safe one via the shared
@@ -374,6 +393,8 @@ export async function POST(request: NextRequest) {
           naver_origin: data.naver_origin ? String(data.naver_origin) : null,
           naver_keywords: data.naver_keywords ? String(data.naver_keywords) : null,
           seller_product_code: data.seller_product_code ? String(data.seller_product_code) : null,
+          ...(sourcePlatform ? { supplier_platform_code: sourcePlatform } : {}),
+          ...(defaultSellerProductCode ? { sellerProductCode: defaultSellerProductCode } : {}),
           // Re-prevention (item 1): never lose supplier_product_code — fall back
           // to the crawl productNo, then parse it from any source URL the prefill
           // carries (the capture/backfill key for the full-res detail).
