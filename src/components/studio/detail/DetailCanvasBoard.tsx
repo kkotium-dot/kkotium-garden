@@ -24,6 +24,7 @@ import {
   ChevronUp,
   Columns2,
   Copy,
+  FilePlus2,
   ImagePlus,
   Loader2,
   Monitor,
@@ -581,22 +582,52 @@ export default function DetailCanvasBoard({ state }: { state: DetailCanvasState 
 
       <SectionCard
         title={s.description.title}
-        hint={s.description.hint}
+        hint={markup !== 'none' ? s.description.storeHint : s.description.hint}
         right={<span style={{ fontSize: 11, color: 'var(--gp-ink-500)', whiteSpace: 'nowrap' }}>{fmt(s.description.chars, { n: draft.description.length })}</span>}
       >
-        {markup !== 'none' && (
-          <p style={noticeStyle}>
-            <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>{markup === 'seOne' ? s.description.seOneNotice : s.description.htmlNotice}</span>
-          </p>
+        {markup !== 'none' ? (
+          <>
+            {/* Q: imported store HTML -> read-only real render, no raw HTML editing */}
+            <p style={{ margin: 0, fontSize: 12.5, fontWeight: 800, color: 'var(--gp-ink-900)' }}>{s.description.storeTitle}</p>
+            <DetailPreviewFrame html={draft.description} width={PC_WIDTH} label={s.description.storeTitle} />
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(s.description.startNewConfirm)) setDraft((d) => ({ ...d, description: '' }));
+                }}
+                style={btn('primary')}
+              >
+                <FilePlus2 size={13} /> {s.description.startNew}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {state.storeHtml && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11.5, color: 'var(--gp-ink-500)', flex: 1, minWidth: 180 }}>{s.description.keptNote}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const html = state.storeHtml;
+                    if (html && window.confirm(s.description.restoreConfirm)) setDraft((d) => ({ ...d, description: html }));
+                  }}
+                  style={btn('ghost')}
+                >
+                  <RotateCcw size={13} /> {s.description.restoreStore}
+                </button>
+              </div>
+            )}
+            <textarea
+              value={draft.description}
+              placeholder={s.description.placeholder}
+              rows={8}
+              onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
+              style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.7 }}
+            />
+          </>
         )}
-        <textarea
-          value={draft.description}
-          placeholder={s.description.placeholder}
-          rows={8}
-          onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-          style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.7 }}
-        />
       </SectionCard>
 
       <SectionCard title={s.qna.title} hint={s.qna.hint}>
