@@ -6,6 +6,7 @@ import { sendDiscord, buildPriceChangeEmbed } from '@/lib/discord';
 import { captureDeletionSnapshots, recordProductDeletedEvents } from '@/lib/products/deletion-audit';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { resolveEffectiveStock } from '@/lib/products/effective-stock';
+import { storedMarginPct } from '@/lib/products/product-margin';
 
 
 export const dynamic = 'force-dynamic';
@@ -274,10 +275,8 @@ export async function PUT(
     // we must NOT touch it (a naver_*-only PUT must not zero margin).
     let computedMargin: number | undefined;
     if (supplierPrice && salePrice) {
-      const platformFee = Math.round(parseInt(salePrice) * 0.058);
-      const totalCost   = parseInt(supplierPrice) + parseInt(shippingFee || 0);
-      const profit      = parseInt(salePrice) - totalCost - platformFee;
-      computedMargin = Math.round((profit / parseInt(salePrice)) * 100);
+      // S (2026-12-12): single stored-margin rule (product-margin.ts).
+      computedMargin = storedMarginPct(parseInt(supplierPrice), parseInt(salePrice), parseInt(shippingFee || 0));
     }
 
     const product = await prisma.product.update({

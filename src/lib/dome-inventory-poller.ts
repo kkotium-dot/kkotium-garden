@@ -40,7 +40,7 @@ import { sendDiscord } from '@/lib/discord';
 import { evaluatePriceMovement } from '@/lib/dome-price-analyzer';
 import { evaluateCompetitor } from '@/lib/dome-competitor-tracker';
 import { autoAssignSuppliers } from '@/lib/suppliers/auto-assign';
-import { calculateMargin } from '@/lib/utils/format';
+import { storedMarginPct } from '@/lib/products/product-margin';
 import { chainKey, chainOf, pickTrackedEntry, type ChainEntry, type ChainReading } from '@/lib/products/supplier-chain';
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
@@ -305,7 +305,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
   // same poll returned, ONLY where it is 0/NULL (imported products). A value
   // the operator entered is never overwritten: the update is guarded by
   // supplierPrice = 0 in the WHERE clause, so a concurrent edit also wins.
-  // margin uses the same rule as PUT /api/products/[id] (calculateMargin:
+  // margin uses the single stored-margin rule (product-margin.ts, calculateMargin:
   // 5.8% fee + the product's shippingFee, rounded). Best-effort.
   try {
     result.supplierPricesFilled = await fillEmptySupplierPrices(allSnapshots, productByNo);
@@ -549,7 +549,7 @@ async function fillEmptySupplierPrices(
     const supplierPrice = priceById.get(p.id)!;
     const data: { supplierPrice: number; margin?: number } = { supplierPrice };
     if (p.salePrice > 0) {
-      data.margin = Math.round(calculateMargin(supplierPrice, p.salePrice, p.shippingFee ?? 0).margin);
+      data.margin = storedMarginPct(supplierPrice, p.salePrice, p.shippingFee);
     }
     const r = await prisma.product.updateMany({ where: { id: p.id, supplierPrice: 0 }, data });
     filled += r.count;

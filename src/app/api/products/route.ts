@@ -16,6 +16,7 @@ import { platformOfSourceUrl, standardSellerCode } from '@/lib/sources/url-resol
 import { sanitizeProductWrite } from '@/lib/product-write-fields';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { loadTuningScores } from '@/lib/products/tuning-signals';
+import { storedMarginPct } from '@/lib/products/product-margin';
 
 // Fire-and-forget: check honey score drop after product update
 
@@ -288,10 +289,9 @@ export async function POST(request: NextRequest) {
 
     const salePrice = Math.round(parseFloat(String(data.salePrice)) || 0);
     const supplierPrice = Math.round(parseFloat(String(data.supplierPrice)) || 0);
-    const margin =
-      salePrice > 0
-        ? parseFloat(((salePrice - supplierPrice) / salePrice * 100).toFixed(2))
-        : 0;
+    const shippingFeeValue = Math.round(parseFloat(String(data.shippingFee)) || 3000);
+    // S (2026-12-12): same margin rule as both edit paths (fee + shipping), not gross.
+    const margin = storedMarginPct(supplierPrice, salePrice, shippingFeeValue);
 
     // P (2026-12-12): supplier platform + D-CODE-1 seller code for crawled items.
     // Platform comes from the prefill (crawlPlatform -> supplier_platform_code)
@@ -378,7 +378,7 @@ export async function POST(request: NextRequest) {
           // Prisma 스키마 기본값('0001'=미선택 센티널, import/route.ts와 동일
           // 취급)이 적용되게 둔다.
           ...(data.originCode ? { originCode: String(data.originCode) } : {}),
-          shippingFee: Math.round(parseFloat(String(data.shippingFee)) || 3000),
+          shippingFee: shippingFeeValue,
           images: Array.isArray(data.images) ? data.images : [],
           imageAltTexts: Array.isArray(data.imageAltTexts) ? data.imageAltTexts : [],
           mainImage: data.mainImage ? String(data.mainImage) : null,
@@ -546,7 +546,18 @@ export async function PUT(request: NextRequest) {
 
     // Capture previous score + naverCategoryCode BEFORE update (score-drop
     // check + the category_id derivation below both need the prior row).
-    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true } });
+    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true, supplierPrice: true, shippingFee: true } });
+
+    // S (2026-12-12): any price/shipping change recomputes the stored margin with
+    // the single rule (a client-sent margin is not trusted; seed autosave sent none,
+    // which left margin stale after price edits).
+    if ('salePrice' in updateData || 'supplierPrice' in updateData || 'shippingFee' in updateData) {
+      const pick = (k: 'salePrice' | 'supplierPrice' | 'shippingFee') =>
+        typeof updateData[k] === 'number' ? (updateData[k] as number) : (prevData?.[k] ?? 0);
+      updateData.margin = storedMarginPct(pick('supplierPrice'), pick('salePrice'), pick('shippingFee'));
+    } else if ('margin' in updateData) {
+      delete updateData.margin;
+    }
 
     // D-NAVER-2 (2026-12-09): keep the margin column (instant_discount, won) in
     // step with the benefit blob whenever the seller saves benefit settings.
