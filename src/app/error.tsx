@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { AlertTriangle } from 'lucide-react'
 
 export default function Error({
   error,
@@ -17,7 +18,7 @@ export default function Error({
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="max-w-md w-full bg-white shadow-lg rounded-lg p-8">
         <div className="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full">
-          <span className="text-2xl">⚠️</span>
+          <AlertTriangle className="w-6 h-6 text-red-600" />
         </div>
         <h2 className="mt-4 text-center text-2xl font-bold text-gray-900">
           오류가 발생했습니다

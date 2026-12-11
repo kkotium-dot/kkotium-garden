@@ -656,14 +656,14 @@ export default function SourcingRecommendWidget({ highlightRecordId }: SourcingR
                               fontSize: 10, fontWeight: 600, padding: '1px 5px', borderRadius: 4,
                               background: '#fef3c7', color: '#b45309',
                             }}>
-                              ⚠️ 다른상품?
+                              다른상품?
                             </span>
                           ) : w.accessoryRisk ? (
                             <span style={{
                               fontSize: 10, fontWeight: 600, padding: '1px 5px', borderRadius: 4,
                               background: '#fef3c7', color: '#b45309',
                             }}>
-                              ⚠️ 부속품?
+                              부속품?
                             </span>
                           ) : w.categoryMismatch === 'suspect' ? (
                             <span
@@ -672,7 +672,7 @@ export default function SourcingRecommendWidget({ highlightRecordId }: SourcingR
                                 fontSize: 10, fontWeight: 600, padding: '1px 5px', borderRadius: 4,
                                 background: '#fef3c7', color: '#b45309',
                               }}>
-                              ⚠️ 카테고리 확인?
+                              카테고리 확인?
                             </span>
                           ) : null}
                         </div>
@@ -950,17 +950,17 @@ function SourcingDetailDrawer({
                           배제 아님). 축·한정어까지 구체적으로 보여준다. */}
                       {w.priceOutlier && (
                         <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4, background: '#fef3c7', color: '#b45309' }}>
-                          ⚠️ 다른 상품일 수 있어요
+                          다른 상품일 수 있어요
                         </span>
                       )}
                       {!w.priceOutlier && w.accessoryRisk && (
                         <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4, background: '#fef3c7', color: '#b45309' }}>
-                          ⚠️ 부속품일 수 있어요
+                          부속품일 수 있어요
                         </span>
                       )}
                       {!w.priceOutlier && !w.accessoryRisk && w.categoryMismatch === 'suspect' && (
                         <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4, background: '#fef3c7', color: '#b45309' }}>
-                          ⚠️ {getCategoryMismatchLabel(w.categoryMismatchAxis, w.categoryMismatchModifier)}
+                          {getCategoryMismatchLabel(w.categoryMismatchAxis, w.categoryMismatchModifier)}
                         </span>
                       )}
                     </div>

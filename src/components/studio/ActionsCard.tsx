@@ -93,7 +93,7 @@ export function ActionsCard({
             background: '#fefce8', border: '1px solid #fde68a',
             borderRadius: 6, padding: '6px 10px',
           }}>
-            ⚠ {strings.actions.publishHintNeedNaverId}
+            {strings.actions.publishHintNeedNaverId}
           </span>
         )}
       </div>

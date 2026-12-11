@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { Package } from 'lucide-react';
 
 interface ProductCardProps {
   product: {
@@ -41,7 +42,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
-              <span className="text-6xl">📦</span>
+              <Package className="w-14 h-14 text-gray-300" />
             </div>
           )}
         </div>

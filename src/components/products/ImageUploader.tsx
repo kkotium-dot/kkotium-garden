@@ -153,7 +153,7 @@ export default function ImageUploader({
           altText: data.altText,
         });
 
-        console.log('✅ 업로드 성공:', data.url);
+        console.log('업로드 성공:', data.url);
       }
 
       // 초기화
@@ -165,9 +165,9 @@ export default function ImageUploader({
         fileInputRef.current.value = '';
       }
 
-      alert('✅ 이미지가 업로드되었습니다!');
+      alert('이미지가 업로드되었습니다!');
     } catch (error) {
-      console.error('❌ 업로드 에러:', error);
+      console.error('업로드 에러:', error);
       setError(error instanceof Error ? error.message : '업로드 실패');
     } finally {
       setUploading(false);
@@ -218,7 +218,7 @@ export default function ImageUploader({
       {/* 업로드 대기 중인 이미지 미리보기 */}
       {previews.length > 0 && (
         <div>
-          <h4 className="text-sm font-medium text-gray-700 mb-2">📤 업로드 대기 중 ({imageFiles.length}개)</h4>
+          <h4 className="text-sm font-medium text-gray-700 mb-2">업로드 대기 중 ({imageFiles.length}개)</h4>
           <div className="grid grid-cols-4 gap-3">
             {previews.map((preview, index) => (
               <div key={index} className="relative group">
@@ -288,7 +288,7 @@ export default function ImageUploader({
       {existingImages.length > 0 && (
         <div>
           <h4 className="text-sm font-medium text-gray-700 mb-2">
-            ✅ 업로드 완료 ({existingImages.length}개)
+            업로드 완료 ({existingImages.length}개)
           </h4>
           <div className="grid grid-cols-4 gap-3">
             {existingImages.map((image, index) => (

@@ -81,7 +81,7 @@ export default function ExportExcel({ products, selectedIds }: ExportExcelProps)
       link.click();
       document.body.removeChild(link);
 
-      alert(`✅ ${exportProducts.length}개 상품이 내보내기 되었습니다!`);
+      alert(`${exportProducts.length}개 상품이 내보내기 되었습니다!`);
     } catch (error) {
       console.error('엑셀 내보내기 실패:', error);
       alert('내보내기에 실패했습니다.');
@@ -108,12 +108,12 @@ export default function ExportExcel({ products, selectedIds }: ExportExcelProps)
       >
         {exporting ? (
           <>
-            <span className="animate-spin">⏳</span>
+            <span className="animate-spin"></span>
             내보내는 중...
           </>
         ) : (
           <>
-            📊 엑셀 내보내기
+            엑셀 내보내기
           </>
         )}
       </button>

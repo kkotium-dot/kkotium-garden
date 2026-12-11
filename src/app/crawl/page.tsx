@@ -954,7 +954,7 @@ function CrawlPageInner() {
                   )}
                   {!sCatLoading && sCatSuggestions.length > 0 && (
                     sCatNeedsConfirmation ? (
-                      <span style={{ fontSize:10, fontWeight:700, color:'#b91c1c', background:'#fef2f2', border:'1px solid #fca5a5', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>⚠️ 확인 필요(AI 미확신)</span>
+                      <span style={{ fontSize:10, fontWeight:700, color:'#b91c1c', background:'#fef2f2', border:'1px solid #fca5a5', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>확인 필요(AI 미확신)</span>
                     ) : (
                       <span style={{ fontSize:10, color:'#15803d', background:'#f0fdf4', border:'1px solid #86efac', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>자동 선택됨</span>
                     )

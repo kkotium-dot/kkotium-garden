@@ -113,7 +113,7 @@ export default function ProductDetailPage() {
 
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-800">🤖 AI SEO 자동완성</h2>
+              <h2 className="text-lg font-semibold text-gray-800">AI SEO 자동완성</h2>
               <button
                 onClick={handleAiKeywords}
                 disabled={aiLoading}

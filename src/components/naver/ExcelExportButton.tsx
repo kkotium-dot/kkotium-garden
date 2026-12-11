@@ -10,6 +10,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
 
 interface Props {
   mode: 'single' | 'batch' | 'filter' | 'template';
@@ -143,15 +144,15 @@ export function ExcelExportButton({
     if (buttonText) return buttonText;
     switch (mode) {
       case 'single':
-        return '📥 엑셀 다운로드';
+        return '엑셀 다운로드';
       case 'batch':
-        return `📥 ${productIds?.length || 0}개 상품 엑셀 다운로드`;
+        return `${productIds?.length || 0}개 상품 엑셀 다운로드`;
       case 'filter':
-        return '📥 조건별 엑셀 다운로드';
+        return '조건별 엑셀 다운로드';
       case 'template':
-        return '📄 빈 템플릿 다운로드';
+        return '빈 템플릿 다운로드';
       default:
-        return '📥 엑셀 다운로드';
+        return '엑셀 다운로드';
     }
   };
 
@@ -169,12 +170,12 @@ export function ExcelExportButton({
       >
         {precheckBusy ? (
           <span className="flex items-center gap-2">
-            <span className="animate-spin">🔍</span>
+            <Loader2 className="w-4 h-4 animate-spin" />
             검수 중...
           </span>
         ) : loading ? (
           <span className="flex items-center gap-2">
-            <span className="animate-spin">⏳</span>
+            <Loader2 className="w-4 h-4 animate-spin" />
             생성 중...
           </span>
         ) : (
@@ -185,7 +186,7 @@ export function ExcelExportButton({
       {precheckResults && precheckResults.length > 0 && (
         <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm">
           <p className="font-bold text-red-700 mb-1">
-            🔴 엑셀 양식 오류 {precheckResults.reduce((n, r) => n + r.issues.filter((i) => i.severity === 'error').length, 0)}건 감지 — 다운로드를 잠시 멈췄어요
+            엑셀 양식 오류 {precheckResults.reduce((n, r) => n + r.issues.filter((i) => i.severity === 'error').length, 0)}건 감지 — 다운로드를 잠시 멈췄어요
           </p>
           {precheckResults.map((r) => (
             <div key={r.productId} className="mt-1.5">
@@ -267,13 +268,13 @@ export function BatchExportPanel({ selectedProductIds, onExportComplete }: Batch
         />
         <ExcelExportButton
           mode="template"
-          buttonText="📄 템플릿"
+          buttonText="템플릿"
           buttonClassName="px-4 py-3 bg-gray-500 text-white rounded-lg hover:bg-gray-600 font-semibold"
         />
       </div>
 
       <p className="mt-3 text-xs text-gray-500">
-        💡 Tip: 엑셀 파일을 네이버 스마트스토어 관리자 &gt; 상품관리 &gt; 대량등록에서 업로드하세요.
+        Tip: 엑셀 파일을 네이버 스마트스토어 관리자 &gt; 상품관리 &gt; 대량등록에서 업로드하세요.
       </p>
     </div>
   );
@@ -363,7 +364,7 @@ export function FilteredExportForm() {
           dateTo: filters.dateTo || undefined,
         }}
         buttonClassName="w-full px-4 py-3 bg-gradient-to-r from-green-500 to-blue-500 text-white rounded-lg hover:from-green-600 hover:to-blue-600 font-semibold"
-        buttonText="📥 조건에 맞는 상품 엑셀 다운로드"
+        buttonText="조건에 맞는 상품 엑셀 다운로드"
       />
     </div>
   );

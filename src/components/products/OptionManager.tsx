@@ -244,7 +244,7 @@ export default function OptionManager({ options, onChange }: OptionManagerProps)
       {/* 안내 */}
       {options.length > 0 && (
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
-          <p className="font-semibold">💡 옵션 설정 팁</p>
+          <p className="font-semibold">옵션 설정 팁</p>
           <ul className="mt-2 space-y-1 text-xs">
             <li>• 가격 차이: 기본 가격에서 더하거나 뺄 금액 (예: +5000, -2000)</li>
             <li>• 재고: 각 옵션별 재고를 관리할 수 있습니다</li>

@@ -3130,7 +3130,7 @@ const handleGenerate = async () => {
               )}
               {crawlCatStatus.kind === 'unconfirmed' && (
                 <>
-                  <strong>⚠️ AI가 확신하지 못한 추정치입니다:</strong>&nbsp;
+                  <strong>AI가 확신하지 못한 추정치입니다:</strong>&nbsp;
                   {crawlCatStatus.d1} &gt; {crawlCatStatus.d2} &gt; {crawlCatStatus.d3}
                   &nbsp;— 참고용으로만 채웠어요. 반드시 직접 확인·수정해주세요.
                 </>
@@ -3446,7 +3446,7 @@ const handleGenerate = async () => {
                             // 결과는 자동 적용하지 않고 경고 + 카테고리 검색
                             // 모드로 전환해 대표님이 직접 확인하게 한다.
                             if (data.needsConfirmation) {
-                              setError(`⚠️ AI가 이 상품명으로 확신할 수 있는 카테고리를 찾지 못했어요 — 추정치(${top.d1} > ${top.d2} > ${top.d3})는 부정확할 수 있으니 아래 검색으로 직접 확인해주세요.`);
+                              setError(`AI가 이 상품명으로 확신할 수 있는 카테고리를 찾지 못했어요 — 추정치(${top.d1} > ${top.d2} > ${top.d3})는 부정확할 수 있으니 아래 검색으로 직접 확인해주세요.`);
                               setCatTab('search');
                             } else {
                               setD1(top.d1); setD2(top.d2); setD3(top.d3);
@@ -4315,7 +4315,7 @@ const handleGenerate = async () => {
                         background: ocrScanSignal.level === 'good' ? '#F0FDF4' : ocrScanSignal.level === 'partial' ? '#FEFCE8' : '#FEF2F2',
                         color: ocrScanSignal.level === 'good' ? '#15803D' : ocrScanSignal.level === 'partial' ? '#854D0E' : '#991B1B',
                       }}>
-                        <span>{ocrScanSignal.level === 'good' ? '🟢' : ocrScanSignal.level === 'partial' ? '🟡' : '🔴'}</span>
+                        <span style={{ width: 8, height: 8, borderRadius: 99, display: 'inline-block', background: ocrScanSignal.level === 'good' ? '#16A34A' : ocrScanSignal.level === 'partial' ? '#CA8A04' : '#DC2626' }} />
                         <span>{ocrScanSignal.label} — {ocrScanSignal.detail}</span>
                       </div>
                     )}
@@ -4431,7 +4431,7 @@ const handleGenerate = async () => {
                   <div className="flex flex-wrap gap-1.5">
                     {aiKeywords.map((kw, i) => {
                       const trust = aiKeywordTrust.get(kw);
-                      const dot = !trust ? '' : trust.status === 'verified' ? '🟢 ' : trust.status === 'weak' ? '🟡 ' : '🔴 ';
+                      const dotColor = !trust ? null : trust.status === 'verified' ? '#16A34A' : trust.status === 'weak' ? '#CA8A04' : '#DC2626';
                       // Naver_Smart_Store_Product_Identity_Keyword_Extraction 리서치
                       // (SOURCE_DOCS_INDEX 카테고리2) 권고: "검색량 0/극저 후보는
                       // SearchAd 검증 게이트에서 즉시 폐기" — 완전 삭제(hide)까지는
@@ -4452,7 +4452,7 @@ const handleGenerate = async () => {
                           className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 rounded-full text-xs font-medium"
                           style={isMissing ? { opacity: 0.55 } : undefined}
                         >
-                          {dot}{kw}{isMissing ? ' (검색량 없음)' : ''}
+                          {dotColor && <span style={{ width: 7, height: 7, borderRadius: 99, display: 'inline-block', background: dotColor, marginRight: 4, verticalAlign: 'middle' }} />}{kw}{isMissing ? ' (검색량 없음)' : ''}
                         </span>
                       );
                     })}
@@ -4571,9 +4571,9 @@ const handleGenerate = async () => {
                             : tagLivePreview?.status === 'weak' ? '#854D0E'
                             : tagLivePreview?.status === 'missing' ? '#991B1B' : '#737373',
                         }}>
-                          {tagStatsBusy ? '⏳ 확인 중…' : (
+                          {tagStatsBusy ? '확인 중…' : (
                             <>
-                              {tagLivePreview?.status === 'verified' ? '🟢' : tagLivePreview?.status === 'weak' ? '🟡' : '🔴'}
+                              <span style={{ width: 8, height: 8, borderRadius: 99, display: 'inline-block', verticalAlign: 'middle', background: tagLivePreview?.status === 'verified' ? '#16A34A' : tagLivePreview?.status === 'weak' ? '#CA8A04' : '#DC2626' }} />
                               {' '}#{tagLivePreview?.tag} — {tagLivePreview?.hint}
                               {typeof tagLivePreview?.monthlyVolume === 'number' && ` · 월 검색 ${tagLivePreview.monthlyVolume.toLocaleString('ko-KR')}회`}
                             </>
