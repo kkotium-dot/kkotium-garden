@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, useState, useEffect, useMemo, useRef, useDeferredValue, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { restoreOptions } from '@/lib/products/option-restore';
 import { v4 as uuidv4 } from 'uuid';
 import * as XLSX from 'xlsx';
 import {
@@ -1505,33 +1506,23 @@ function NewProductPageInner() {
         // SEED_ROUNDTRIP_2026-12-09 — options were saved (product_options) but never
         // restored, so a re-opened product looked option-less and a seed-planting
         // Excel download from it had empty option cells.
+        // N3 (12-12): restore via restoreOptions — also fills blank axis names
+        // from Product.optionName and falls back to the older Product.options
+        // store when no product_options row exists.
         {
-          const po = p.product_options;
-          const poRows: any[] = Array.isArray(po?.option_rows) ? po.option_rows : [];
-          const poNames: string[] = Array.isArray(po?.option_names) ? po.option_names.map((n: unknown) => String(n)) : [];
-          if (poRows.length > 0 && poNames.length > 0) {
-            const isSingle = po.option_type === 'SINGLE';
-            const axisValues = poNames.map((_, ai) => {
-              const seen: string[] = [];
-              for (const r of poRows) {
-                const v = String((Array.isArray(r.values) ? r.values[ai] : ai === 0 ? r.value1 : r.value2) ?? '').trim();
-                if (v && !seen.includes(v)) seen.push(v);
-              }
-              return seen;
-            });
-            setOptionType(isSingle ? 'SINGLE' : 'COMBINATION');
-            setOptionNames(poNames);
-            setOptionValueInputs(axisValues.map((vs) => vs.join(',')));
-            setOptionRows(poRows.map((r) => {
-              const vals = Array.isArray(r.values) ? r.values.map((v: unknown) => String(v)) : [String(r.value1 ?? '')];
-              return {
-                id: uuidv4(),
-                value: isSingle ? vals[0] : vals.join('/'),
-                price: String(r.price ?? 0),
-                stock: String(r.stock ?? 0),
-                status: (r.status === 'SOLD_OUT' ? 'OUT' : r.status === 'HIDDEN' ? 'OFF' : 'ON') as 'ON' | 'OUT' | 'OFF',
-              };
-            }));
+          const ro = restoreOptions(p);
+          if (ro) {
+            const isSingle = ro.type === 'SINGLE';
+            setOptionType(ro.type);
+            setOptionNames(ro.names);
+            setOptionValueInputs(ro.valueInputs);
+            setOptionRows(ro.rows.map((r) => ({
+              id: uuidv4(),
+              value: isSingle ? r.values[0] : r.values.join('/'),
+              price: String(r.price),
+              stock: String(r.stock),
+              status: r.status,
+            })));
           }
         }
         // Page-managed fields below (bespoke side-effects beyond a setter):
@@ -2264,12 +2255,37 @@ function NewProductPageInner() {
     optionType, optionRows, directOptionNames,
   ]);
 
+  // N3 (12-12): load-settle window for the autosave baseline (see below).
+  const loadBaselineUntilRef = useRef(0);
+  const userEditedRef = useRef(false);
+  useEffect(() => {
+    if (editLoadDone) loadBaselineUntilRef.current = Date.now() + 2500;
+  }, [editLoadDone]);
+  useEffect(() => {
+    const mark = () => { userEditedRef.current = true; };
+    document.addEventListener('input', mark, true);
+    document.addEventListener('change', mark, true);
+    return () => {
+      document.removeEventListener('input', mark, true);
+      document.removeEventListener('change', mark, true);
+    };
+  }, []);
+
   useEffect(() => {
     // Gate: need a product name; in edit mode wait for the loader so a load never
     // looks like an edit and triggers a redundant save.
     const isEdit = !!searchParams?.get('edit');
     if (isEdit && !editLoadDone) return;
     if (!productName.trim()) return;
+    // N3 (12-12): opening a product used to autosave it 1.5s later (the
+    // snapshot baseline started as '', so the loaded form already looked
+    // "changed"). While the load settles (cascading category / template
+    // setters), absorb the snapshot as the baseline instead of saving —
+    // unless the operator has typed something.
+    if (isEdit && !userEditedRef.current && Date.now() < loadBaselineUntilRef.current) {
+      lastSavedSnapshotRef.current = formSnapshot;
+      return;
+    }
     if (formSnapshot === lastSavedSnapshotRef.current) return;
     if (savingRef.current) return; // re-runs when saveState flips back to saved
     const handle = setTimeout(() => {
