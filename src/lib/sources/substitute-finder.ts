@@ -63,7 +63,9 @@ export function nameSimilarity(a: string, b: string): number {
  * N2 (2026-12-12, approved): per-platform search pacing. OwnerClan throttles
  * ("Too many requests") and answers slowly, so it gets at most 2 keywords
  * (title head 3 words, then the 3 longest words), 1.2s between its calls and a
- * 15s total budget. Domeggook keeps the wider keyword set.
+ * 35s total budget (operator 12-12: raised from 15s after most local searches
+ * took longer than 15s; OwnerClan is its own request, so Domeggook is not held).
+ * Domeggook keeps the wider keyword set.
  */
 export interface SearchPacing {
   /** Keyword set: 'wide' = head 3/head 2/3 longest singles; 'narrow' = head 3 + 3 longest joined. */
@@ -76,7 +78,7 @@ export interface SearchPacing {
 const DEFAULT_PACING: SearchPacing = { keywords: 'wide', gapMs: 0, budgetMs: 20_000 };
 export const PLATFORM_PACING: Record<string, SearchPacing> = {
   DMM: DEFAULT_PACING,
-  OWC: { keywords: 'narrow', gapMs: 1_200, budgetMs: 15_000 },
+  OWC: { keywords: 'narrow', gapMs: 1_200, budgetMs: 35_000 },
 };
 
 export function substituteKeywords(name: string, mode: SearchPacing['keywords']): string[] {
@@ -164,7 +166,7 @@ export async function findSubstituteSources(
 // searchItems and merge. A platform that fails (not configured, auth, network)
 // only drops its own candidates. Default order: Domeggook first, then OwnerClan.
 export const SUBSTITUTE_PLATFORMS = ['DMM', 'OWC'] as const;
-// Per-platform time limit comes from PLATFORM_PACING (DMM 20s, OWC 15s); the
+// Per-platform time limit comes from PLATFORM_PACING (DMM 20s, OWC 35s); the
 // GET route allows 40s and the panel calls each platform separately (N2).
 
 export async function findSubstituteSourcesMulti(

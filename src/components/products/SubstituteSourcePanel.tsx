@@ -276,7 +276,7 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                       const name = PLATFORM_META[code].name;
                       if (r.loading) return (
                         <p key={code} className="text-[11px] text-gray-500 flex items-center gap-1.5">
-                          <Loader2 size={11} className="animate-spin" />{name}에서{code === 'OWC' ? '도' : ''} 찾는 중이에요{code === 'OWC' ? ' (15초 정도)' : ''}
+                          <Loader2 size={11} className="animate-spin" />{name}에서{code === 'OWC' ? '도' : ''} 찾는 중이에요{code === 'OWC' ? ' (최대 35초)' : ''}
                         </p>
                       );
                       if (r.error) return (
