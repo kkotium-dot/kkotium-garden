@@ -39,6 +39,17 @@ export const SINGLE_OPTION_TYPE = 'SINGLE';
 /** Fallback stock when a crawled option has no qty (consignment ⇒ effectively unlimited). */
 const DEFAULT_OPTION_STOCK = 999;
 
+/**
+ * A (#74, 2026-12-11): combination options with more than one axis
+ * ('색상' x '사이즈'). The Naver register builder (buildOptionInfo) emits
+ * optionName1/optionName2, so up to two axes are stored; callers keep longer
+ * axis lists out (they would collapse into duplicate combinations).
+ */
+export const MAX_COMBINATION_AXES = 2;
+
+/** CrawledOption plus the per-axis values of a multi-axis combination row. */
+export type MappableOption = CrawledOption & { values?: string[] };
+
 /** Product-table option columns produced from crawled options. */
 export interface ProductOptionFields {
   hasOptions: boolean;
@@ -50,6 +61,9 @@ export interface ProductOptionFields {
   options: Array<{
     optionName1: string;
     optionValue1: string;
+    /** A: second axis of a 2-axis combination. */
+    optionName2?: string;
+    optionValue2?: string;
     stockQuantity: number;
     price: number;
   }>;
@@ -77,15 +91,23 @@ export interface MappedCrawlOptions {
  * Guards against null/non-array/malformed rows so callers can pass raw DB jsonb.
  * Rows without a non-empty `name` are dropped (a value-less option is unusable).
  */
-export function normalizeCrawlOptions(raw: unknown): CrawledOption[] {
+export function normalizeCrawlOptions(raw: unknown): MappableOption[] {
   if (!Array.isArray(raw)) return [];
-  const out: CrawledOption[] = [];
+  const out: MappableOption[] = [];
   for (const r of raw) {
     if (!r || typeof r !== 'object') continue;
     const o = r as Record<string, unknown>;
+    // A (#74): per-axis values of a combination row (each value sanitized;
+    // an empty axis value makes the tuple unusable, so it is dropped).
+    const values = Array.isArray(o.values)
+      ? o.values.map((v) => sanitizeOptionValue(String(v ?? '')))
+      : null;
+    const tuple = values && values.length > 0 && values.every(Boolean) ? values : null;
     // OPTION_TEXT_RULES_2026-12-09 — every saved option value passes the Naver
     // forbidden-char/delimiter rule here (single sink for POST + PUT saves).
-    const name = typeof o.name === 'string' ? sanitizeOptionValue(o.name) : '';
+    const name = typeof o.name === 'string' && o.name.trim()
+      ? sanitizeOptionValue(o.name)
+      : tuple ? tuple.join('/') : '';
     if (!name) continue;
     const qty = Number(o.qty);
     const addPrice = Number(o.addPrice);
@@ -95,6 +117,7 @@ export function normalizeCrawlOptions(raw: unknown): CrawledOption[] {
       addPrice: Number.isFinite(addPrice) ? addPrice : 0,
       // 2026-12-09 — keep the seller's 판매중/품절/숨김 choice (was always reset to ON_SALE).
       ...(o.status === 'SOLD_OUT' || o.status === 'HIDDEN' ? { status: o.status as 'SOLD_OUT' | 'HIDDEN' } : {}),
+      ...(tuple ? { values: tuple } : {}),
     });
   }
   return out;
@@ -110,7 +133,9 @@ export function normalizeCrawlOptions(raw: unknown): CrawledOption[] {
  */
 export function mapCrawlOptions(
   raw: unknown,
-  axisName: string = DEFAULT_OPTION_AXIS,
+  // A (#74): an array of axis names = multi-axis combination (rows carry
+  // `values`); a string (or 1-item array) = the single-axis path as before.
+  axisName: string | string[] = DEFAULT_OPTION_AXIS,
   // OPTION_TYPE_PROPAGATION_FIX_2026-09-16 — optional, defaults to
   // COMBINATION so every existing caller (crawl-prefill batch/register paths
   // that never had a concept of 단독형) keeps its exact prior behavior.
@@ -120,8 +145,47 @@ export function mapCrawlOptions(
   const options = normalizeCrawlOptions(raw);
   if (options.length === 0) return null;
 
-  const axis = sanitizeOptionName(axisName) || DEFAULT_OPTION_AXIS;
+  const axisList = (Array.isArray(axisName) ? axisName : [axisName]).map((a) => sanitizeOptionName(a ?? '')).filter(Boolean);
   const naverType = optionType === 'SINGLE' ? SINGLE_OPTION_TYPE : COMBINATION_OPTION_TYPE;
+
+  // A (#74) — multi-axis combination: every row must carry one value per axis.
+  if (
+    naverType === COMBINATION_OPTION_TYPE &&
+    axisList.length >= 2 &&
+    axisList.length <= MAX_COMBINATION_AXES
+  ) {
+    const rows = options.filter((o) => o.values && o.values.length === axisList.length);
+    if (rows.length === 0) return null;
+    const [n1, n2] = axisList;
+    return {
+      productFields: {
+        hasOptions: true,
+        optionName: axisList.join('/'),
+        optionType: naverType,
+        optionValues: rows.map((o) => o.name),
+        options: rows.map((o) => ({
+          optionName1: n1,
+          optionValue1: o.values![0],
+          optionName2: n2,
+          optionValue2: o.values![1],
+          stockQuantity: o.qty ?? DEFAULT_OPTION_STOCK,
+          price: o.addPrice ?? 0,
+        })),
+      },
+      productOptions: {
+        option_type: naverType,
+        option_names: axisList,
+        option_rows: rows.map((o) => ({
+          values: o.values!,
+          stock: o.qty ?? DEFAULT_OPTION_STOCK,
+          price: o.addPrice ?? 0,
+          status: o.status ?? 'ON_SALE',
+        })),
+      },
+    };
+  }
+
+  const axis = axisList[0] || DEFAULT_OPTION_AXIS;
 
   return {
     productFields: {

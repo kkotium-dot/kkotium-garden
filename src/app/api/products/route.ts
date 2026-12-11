@@ -314,9 +314,12 @@ export async function POST(request: NextRequest) {
     // when there are no usable options ⇒ hasOptions stays false (single product
     // path unchanged). Mirrors the batch-register promotion path exactly.
     const optionAxis =
-      typeof data.optionName === 'string' && data.optionName.trim()
-        ? data.optionName.trim()
-        : undefined;
+      // A (#74): a 2-axis combination sends optionNames: ['색상', '사이즈'].
+      Array.isArray(data.optionNames) && data.optionNames.filter((n: unknown) => String(n ?? '').trim()).length >= 2
+        ? data.optionNames.map((n: unknown) => String(n ?? '').trim()).filter(Boolean)
+        : typeof data.optionName === 'string' && data.optionName.trim()
+          ? data.optionName.trim()
+          : undefined;
     // OPTION_TYPE_PROPAGATION_FIX_2026-09-16 — pass through the operator's
     // explicit 단독형/조합형 choice (씨앗심기 buildOptionsPayload) instead of
     // always defaulting to COMBINATION inside the mapper.
@@ -577,9 +580,12 @@ export async function PUT(request: NextRequest) {
     // — 옵션을 안 건드린 일반 저장은 기존 옵션을 그대로 둠) upsert한다.
     if (Array.isArray(data.options) && data.options.length > 0) {
       const optionAxis =
-        typeof data.optionName === 'string' && data.optionName.trim()
-          ? data.optionName.trim()
-          : undefined;
+        // A (#74): a 2-axis combination sends optionNames: ['색상', '사이즈'].
+        Array.isArray(data.optionNames) && data.optionNames.filter((n: unknown) => String(n ?? '').trim()).length >= 2
+          ? data.optionNames.map((n: unknown) => String(n ?? '').trim()).filter(Boolean)
+          : typeof data.optionName === 'string' && data.optionName.trim()
+            ? data.optionName.trim()
+            : undefined;
       const requestedOptionType: 'SINGLE' | 'COMBINATION' =
         data.optionType === 'SINGLE' ? 'SINGLE' : 'COMBINATION';
       const mapped = mapCrawlOptions(data.options, optionAxis, requestedOptionType);

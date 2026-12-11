@@ -187,6 +187,8 @@ interface ShippingTemplate {
   returnFee: number; exchangeFee: number; courierCode: string;
 }
 interface OptionRow { id: string; value: string; price: string; stock: string; status?: 'ON' | 'OUT' | 'OFF'; }
+// A (#74): combination axes that are saved (Naver register payload: optionName1/2).
+const MULTI_AXIS_MAX = 2;
 
 const inp = 'w-full border border-stone-200 rounded-xl px-4 py-2.5 text-sm text-stone-800 placeholder-stone-300 focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent bg-white transition';
 const sel = inp + ' appearance-none cursor-pointer';
@@ -2026,14 +2028,48 @@ function NewProductPageInner() {
   // `option_type === 'SINGLE'` 체크가 절대 참이 될 수 없어 단독형이
   // 반영될 길이 없었다. 사용자가 실제로 고른 optionType을 payload에
   // 함께 실어 서버가 그 선택을 존중하도록 배선.
+  // A (#74, 2026-12-11): a 2-axis COMBINATION ('색상' x '사이즈') is now saved
+  // too — each row carries `values` (one per axis) and the payload carries
+  // `optionNames`. Values are rebuilt from the axis inputs (the same cross
+  // product the builder used to create the rows) rather than by splitting the
+  // 'a/b' label, because '/' is a legal character inside an option value.
+  // 3+ axes stay unsaved: the Naver register payload stops at two axes.
+  // A (#74): label 'a/b' -> per-axis tuple, from the axis inputs' cross product
+  // ('/' may appear inside a value, e.g. '1/2컵'). Falls back to splitting the
+  // label when it was edited by hand and still has one part per axis.
+  const comboTupleOf = (label: string): string[] | null => {
+    const axisValues = optionNames
+      .map((n, i) => ({ n, vals: (optionValueInputs[i] ?? '').split(',').map(v => sanitizeOptionValue(v)).filter(Boolean) }))
+      .filter(a => a.n.trim())
+      .map(a => a.vals);
+    let combos: string[][] = [[]];
+    axisValues.forEach(vals => { combos = combos.flatMap(c => vals.map(v => [...c, v])); });
+    const clean = sanitizeOptionValue(label);
+    const hit = combos.find(c => c.join('/') === clean);
+    if (hit) return hit;
+    const parts = clean.split('/').map(v => v.trim());
+    return parts.length === axisValues.length && parts.every(Boolean) ? parts : null;
+  };
+  const rowStatus = (r: OptionRow) =>
+    r.status === 'OUT' ? 'SOLD_OUT' as const : r.status === 'OFF' ? 'HIDDEN' as const : 'ON_SALE' as const;
   const buildOptionsPayload = ():
-    | { optionName: string; optionType: 'SINGLE' | 'COMBINATION'; options: Array<{ name: string; qty: number; addPrice: number; status: 'ON_SALE' | 'SOLD_OUT' | 'HIDDEN' }> }
+    | { optionName: string; optionNames?: string[]; optionType: 'SINGLE' | 'COMBINATION'; options: Array<{ name: string; values?: string[]; qty: number; addPrice: number; status: 'ON_SALE' | 'SOLD_OUT' | 'HIDDEN' }> }
     | null => {
     if (optionType !== 'SINGLE' && optionType !== 'COMBINATION') return null;
     const validNames = optionNames.filter(n => n.trim());
-    if (validNames.length !== 1) return null;
     const rows = optionRows.filter(r => !r.value.startsWith('__price_') && r.value.trim());
     if (rows.length === 0) return null;
+    if (optionType === 'COMBINATION' && validNames.length === MULTI_AXIS_MAX) {
+      const options = rows.flatMap(r => {
+        const values = comboTupleOf(r.value);
+        if (!values || values.length !== MULTI_AXIS_MAX) return [];
+        return [{ name: values.join('/'), values, qty: parseInt(r.stock, 10) || 0, addPrice: parseInt(r.price, 10) || 0, status: rowStatus(r) }];
+      });
+      if (options.length === 0) return null;
+      const names = validNames.map(n => sanitizeOptionName(n));
+      return { optionName: names[0], optionNames: names, optionType, options };
+    }
+    if (validNames.length !== 1) return null;
     return {
       optionName: sanitizeOptionName(validNames[0]),
       optionType,
@@ -2042,7 +2078,7 @@ function NewProductPageInner() {
         qty: parseInt(r.stock, 10) || 0,
         addPrice: parseInt(r.price, 10) || 0,
         // 2026-12-09 — persist the 판매중/품절/숨김 choice (now restored on re-open).
-        status: r.status === 'OUT' ? 'SOLD_OUT' as const : r.status === 'OFF' ? 'HIDDEN' as const : 'ON_SALE' as const,
+        status: rowStatus(r),
       })),
     };
   };
@@ -3930,6 +3966,13 @@ const handleGenerate = async () => {
                         + 옵션명 추가 (옵션군 {optionNames.length + 1})
                       </button>
                     )}
+                    {/* A (#74): only two combination axes are saved / registered. */}
+                    {optionType === 'COMBINATION' && optionNames.filter(n => n.trim()).length > MULTI_AXIS_MAX && (
+                      <p className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        <AlertTriangle size={12} className="shrink-0 mt-0.5" />
+                        조합형 옵션은 옵션명 {MULTI_AXIS_MAX}개까지 저장·등록돼요. 3번째 옵션명이 있으면 옵션이 저장되지 않으니 {MULTI_AXIS_MAX}개로 줄여 주세요.
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -4024,7 +4067,8 @@ const handleGenerate = async () => {
                               </div>
                               {/* COMBINATION rows */}
                               {optionRows.map((row, i) => {
-                                const parts = row.value.split('/');
+                                // A (#74): same tuple rule as the save payload ('/' inside a value).
+                                const parts = comboTupleOf(row.value) ?? row.value.split('/');
                                 return (
                                   <div key={row.id}
                                        className="grid gap-2 px-3 py-2 border-t border-gray-100 items-center"
