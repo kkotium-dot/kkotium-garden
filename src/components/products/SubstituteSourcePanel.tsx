@@ -8,7 +8,10 @@
 // L (2026-12-11): candidates come from Domeggook and OwnerClan together (each
 // with a platform badge); the preview shows the standard seller code the store
 // will get on the next sync (e.g. DMM_123-OWC_WAB1234).
-//   GET  /api/products/{id}/substitute-sources              -> candidates, errors
+// N2 (2026-12-12): each platform is its own request — Domeggook results show as
+// soon as they arrive, OwnerClan (slow, throttled) loads alongside with its own
+// status line and retry, so one slow platform never blanks the panel.
+//   GET  /api/products/{id}/substitute-sources?platforms=DMM|OWC -> candidates, errors
 //   POST /api/products/{id}/apply-substitute-source {productNo, platform, dryRun}
 // ============================================================================
 
@@ -74,6 +77,20 @@ function PlatformBadge({ code }: { code: string | null | undefined }) {
   );
 }
 
+interface PlatformResult {
+  loading: boolean;
+  candidates: Candidate[];
+  /** Set when the platform failed or timed out (raw reason, for the tooltip). */
+  error: string | null;
+}
+const EMPTY_RESULT: PlatformResult = { loading: true, candidates: [], error: null };
+
+// Same order as substitute-finder.ts: loss-making last, then similarity.
+function rankCandidates(list: Candidate[]): Candidate[] {
+  return [...list].sort((a, b) =>
+    Number((a.grossMarginPct ?? 0) < 0) - Number((b.grossMarginPct ?? 0) < 0) || b.similarity - a.similarity);
+}
+
 function won(n: number | null | undefined): string {
   return typeof n === 'number' ? n.toLocaleString('ko-KR') + '원' : '-';
 }
@@ -92,10 +109,7 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
   onClose: () => void;
   onApplied?: () => void;
 }) {
-  const [loading, setLoading] = useState(true);
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [platformErrors, setPlatformErrors] = useState<string[]>([]);
+  const [results, setResults] = useState<Record<Platform, PlatformResult>>({ DMM: EMPTY_RESULT, OWC: EMPTY_RESULT });
   const [stage, setStage] = useState<Stage>('pick');
   const [picked, setPicked] = useState<{ productNo: string; platform: string; candidate: Candidate | null } | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -104,24 +118,34 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
   const [manualNo, setManualNo] = useState('');
   const [manualPlatform, setManualPlatform] = useState<Platform>('DMM');
 
-  const loadCandidates = useCallback(async () => {
-    setLoading(true); setLoadError(null); setPlatformErrors([]);
+  const loadPlatform = useCallback(async (code: Platform) => {
+    setResults(prev => ({ ...prev, [code]: { loading: true, candidates: [], error: null } }));
+    let next: PlatformResult;
     try {
-      const r = await fetch(`/api/products/${product.id}/substitute-sources`);
+      const r = await fetch(`/api/products/${product.id}/substitute-sources?platforms=${code}`);
       const j = await r.json();
       if (!j.success) throw new Error(j.error ?? '후보 조회 실패');
-      setCandidates(Array.isArray(j.candidates) ? j.candidates : []);
-      // A platform that timed out / failed: say whose results are missing.
-      setPlatformErrors(Array.isArray(j.errors) ? j.errors.map((e: { platform: string }) => platformMeta(e.platform).name) : []);
+      const errs: Array<{ platform: string; error: string }> = Array.isArray(j.errors) ? j.errors : [];
+      next = {
+        loading: false,
+        candidates: Array.isArray(j.candidates) ? j.candidates : [],
+        error: errs.find(e => e.platform === code)?.error ?? null,
+      };
     } catch (e) {
-      setCandidates([]);
-      setLoadError(e instanceof Error ? e.message : '후보 조회 실패');
-    } finally {
-      setLoading(false);
+      next = { loading: false, candidates: [], error: e instanceof Error ? e.message : '후보 조회 실패' };
     }
+    setResults(prev => ({ ...prev, [code]: next }));
   }, [product.id]);
 
-  useEffect(() => { void loadCandidates(); }, [loadCandidates]);
+  const loadCandidates = useCallback(() => {
+    for (const code of PLATFORMS) void loadPlatform(code);
+  }, [loadPlatform]);
+
+  useEffect(() => { loadCandidates(); }, [loadCandidates]);
+
+  const candidates = rankCandidates(PLATFORMS.flatMap(code => results[code].candidates));
+  const anyLoading = PLATFORMS.some(code => results[code].loading);
+  const allLoading = PLATFORMS.every(code => results[code].loading);
 
   // Close on Escape (not while a request is running).
   useEffect(() => {
@@ -230,26 +254,43 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
 
           {stage === 'pick' && (
             <>
-              {loading ? (
+              {allLoading && candidates.length === 0 ? (
                 <div className="py-10 text-center text-sm text-gray-500 flex flex-col items-center gap-2">
                   <Loader2 size={22} className="animate-spin text-fuchsia-600" />
-                  도매꾹·오너클랜에서 같은 상품을 찾는 중이에요 (20초 정도 걸려요)
+                  도매꾹·오너클랜에서 같은 상품을 찾는 중이에요
+                  <span className="text-[11px] text-gray-400">도매꾹 결과부터 먼저 보여드려요</span>
                 </div>
               ) : (
                 <>
                   <div className="flex items-center gap-2">
                     <p className="text-xs font-extrabold text-gray-700">후보 {candidates.length}개</p>
-                    <button onClick={() => void loadCandidates()} disabled={busy}
-                      className="ml-auto text-[11px] text-gray-500 inline-flex items-center gap-1 hover:text-gray-700">
-                      <RefreshCw size={11} />다시 찾기
+                    <button onClick={loadCandidates} disabled={busy || anyLoading}
+                      className="ml-auto text-[11px] text-gray-500 inline-flex items-center gap-1 hover:text-gray-700 disabled:opacity-50">
+                      <RefreshCw size={11} />전부 다시 찾기
                     </button>
                   </div>
-                  {loadError && <p className="text-xs text-red-600">{loadError}</p>}
-                  {platformErrors.length > 0 && (
-                    <p className="text-[11px] text-amber-700 flex items-center gap-1">
-                      <AlertTriangle size={11} />{platformErrors.join('·')} 응답이 늦거나 실패해서 그쪽 후보는 빠졌어요. [다시 찾기]로 한 번 더 해 보세요.
-                    </p>
-                  )}
+                  {/* Per-platform status: still searching / failed (retry that platform only) */}
+                  <div className="space-y-1">
+                    {PLATFORMS.map(code => {
+                      const r = results[code];
+                      const name = PLATFORM_META[code].name;
+                      if (r.loading) return (
+                        <p key={code} className="text-[11px] text-gray-500 flex items-center gap-1.5">
+                          <Loader2 size={11} className="animate-spin" />{name}에서{code === 'OWC' ? '도' : ''} 찾는 중이에요{code === 'OWC' ? ' (15초 정도)' : ''}
+                        </p>
+                      );
+                      if (r.error) return (
+                        <p key={code} className="text-[11px] text-amber-700 flex items-center gap-1.5" title={r.error}>
+                          <AlertTriangle size={11} />{name} 응답 지연 · 그쪽 후보는 빠졌어요
+                          <button onClick={() => void loadPlatform(code)} disabled={busy}
+                            className="font-extrabold underline inline-flex items-center gap-0.5">
+                            <RefreshCw size={10} />다시 찾기
+                          </button>
+                        </p>
+                      );
+                      return null;
+                    })}
+                  </div>
                   <ul className="space-y-2">
                     {candidates.map(c => (
                       <li key={`${c.platform}:${c.productNo}`} className="border border-gray-200 rounded-xl p-2.5 flex gap-2.5">
@@ -286,9 +327,9 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                   </ul>
 
                   {/* Manual entry — always available, highlighted when nothing was found */}
-                  <div className="rounded-xl p-3" style={{ background: candidates.length === 0 ? '#fdf4ff' : '#f9fafb', border: `1px solid ${candidates.length === 0 ? '#f5d0fe' : '#e5e7eb'}` }}>
+                  <div className="rounded-xl p-3" style={{ background: candidates.length === 0 && !anyLoading ? '#fdf4ff' : '#f9fafb', border: `1px solid ${candidates.length === 0 && !anyLoading ? '#f5d0fe' : '#e5e7eb'}` }}>
                     <p className="text-xs font-extrabold text-gray-700">
-                      {candidates.length === 0 ? '자동으로 찾은 후보가 없어요' : '원하는 상품이 없나요?'}
+                      {candidates.length === 0 && !anyLoading ? '자동으로 찾은 후보가 없어요' : '원하는 상품이 없나요?'}
                     </p>
                     <p className="text-[11px] text-gray-500 mt-0.5">도매꾹·도매매 상품번호나 오너클랜 상품코드를 직접 입력하세요.</p>
                     <div className="mt-2 flex gap-2">

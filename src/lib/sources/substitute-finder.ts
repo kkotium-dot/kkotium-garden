@@ -59,21 +59,61 @@ export function nameSimilarity(a: string, b: string): number {
   return Math.min(1, inter / Math.min(ta.size, tb.size));
 }
 
-export async function findSubstituteSources(
-  adapter: SourceAdapter,
-  listing: { name: string; salePrice: number; currentProductNo: string | null },
-): Promise<SubstituteSource[]> {
-  const words = tokens(listing.name);
+/**
+ * N2 (2026-12-12, approved): per-platform search pacing. OwnerClan throttles
+ * ("Too many requests") and answers slowly, so it gets at most 2 keywords
+ * (title head 3 words, then the 3 longest words), 1.2s between its calls and a
+ * 15s total budget. Domeggook keeps the wider keyword set.
+ */
+export interface SearchPacing {
+  /** Keyword set: 'wide' = head 3/head 2/3 longest singles; 'narrow' = head 3 + 3 longest joined. */
+  keywords: 'wide' | 'narrow';
+  /** Minimum gap between this platform's calls (ms). */
+  gapMs: number;
+  /** Total time for this platform (ms). */
+  budgetMs: number;
+}
+const DEFAULT_PACING: SearchPacing = { keywords: 'wide', gapMs: 0, budgetMs: 20_000 };
+export const PLATFORM_PACING: Record<string, SearchPacing> = {
+  DMM: DEFAULT_PACING,
+  OWC: { keywords: 'narrow', gapMs: 1_200, budgetMs: 15_000 },
+};
+
+export function substituteKeywords(name: string, mode: SearchPacing['keywords']): string[] {
+  const words = tokens(name);
   // Keyword variants: the title head (most specific) plus the three longest
   // single tokens (usually the product nouns). Exact multi-word queries often
   // return nothing for a removed item, single nouns keep recall.
   const longest = [...words].sort((x, y) => y.length - x.length).slice(0, 3);
-  const keywords = Array.from(new Set([words.slice(0, 3).join(' '), words.slice(0, 2).join(' '), ...longest])).filter(Boolean);
+  const list = mode === 'narrow'
+    ? [words.slice(0, 3).join(' '), longest.join(' ')]
+    : [words.slice(0, 3).join(' '), words.slice(0, 2).join(' '), ...longest];
+  return Array.from(new Set(list)).filter(Boolean);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function findSubstituteSources(
+  adapter: SourceAdapter,
+  listing: { name: string; salePrice: number; currentProductNo: string | null },
+  pacing: SearchPacing = PLATFORM_PACING[adapter.platformCode] ?? DEFAULT_PACING,
+): Promise<SubstituteSource[]> {
+  const keywords = substituteKeywords(listing.name, pacing.keywords);
+  let lastCall = 0;
+  const paced = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const wait = lastCall + pacing.gapMs - Date.now();
+    if (lastCall > 0 && wait > 0) await sleep(wait);
+    try {
+      return await fn();
+    } finally {
+      lastCall = Date.now();
+    }
+  };
   const pool = new Map<string, ItemSummary>();
   const failures: unknown[] = [];
   for (const kw of keywords) {
     try {
-      const res = await adapter.searchItems({ keyword: kw, sortBy: 'popular', page: 1, pageSize: SEARCH_PAGE_SIZE });
+      const res = await paced(() => adapter.searchItems({ keyword: kw, sortBy: 'popular', page: 1, pageSize: SEARCH_PAGE_SIZE }));
       for (const it of res.items) if (it.productNo && it.productNo !== listing.currentProductNo) pool.set(it.productNo, it);
     } catch (e) {
       // A failed keyword variant must not hide the other variant's results.
@@ -93,7 +133,7 @@ export async function findSubstituteSources(
     .slice(0, CONFIRM_TOP);
   if (ranked.length === 0) return [];
 
-  const snaps = await adapter.getInventory(ranked.map((r) => r.it.productNo));
+  const snaps = await paced(() => adapter.getInventory(ranked.map((r) => r.it.productNo)));
   const byNo = new Map(snaps.map((s) => [s.productNo, s]));
   const out: SubstituteSource[] = [];
   for (const { it, sim } of ranked) {
@@ -124,13 +164,12 @@ export async function findSubstituteSources(
 // searchItems and merge. A platform that fails (not configured, auth, network)
 // only drops its own candidates. Default order: Domeggook first, then OwnerClan.
 export const SUBSTITUTE_PLATFORMS = ['DMM', 'OWC'] as const;
-// Per-platform time limit (the GET route allows 30s; Domeggook alone ~8s).
-const PLATFORM_BUDGET_MS = 20_000;
+// Per-platform time limit comes from PLATFORM_PACING (DMM 20s, OWC 15s); the
+// GET route allows 40s and the panel calls each platform separately (N2).
 
 export async function findSubstituteSourcesMulti(
   listing: { name: string; salePrice: number; currentProductNo: string | null },
   platforms: readonly string[] = SUBSTITUTE_PLATFORMS,
-  budgetMs: number = PLATFORM_BUDGET_MS,
 ): Promise<{ candidates: SubstituteSource[]; errors: Array<{ platform: string; error: string }> }> {
   const errors: Array<{ platform: string; error: string }> = [];
   const lists = await Promise.all(platforms.map(async (code) => {
@@ -139,6 +178,7 @@ export async function findSubstituteSourcesMulti(
     try {
       // OwnerClan reads were measured to hang up to the 15s fetch timeout per
       // call (12-10); one slow platform must not hold the other's results.
+      const budgetMs = (PLATFORM_PACING[code] ?? DEFAULT_PACING).budgetMs;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`timeout ${budgetMs}ms`)), budgetMs); });
       try {
