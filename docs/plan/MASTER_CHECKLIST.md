@@ -129,7 +129,8 @@
 | 112 | 화면 문구에 남은 꼬띠 이모지(strings JSON: InventoryBadge·SubstituteEditor·TodayQueue 등) | C2 결과 12-10 | ❌클로드코드 R | JSX 이모지 금지 규칙 위반 잔여 | - |
 | 113 | 마진 공식 이원화(등록 POST 단순식 vs 수정 PUT 수수료·배송 포함) | F 결과 12-10 | ❌클로드코드 S(P3) | calculateMargin 단일 함수로 통일 | - |
 | 114 | 재열기 시 조합형 옵션명 입력칸 빈칸 | Desktop 실측 12-12 | ❌클로드코드(N3 메시지에 포함) | option_names로 채우기 | - |
-| 115 | 작업 폴더의 미추적 파일 'SubstituteSourcePanel 2.tsx'(C1 복사본) | C2 결과 | ⏸대표님 확인 | 대표님이 만든 게 아니면 삭제 | - |
+| 115 | 작업 폴더의 미추적 파일 'SubstituteSourcePanel 2.tsx'(C1 복사본) | C2 결과 | ✅ | 대표님이 만든 게 아니면 삭제 | - |
+| 116 | 옵션 일부 품절 배지가 화면에 안 나옴(G는 부품만, 데이터 연결 없음) | 누락 점검 12-12 | ❌클로드코드 T(P1) | option_stock 컬럼 + 별도 크론 + inventory-badges 전달 | - |
 
 ## 다음 작업 우선순위 제안(의존성 없음, 순서 무관 — 단 #46~50은 규모가 커서 별도 논의 권장)
 0. **[최우선·기준문서] Studio 전면 재구성** — docs/design/STUDIO_MASTER_PLAN_FINAL_2026-09-24.md §A 확정 순서: Step1 썸네일랩(가변그리드+대표지정) → Step3 SEO부스터(병렬가능) → Step4 에셋전송 → Step2 상세캔버스(Fabric.js) → 향기레시피 DB. 방식: 재구성하며 기존 기능을 그 자리에서 점검(작동=이식/고장=수정 또는 숨김/대체됨=정리)
