@@ -44,6 +44,11 @@ import {
 import DetailAssemblyBoard from '@/components/studio/assembly/DetailAssemblyBoard';
 import ThumbnailGalleryBoard from '@/components/studio/gallery/ThumbnailGalleryBoard';
 import StudioHandoffPanel from '@/components/studio/handoff/StudioHandoffPanel';
+// STUDIO_STEP2B_2026-12-11 — detail canvas (design §3/§6): center board + right seed panel.
+import DetailCanvasBoard from '@/components/studio/detail/DetailCanvasBoard';
+import SeedInfoPanel from '@/components/studio/detail/SeedInfoPanel';
+import { useDetailCanvas } from '@/components/studio/detail/useDetailCanvas';
+import detailStrings from '@/components/studio/detail/DetailCanvas.strings.ko.json';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import {
   CategoryDnaCard,
@@ -159,6 +164,21 @@ function StudioInner() {
   // AND the control tower visualization. Single source of truth (#132).
   const engine = useEngineStrategy(selectedId);
 
+  // Step 2-B detail canvas. Loaded on the first visit to the detail step and
+  // kept mounted afterwards, so unsaved edits survive step switches (the leave
+  // guard inside the hook stays active the whole time).
+  const [detailVisited, setDetailVisited] = useState(step === 'detail');
+  useEffect(() => {
+    if (step === 'detail') setDetailVisited(true);
+  }, [step]);
+  const detailCanvas = useDetailCanvas(detailVisited ? selectedId : null);
+
+  // Switching products discards the canvas draft — ask first when it is dirty.
+  const selectProduct = useCallback((id: string | null) => {
+    if (detailCanvas.dirty && !window.confirm(detailStrings.board.leaveConfirm)) return;
+    setSelectedId(id);
+  }, [detailCanvas.dirty]);
+
   // canPublish depends on the caller's view of hasNaverId, so the hook
   // leaves it to the page to compute.
   const hasNaverId = !!selectedProduct?.naverProductId;
@@ -190,7 +210,7 @@ function StudioInner() {
         ) : (
           <select
             value={selectedId ?? ''}
-            onChange={(e) => setSelectedId(e.target.value || null)}
+            onChange={(e) => selectProduct(e.target.value || null)}
             style={{
               padding: '8px 10px', fontSize: 12, fontWeight: 600,
               color: 'var(--gp-ink-900)', background: '#fff',
@@ -571,7 +591,8 @@ function StudioInner() {
       {!SHOW_LEGACY_STUDIO && step === 'publish' && (
         <StudioHandoffPanel productId={selectedProduct.id} onGoThumbnail={() => setStep('thumbnail')} />
       )}
-      {!SHOW_LEGACY_STUDIO && step !== 'thumbnail' && step !== 'publish' && (
+      {!SHOW_LEGACY_STUDIO && step === 'detail' && <DetailCanvasBoard state={detailCanvas} />}
+      {!SHOW_LEGACY_STUDIO && step === 'seo' && (
         <section style={{
           padding: '28px 20px', textAlign: 'center', borderRadius: 'var(--radius-card)',
           background: 'var(--color-surface)', border: '1px dashed var(--color-border)',
@@ -647,7 +668,9 @@ function StudioInner() {
   );
   // New tower: Step 1 shows the Naver thumbnail rules the board enforces
   // (verified: main 1 required, optional up to 9, 1:1 and 1000px recommended).
-  const towerSlot: ReactNode = SHOW_LEGACY_STUDIO ? legacyTowerSlot : (
+  const towerSlot: ReactNode = SHOW_LEGACY_STUDIO ? legacyTowerSlot : step === 'detail' ? (
+    <SeedInfoPanel state={detailCanvas} />
+  ) : (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <h2 style={{ margin: 0, fontSize: 13, fontWeight: 900, color: 'var(--gp-ink-900)' }}>
         {step === 'thumbnail' ? a.rebuild.towerThumbTitle : a.rebuild.towerTitle}
