@@ -139,6 +139,24 @@
 ### L 보강 (D-CODE-1 확정)
 - 판매자코드 미리 작성 형식: 같은 공급사 사슬 `DMM_a-b`, 다른 공급사 섞이면 조각마다 약자 `DMM_a-OWC_Wxxxxxx`. 옵션별 공급처는 메인 코드 대신 네이버 옵션별 판매자관리코드(sellerManagerCode) 칸 값으로 제안(G 옵션 재고와 연결).
 
+## 1-C. 12-11 21시 Desktop 검증 후 추가 (N·O)
+
+### N. 오너클랜 운영 실패 근본원인 — P1 (Desktop 실측 12-11)
+- 증상: 운영 재고 점검(00:51·12:06 UTC)에서 오너클랜 6개 전부 status unknown, qty -1. 운영 substitute-sources도 오너클랜 후보 0·errors [] (3.4초 만에 끝남 = 바로 실패).
+- 대조: 같은 코드·같은 DB 자격증명으로 **대표님 Mac에서는 getInventory 6개 전부 정상**(5~8초: 판매중 4·품절 2). → 코드 로직이 아니라 운영 환경(Vercel icn1)에서만 실패.
+- 가설(확인 전): ① 오너클랜 API가 허용 IP만 받음(Vercel IP 미등록) ② 인증 응답 지연·타임아웃 ③ 운영 CREDENTIAL_ENCRYPTION_KEY 값 불일치. Hobby 로그 1시간 보관이라 아직 원문 오류 못 봄.
+- 할 일: (1) ownerclan-adapter의 catch가 오류를 삼켜 'unknown'만 남기는 곳 전수 → 스냅샷 status 'error' + 결과 errors[]에 오류 종류·HTTP 상태·본문 앞 200자(비밀값 제외) 기록. substitute-finder도 플랫폼별 실패를 errors에 올림. (2) 읽기 전용 진단 라우트 `GET /api/debug/ownerclan-doctor`(naver-doctor 형식): 자격증명 복호화 성공 여부 · 인증 HTTP 상태/본문 앞부분 · 1건 조회 결과 · 소요시간 · 서버 리전. 키·토큰·비밀번호는 절대 출력 금지.
+- write set: src/lib/sources/ownerclan-adapter.ts, src/lib/sources/substitute-finder.ts, 신규 src/app/api/debug/ownerclan-doctor/route.ts
+
+### N2. 오너클랜 대체상품 검색 속도 — P2 (Code 제안 승인 + 보강)
+- 승인: 오너클랜 키워드 최대 2개(앞 3단어 · 긴 단어 3개), 요청 사이 1.2초 간격, 오너클랜 전체 예산 15초(도매꾹과 병렬).
+- 보강(UX): 패널은 도매꾹 후보를 먼저 보여주고 오너클랜은 '오너클랜에서도 찾기' 버튼(또는 자동 2차 요청)으로 따로 불러온다 → 20초 제한·Too many requests 회피, 첫 화면이 빨라짐. 실패 시 '오너클랜 응답 지연 · 다시 찾기'.
+- write set: substitute-finder.ts(N과 같은 파일 → N 다음 순차), substitute-sources/route.ts, SubstituteSourcePanel.tsx
+
+### O. 미발행 정리 기준 개선 — P3 (D-TIDY-1 제안안, 대표님 승인 시)
+- '정리 제안' 조건을 나이만이 아니라 **공급사 상태와 결합**: ① 초안의 공급처 코드가 공급사에서 사라짐/판매종료 → 즉시 제안 ② 공급사 판매중 → 마지막 수정 후 45일 ③ 공급처 코드 없음 → 30일. 배지 문구에 사유 표시.
+- write set: src/app/crawl/page.tsx(D 탭), 정리 판정 함수(신규 src/lib/products/tidy-suggest.ts)
+
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
 |---|---|---|
