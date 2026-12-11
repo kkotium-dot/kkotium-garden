@@ -50,6 +50,11 @@
 - **문제: 오너클랜이 운영에서만 실패**(로컬 정상) → Code N(오류 노출 + ownerclan-doctor 진단 라우트) P1.
 - 대기 결정: D-TIDY-1(공급사 상태 결합 기준 제안), D-STUDIO-2, D-ENV-1b(대표님 대시보드 삭제).
 
+## 12-12 01시 Desktop 검증
+- N·N2 main 605178d 배포. ownerclan-doctor 운영 GREEN(인증·키 조회 정상) / 대체 검색 오너클랜은 401 '만료' 문구 → 인증 아닌 allItems 경로 문제 → Code N3(P1).
+- A·B 저장 왕복 테스트 통과(테스트 초안 생성·삭제, product_events 1줄 잔존 → D-DATA-1 승인 대기).
+- D-ENV-1: 환경변수는 원래 없었음(#412 실수 기록).
+
 ## 진행 중 / 다음
 - **내일 09시 이후**: 재고 점검이 도매꾹 삭제 184건을 not_found로 기록 → 처분 결정 대기함 '대체상품 찾기'에 합류하는지 확인(WORK_SCHEDULE_BOARD 1순위).
 - **Code 레인**: C(대체상품 찾기 화면, API 완료) 최우선 권장 · A(#74) → B / D 병렬 — `docs/handoff/CODE_HANDOFF_2026-12-09.md`.

@@ -157,6 +157,25 @@
 - '정리 제안' 조건을 나이만이 아니라 **공급사 상태와 결합**: ① 초안의 공급처 코드가 공급사에서 사라짐/판매종료 → 즉시 제안 ② 공급사 판매중 → 마지막 수정 후 45일 ③ 공급처 코드 없음 → 30일. 배지 문구에 사유 표시.
 - write set: src/app/crawl/page.tsx(D 탭), 정리 판정 함수(신규 src/lib/products/tidy-suggest.ts)
 
+## 1-D. 12-12 01시 Desktop 실측 → N3 (P1)
+
+### 실측 사실 (운영 main 605178d)
+| 경로 | 결과 |
+|---|---|
+| /api/debug/ownerclan-doctor (운영, icn1, egress 54.117.112.162) | 복호화 ok · 인증 200(197ms) · item(WFOGZEH) 200 판매중 39996(2.7초) → **자격증명·IP·키 문제 아님** |
+| 운영 substitute-sources?platforms=OWC (2회 연속) | 오너클랜 0건, errors: `all 2 searches failed: BadResponse: OwnerClan GraphQL returned HTTP 401. Body: 유효기간이 만료된 토큰입니다.` |
+| 로컬 searchItems('쿨토시') | 15초 타임아웃(Network error) — allItems 키워드 검색 자체가 매우 느림 |
+| 로컬 토큰 claims | exp = 발급 후 30일 → 50분 캐시 TTL 문제 아님 |
+| 로컬 '토큰 A 발급 → B 발급 → A 사용' | A 계속 유효 → 새 발급이 기존 토큰을 무효화하지 않음 |
+- 결론: 오너클랜 장애의 원인은 **인증이 아니라 allItems(키워드 검색) 경로**에 있다. 401 '만료' 문구가 진짜 만료가 아닐 가능성이 높음(fetchGraphQL은 401 시 재발급·재시도까지 하는데도 같은 401).
+
+### N3 할 일
+1. fetchGraphQL 계측(비밀값 금지): 401 시 재시도 여부, 재시도 토큰이 첫 토큰과 다른지(sha256 앞 8자만), 쿼리 이름(item/itemsByKeys/allItems), URL 길이, 소요시간을 errors 문자열에 포함.
+2. allItems 검색 요청을 매뉴얼과 대조: GET URL 길이 제한(쿼리+variables가 길면 게이트웨이가 401/만료 문구를 낼 수 있음) → 매뉴얼이 허용하면 POST 본문으로 전송, 아니면 필드 최소화·first 축소. 프로젝트 지식 'Domeggook Open API and Private API Integration Strategy' / 오너클랜 매뉴얼 근거 확인.
+3. ownerclan-doctor에 `&search=<키워드>` 옵션 추가: allItems 1회 시간·HTTP·본문 앞부분.
+4. 재고 점검은 itemsByKeys(키 조회)라 별개 — 12-12 00:51 UTC 점검 결과의 errors[OWC]로 확인(N에서 기록 추가됨).
+- write set: src/lib/sources/ownerclan-adapter.ts, src/app/api/debug/ownerclan-doctor/route.ts
+
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
 |---|---|---|
