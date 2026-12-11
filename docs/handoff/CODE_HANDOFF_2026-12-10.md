@@ -153,7 +153,7 @@
 - 보강(UX): 패널은 도매꾹 후보를 먼저 보여주고 오너클랜은 '오너클랜에서도 찾기' 버튼(또는 자동 2차 요청)으로 따로 불러온다 → 20초 제한·Too many requests 회피, 첫 화면이 빨라짐. 실패 시 '오너클랜 응답 지연 · 다시 찾기'.
 - write set: substitute-finder.ts(N과 같은 파일 → N 다음 순차), substitute-sources/route.ts, SubstituteSourcePanel.tsx
 
-### O. 미발행 정리 기준 개선 — P3 (D-TIDY-1 제안안, 대표님 승인 시)
+### O. 미발행 정리 기준 개선 — P2 (D-TIDY-1 대표님 승인 12-12: 하이브리드)
 - '정리 제안' 조건을 나이만이 아니라 **공급사 상태와 결합**: ① 초안의 공급처 코드가 공급사에서 사라짐/판매종료 → 즉시 제안 ② 공급사 판매중 → 마지막 수정 후 45일 ③ 공급처 코드 없음 → 30일. 배지 문구에 사유 표시.
 - write set: src/app/crawl/page.tsx(D 탭), 정리 판정 함수(신규 src/lib/products/tidy-suggest.ts)
 
@@ -175,6 +175,26 @@
 3. ownerclan-doctor에 `&search=<키워드>` 옵션 추가: allItems 1회 시간·HTTP·본문 앞부분.
 4. 재고 점검은 itemsByKeys(키 조회)라 별개 — 12-12 00:51 UTC 점검 결과의 errors[OWC]로 확인(N에서 기록 추가됨).
 - write set: src/lib/sources/ownerclan-adapter.ts, src/app/api/debug/ownerclan-doctor/route.ts
+
+## 1-E. 12-12 03시 대표님 지시 반영 (P·Q·R·S)
+
+### P. 오너클랜 상품 크롤링(꿀통에 담기) — P1 (대표님 12-12)
+- 목표: 도매꾹/도매매처럼 오너클랜 상품도 URL 또는 상품코드(W+6자리)를 넣으면 꿀통 꽃수레에 담기 → 씨앗심기로 이어짐.
+- 현황(grep): 크롤 라우트 3곳(src/app/api/crawl/route.ts:13, crawler/stream/route.ts:18, crawler/domemae/route.ts:43)이 각자 도매꾹 전용 extractProductNo를 씀 → 오너클랜 URL은 인식 불가.
+- 할 일: ① 공용 해석기 src/lib/sources/url-resolver.ts: 입력(URL·코드) → {platform, productNo}. 도매꾹 기존 규칙 그대로 + 오너클랜 상품 URL(형식은 대표님이 준 실제 URL로 확정 — 추측 금지, 받을 때까지 코드 직접 입력만) + 'W'+6자리 단독 코드. ② 3개 라우트가 해석기 → getAdapter(platform).getItemDetail 사용(오너클랜 어댑터 getItemDetail 이미 있음, 키 조회는 운영 정상). ③ 담긴 상품의 판매자코드 기본값 `OWC_<코드>`(D-CODE-1), supplier_platform_code=OWC, 공급사 자동 지정(H의 vendor 분기). ④ 이미지·옵션·배송비 매핑은 오너클랜 응답 필드로(없는 값은 비움, 꾸며내지 않음).
+- write set: 신규 src/lib/sources/url-resolver.ts, 위 크롤 라우트 3개, src/lib/sources/ownerclan-adapter.ts(getItemDetail 필드 보강만 — N3와 같은 파일이라 **N3 다음 순차**)
+
+### Q. 연동 상품 상세 미리보기 + 새로 만들기 — P2 (D-STUDIO-2 결정)
+- 꽃단장 2단계: description이 네이버 스마트에디터 HTML이면 ③설명 칸 대신 '스토어 상세 미리보기'(sandbox iframe, 읽기 전용) 표시 + [앱 형식으로 새로 만들기] 버튼. 누르면 빈 4칸 편집을 시작하되 기존 description은 별도 보존(되돌리기 가능), 저장 전까지 원본 불변.
+- write set: src/app/studio/** (B 영역)
+
+### R. 화면 문구 이모지 정리 — P3
+- strings JSON·컴포넌트 문자열의 꼬띠 이모지를 Lucide 아이콘(또는 제거)으로. grep으로 전수.
+- write set: src/lib/**/*.strings.ko.json, 해당 컴포넌트
+
+### S. 마진 공식 통일 — P3
+- 등록 POST와 수정 PUT 모두 calculateMargin(수수료·배송 포함) 하나로.
+- write set: src/app/api/products/route.ts(POST 부분)
 
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
