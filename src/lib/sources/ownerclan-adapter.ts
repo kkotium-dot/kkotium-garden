@@ -27,6 +27,7 @@
 // placement (placeOrder) remains NotImplemented until Sprint 8.
 // ============================================================================
 
+import { createHash } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { decryptCredential } from '@/lib/security/credential-crypto';
 import {
@@ -164,48 +165,82 @@ async function getToken(): Promise<string> {
   return token;
 }
 
+/** N3 (2026-12-12): short, non-reversible token fingerprint for diagnostics (sha256, 8 hex). */
+function tokenFp(token: string): string {
+  return createHash('sha256').update(token).digest('hex').slice(0, 8);
+}
+
+/** N3: top-level field of a query ("allItems", "itemsByKeys", ...) for error tags. */
+function opName(query: string): string {
+  return /\{\s*([A-Za-z_]\w*)/.exec(query)?.[1] ?? 'unknown';
+}
+
+export interface GraphQLCallOptions {
+  /** Per-request timeout. allItems keyword search was measured at 10-45s (12-12). */
+  timeoutMs?: number;
+}
+
 /**
  * Execute a GraphQL query against OwnerClan's single endpoint using GET
  * (per manual: reads use GET with `query` as a URL param). Auto-retries once
  * with a forced re-auth if the first attempt gets a 401 (token expired
  * earlier than our TTL estimate).
+ *
+ * N3 (2026-12-12): every thrown error carries a diagnostic tag
+ * "[op=.. url=.. a1=<http>/<ms>/tok=<fp>(cached|fresh) a2=..]" so a failure
+ * in prod tells which query, how long the URL was, how long each attempt took,
+ * whether the 401 retry ran and whether it used a different token. Only a
+ * sha256 prefix of the token is ever included.
  */
-async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
-  const run = async (token: string): Promise<Response> => {
-    const url = new URL(GRAPHQL_URL);
-    url.searchParams.set('query', query);
-    if (variables) url.searchParams.set('variables', JSON.stringify(variables));
-    return fetch(url.toString(), {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown>, opts: GraphQLCallOptions = {}): Promise<T> {
+  const timeoutMs = opts.timeoutMs ?? FETCH_TIMEOUT_MS;
+  const url = new URL(GRAPHQL_URL);
+  url.searchParams.set('query', query);
+  if (variables) url.searchParams.set('variables', JSON.stringify(variables));
+  const href = url.toString();
+  const attempts: string[] = [];
+  const tag = () => `[op=${opName(query)} url=${href.length} ${attempts.join(' ')}]`;
+
+  const run = async (token: string, source: 'cached' | 'fresh'): Promise<Response> => {
+    const label = `a${attempts.length + 1}`;
+    const t0 = Date.now();
+    try {
+      const r = await fetch(href, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      attempts.push(`${label}=${r.status}/${Date.now() - t0}ms/tok=${tokenFp(token)}(${source})`);
+      return r;
+    } catch (e) {
+      attempts.push(`${label}=ERR/${Date.now() - t0}ms/tok=${tokenFp(token)}(${source})`);
+      throw new SourceAdapterError(
+        PLATFORM_CODE,
+        'Network',
+        `Network error contacting OwnerClan GraphQL ${tag()} timeout ${timeoutMs}ms (${describeSourceError(e, 120)})`,
+        e,
+      );
+    }
   };
 
+  const wasCached = !!cachedToken && Date.now() - cachedToken.issuedAt < TOKEN_TTL_MS;
   let token = await getToken();
-  let res: Response;
-  try {
-    res = await run(token);
-  } catch (e) {
-    throw new SourceAdapterError(PLATFORM_CODE, 'Network', 'Network error contacting OwnerClan GraphQL endpoint.', e);
-  }
+  let res = await run(token, wasCached ? 'cached' : 'fresh');
 
   if (res.status === 401) {
     // Token expired sooner than expected — force re-auth once.
+    const firstBody = await res.text().catch(() => '');
+    attempts[attempts.length - 1] += `:"${excerpt(firstBody).slice(0, 40)}"`;
     cachedToken = null;
     token = await getToken();
-    try {
-      res = await run(token);
-    } catch (e) {
-      throw new SourceAdapterError(PLATFORM_CODE, 'Network', 'Network error on OwnerClan GraphQL retry.', e);
-    }
+    res = await run(token, 'fresh');
   }
 
   if (!res.ok) {
     // N: the status alone hid the cause (IP block vs. throttling vs. outage).
     const bodyText = await res.text().catch(() => '');
     const kind = res.status === 429 ? 'RateLimited' : res.status === 403 ? 'AuthFailed' : 'BadResponse';
-    throw new SourceAdapterError(PLATFORM_CODE, kind, `OwnerClan GraphQL returned HTTP ${res.status}. Body: ${excerpt(bodyText)}`);
+    throw new SourceAdapterError(PLATFORM_CODE, kind, `OwnerClan GraphQL returned HTTP ${res.status} ${tag()} Body: ${excerpt(bodyText)}`);
   }
 
   const rawBody = await res.text();
@@ -213,17 +248,17 @@ async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown
   try {
     json = JSON.parse(rawBody) as { data?: T; errors?: Array<{ message: string }> };
   } catch (e) {
-    throw new SourceAdapterError(PLATFORM_CODE, 'BadResponse', `OwnerClan GraphQL returned non-JSON. Body: ${excerpt(rawBody)}`, e);
+    throw new SourceAdapterError(PLATFORM_CODE, 'BadResponse', `OwnerClan GraphQL returned non-JSON ${tag()} Body: ${excerpt(rawBody)}`, e);
   }
   if (json.errors && json.errors.length > 0) {
     throw new SourceAdapterError(
       PLATFORM_CODE,
       'BadResponse',
-      `OwnerClan GraphQL errors: ${json.errors.map((e) => e.message).join('; ')}`,
+      `OwnerClan GraphQL errors ${tag()}: ${json.errors.map((e) => e.message).join('; ')}`,
     );
   }
   if (json.data === undefined) {
-    throw new SourceAdapterError(PLATFORM_CODE, 'BadResponse', 'OwnerClan GraphQL response missing data field.');
+    throw new SourceAdapterError(PLATFORM_CODE, 'BadResponse', `OwnerClan GraphQL response missing data field. ${tag()}`);
   }
   return json.data;
 }
@@ -277,6 +312,15 @@ function optionLabel(o: OwnerClanItemOption): string {
 
 const PRODUCT_URL = (key: string) => `https://www.ownerclan.com/V2/product/view.php?selfcode=${encodeURIComponent(key)}`;
 const SEARCH_MAX_PAGE_SIZE = 50;
+/**
+ * N3 (2026-12-12, measured locally against prod API): allItems keyword search
+ * took 10-31s over GET (and one POST took >45s), so the default 15s fetch
+ * timeout cut most searches. 30s still fits inside the substitute finder's
+ * 35s OwnerClan budget. GET is kept: POST was accepted but not reliably faster.
+ */
+const SEARCH_TIMEOUT_MS = 30_000;
+/** allItems keyword search query (shared with the doctor's &search= probe). */
+const ALL_ITEMS_SEARCH_QUERY = `query($s: String, $n: Int, $min: Int, $max: Int) { allItems(first: $n, search: $s, status: available, minPrice: $min, maxPrice: $max) { edges { node { key name price production metadata images(size: small) } } } }`;
 
 interface OwnerClanItem {
   key: string;
@@ -386,13 +430,11 @@ export class OwnerClanAdapter implements SourceAdapter {
     const pageSize = Math.min(SEARCH_MAX_PAGE_SIZE, Math.max(1, filter.pageSize ?? 20));
     const page = filter.page ?? 1;
     if (page > 1) return { items: [], totalCount: 0, page, pageSize };
-    const query = `query($s: String, $n: Int, $min: Int, $max: Int) { allItems(first: $n, search: $s, status: available, minPrice: $min, maxPrice: $max) { edges { node { key name price production metadata images(size: small) } } } }`;
-    const data = await fetchGraphQL<{ allItems: { edges: Array<{ node: OwnerClanItem | null } | null> } | null }>(query, {
-      s: filter.keyword ?? '',
-      n: pageSize,
-      min: filter.minPrice ?? null,
-      max: filter.maxPrice ?? null,
-    });
+    const data = await fetchGraphQL<{ allItems: { edges: Array<{ node: OwnerClanItem | null } | null> } | null }>(
+      ALL_ITEMS_SEARCH_QUERY,
+      { s: filter.keyword ?? '', n: pageSize, min: filter.minPrice ?? null, max: filter.maxPrice ?? null },
+      { timeoutMs: SEARCH_TIMEOUT_MS },
+    );
     const nodes = (data.allItems?.edges ?? []).map((e) => e?.node).filter((n): n is OwnerClanItem => !!n && !!n.key);
     return {
       items: nodes.map((n) => ({
@@ -511,9 +553,19 @@ export interface OwnerClanDiagnosis {
   credentials: { configured: boolean; usernameHint: string | null; decrypt: 'ok' | 'failed' | 'skipped'; error?: string };
   auth: { attempted: boolean; httpStatus: number | null; ms: number | null; tokenShapeOk: boolean; tokenLength: number | null; bodyExcerpt?: string; error?: string };
   query: { attempted: boolean; sampleKey: string | null; httpStatus: number | null; ms: number | null; item?: { key: string; status: string; qty: number } | null; bodyExcerpt?: string; error?: string };
+  /**
+   * N3: allItems keyword search, run twice: `direct` with the token this
+   * diagnosis just issued (raw HTTP), `adapter` through searchItems (cached
+   * token + 401 retry, exactly the substitute-finder path).
+   */
+  search?: {
+    keyword: string;
+    direct: { httpStatus: number | null; ms: number | null; urlLength: number; edges: number | null; tokenFp: string | null; bodyExcerpt?: string; error?: string };
+    adapter: { ms: number; count: number | null; error?: string };
+  };
 }
 
-export async function diagnoseOwnerClan(sampleKey: string | null): Promise<OwnerClanDiagnosis> {
+export async function diagnoseOwnerClan(sampleKey: string | null, searchKeyword: string | null = null): Promise<OwnerClanDiagnosis> {
   const out: OwnerClanDiagnosis = {
     credentials: { configured: false, usernameHint: null, decrypt: 'skipped' },
     auth: { attempted: false, httpStatus: null, ms: null, tokenShapeOk: false, tokenLength: null },
@@ -573,6 +625,7 @@ export async function diagnoseOwnerClan(sampleKey: string | null): Promise<Owner
     out.auth.ms = Date.now() - t0;
     out.auth.error = describeSourceError(e, 200);
   }
+  if (token && searchKeyword) out.search = await diagnoseSearch(token, searchKeyword);
   if (!token || !sampleKey) return out;
 
   out.query.attempted = true;
@@ -605,6 +658,43 @@ export async function diagnoseOwnerClan(sampleKey: string | null): Promise<Owner
     out.query.error = describeSourceError(e, 200);
   }
   return out;
+}
+
+async function diagnoseSearch(token: string, keyword: string): Promise<NonNullable<OwnerClanDiagnosis['search']>> {
+  const url = new URL(GRAPHQL_URL);
+  url.searchParams.set('query', ALL_ITEMS_SEARCH_QUERY);
+  url.searchParams.set('variables', JSON.stringify({ s: keyword, n: 20, min: null, max: null }));
+  const href = url.toString();
+  const direct: NonNullable<OwnerClanDiagnosis['search']>['direct'] = { httpStatus: null, ms: null, urlLength: href.length, edges: null, tokenFp: tokenFp(token) };
+  const t0 = Date.now();
+  try {
+    const res = await fetch(href, { method: 'GET', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
+    direct.httpStatus = res.status;
+    const body = await res.text();
+    direct.ms = Date.now() - t0;
+    try {
+      const json = JSON.parse(body) as { data?: { allItems?: { edges?: unknown[] } }; errors?: Array<{ message: string }> };
+      direct.edges = json.data?.allItems?.edges?.length ?? null;
+      if (json.errors?.length) direct.error = redactSecrets(json.errors.map((x) => x.message).join('; ')).slice(0, 200);
+      if (!res.ok) direct.bodyExcerpt = excerpt(body);
+    } catch {
+      direct.bodyExcerpt = excerpt(body);
+    }
+  } catch (e) {
+    direct.ms = Date.now() - t0;
+    direct.error = describeSourceError(e, 200);
+  }
+
+  const t1 = Date.now();
+  const adapter: NonNullable<OwnerClanDiagnosis['search']>['adapter'] = { ms: 0, count: null };
+  try {
+    const r = await ownerClanAdapter.searchItems({ keyword, page: 1, pageSize: 20 });
+    adapter.count = r.items.length;
+  } catch (e) {
+    adapter.error = describeSourceError(e, 400);
+  }
+  adapter.ms = Date.now() - t1;
+  return { keyword, direct, adapter };
 }
 
 // Singleton instance for convenience.

@@ -4,18 +4,21 @@
 // and DB credentials worked locally. This reports, step by step: server region
 // and outbound IP, encryption-key presence, credential decrypt result, auth
 // HTTP status/body excerpt/timing, and one item lookup.
+// N3 (2026-12-12): &search=<keyword> also runs one allItems keyword search,
+// directly with the fresh token and through the adapter (substitute path).
 // Never outputs the password, the token, or CREDENTIAL_ENCRYPTION_KEY.
 //
 // Usage:
 //   curl http://localhost:3000/api/debug/ownerclan-doctor
-//   curl "https://kkotium-garden.vercel.app/api/debug/ownerclan-doctor?secret=<CRON_SECRET>[&key=<OwnerClan item key>]"
+//   curl "https://kkotium-garden.vercel.app/api/debug/ownerclan-doctor?secret=<CRON_SECRET>[&key=<OwnerClan item key>][&search=<keyword>]"
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { diagnoseOwnerClan } from '@/lib/sources/ownerclan-adapter';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-export const maxDuration = 45;
+// auth 15s + item 15s + search (direct 30s + adapter up to 2x30s with the 401 retry)
+export const maxDuration = 150;
 
 const toKST = (d: Date) => new Date(d.getTime() + 9 * 3_600_000).toISOString().replace('Z', '+09:00');
 
@@ -49,7 +52,8 @@ export async function GET(request: NextRequest) {
     sampleKey = p?.supplier_product_code ?? null;
   }
 
-  const diagnosis = await diagnoseOwnerClan(sampleKey);
+  const searchKeyword = url.searchParams.get('search')?.trim().slice(0, 50) || null;
+  const diagnosis = await diagnoseOwnerClan(sampleKey, searchKeyword);
 
   const report: string[] = [];
   if (!keyHex || !/^[0-9a-fA-F]{64}$/.test(keyHex)) report.push('RED: CREDENTIAL_ENCRYPTION_KEY missing or not 64 hex chars');
@@ -66,6 +70,15 @@ export async function GET(request: NextRequest) {
     else report.push(`RED: item lookup returned nothing (HTTP ${diagnosis.query.httpStatus ?? '-'}${diagnosis.query.error ? `, ${diagnosis.query.error}` : ''})`);
   } else if (diagnosis.auth.tokenShapeOk && !sampleKey) {
     report.push('YELLOW: no OwnerClan product to test with (pass ?key=)');
+  }
+
+  const sr = diagnosis.search;
+  if (sr) {
+    const d = sr.direct;
+    if (d.httpStatus === 200 && d.edges !== null) report.push(`GREEN: search "${sr.keyword}" direct -> ${d.edges} items (${d.ms}ms, url ${d.urlLength})`);
+    else report.push(`RED: search "${sr.keyword}" direct -> HTTP ${d.httpStatus ?? '-'} (${d.ms ?? '-'}ms, url ${d.urlLength})${d.error ? ` ${d.error}` : ''}${d.bodyExcerpt ? ` body: ${d.bodyExcerpt}` : ''}`);
+    if (sr.adapter.error) report.push(`RED: search via adapter failed (${sr.adapter.ms}ms): ${sr.adapter.error}`);
+    else report.push(`GREEN: search via adapter -> ${sr.adapter.count} items (${sr.adapter.ms}ms)`);
   }
 
   return NextResponse.json({

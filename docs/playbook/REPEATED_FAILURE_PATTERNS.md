@@ -129,3 +129,7 @@ git status --short   # 각 워크트리에서 실행 — ahead=0이어도 필수
 - 사례: 도매꾹 multiple=true poison batch(#397). 묶음 실패를 '재고 -1'로 기록해 오판 직전.
 - 체크: 새 외부 API·규모 변화 시 표본 단건 대조. 누락 항목을 '실패'와 '부재'로 구분해 기록.
 
+
+### F8. 접근성 트리로 입력값 판정 — placeholder를 값으로 오인
+- 사례: 12-12 #107 씨앗심기 재열기 '옵션명 칸이 비어 보임' → 실제 값은 '색상/사이즈'로 채워져 있었음(N3 결과 §3). read_page는 textbox를 placeholder 이름으로만 보여줌.
+- 체크: 입력칸이 비었는지는 스크린샷 또는 `input.value`(javascript_tool)로 확인한 뒤 보고.
