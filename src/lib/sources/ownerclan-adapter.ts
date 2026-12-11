@@ -40,6 +40,9 @@ import {
   OrderResult,
   SourceAdapterError,
   notImplemented,
+  redactSecrets,
+  describeSourceError,
+  INV_STATUS_ERROR,
 } from './source-adapter';
 
 const PLATFORM_CODE = 'OWC';
@@ -48,6 +51,14 @@ const PLATFORM_NAME = 'OwnerClan';
 const AUTH_URL = 'https://auth.ownerclan.com/auth';
 const GRAPHQL_URL = 'https://api.ownerclan.com/v1/graphql';
 const FETCH_TIMEOUT_MS = 15_000;
+/** N (2026-12-12): response body excerpt kept in error messages (no secrets). */
+const BODY_EXCERPT = 200;
+
+function excerpt(body: string, secret?: string): string {
+  let t = body.replace(/\s+/g, ' ').trim();
+  if (secret && secret.length >= 4) t = t.split(secret).join('[redacted]');
+  return redactSecrets(t).slice(0, BODY_EXCERPT);
+}
 
 // In-memory JWT cache (per server instance). OwnerClan JWT TTL is not
 // documented in the manual, so we conservatively re-auth every 50 minutes
@@ -92,7 +103,7 @@ async function issueToken(username: string, password: string): Promise<string> {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
   } catch (e) {
-    throw new SourceAdapterError(PLATFORM_CODE, 'Network', 'Network error contacting OwnerClan auth endpoint.', e);
+    throw new SourceAdapterError(PLATFORM_CODE, 'Network', `Network error contacting OwnerClan auth endpoint (${describeSourceError(e, 160)}).`, e);
   }
 
   if (!res.ok) {
@@ -102,11 +113,11 @@ async function issueToken(username: string, password: string): Promise<string> {
     // an IP/account-not-provisioned block (#231 — don't guess, show the
     // actual server message).
     const bodyText = await res.text().catch(() => '');
-    const kind = res.status === 401 || res.status === 403 ? 'AuthFailed' : 'BadResponse';
+    const kind = res.status === 401 || res.status === 403 ? 'AuthFailed' : res.status === 429 ? 'RateLimited' : 'BadResponse';
     throw new SourceAdapterError(
       PLATFORM_CODE,
       kind,
-      `OwnerClan auth returned HTTP ${res.status}. Body: ${bodyText.slice(0, 500)}`,
+      `OwnerClan auth returned HTTP ${res.status}. Body: ${excerpt(bodyText, password)}`,
     );
   }
 
@@ -191,10 +202,19 @@ async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown
   }
 
   if (!res.ok) {
-    throw new SourceAdapterError(PLATFORM_CODE, 'BadResponse', `OwnerClan GraphQL returned HTTP ${res.status}.`);
+    // N: the status alone hid the cause (IP block vs. throttling vs. outage).
+    const bodyText = await res.text().catch(() => '');
+    const kind = res.status === 429 ? 'RateLimited' : res.status === 403 ? 'AuthFailed' : 'BadResponse';
+    throw new SourceAdapterError(PLATFORM_CODE, kind, `OwnerClan GraphQL returned HTTP ${res.status}. Body: ${excerpt(bodyText)}`);
   }
 
-  const json = (await res.json()) as { data?: T; errors?: Array<{ message: string }> };
+  const rawBody = await res.text();
+  let json: { data?: T; errors?: Array<{ message: string }> };
+  try {
+    json = JSON.parse(rawBody) as { data?: T; errors?: Array<{ message: string }> };
+  } catch (e) {
+    throw new SourceAdapterError(PLATFORM_CODE, 'BadResponse', `OwnerClan GraphQL returned non-JSON. Body: ${excerpt(rawBody)}`, e);
+  }
   if (json.errors && json.errors.length > 0) {
     throw new SourceAdapterError(
       PLATFORM_CODE,
@@ -400,6 +420,11 @@ export class OwnerClanAdapter implements SourceAdapter {
     if (productNos.length === 0) return [];
     const query = `query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key price status production metadata options { price quantity } } }`;
     const polledAt = new Date();
+    // N (2026-12-12): authenticate first. An auth/network failure here fails
+    // every key the same way, so it is thrown to the caller (the poller then
+    // records status 'error' + the reason) instead of being retried per key
+    // and flattened into a silent 'unknown' (prod 12-11: 6/6 unknown, no log).
+    await getToken();
     let data: { itemsByKeys: OwnerClanItem[] };
     try {
       data = await fetchGraphQL<{ itemsByKeys: OwnerClanItem[] }>(query, { keys: productNos });
@@ -409,19 +434,39 @@ export class OwnerClanAdapter implements SourceAdapter {
       // the batch read as an error (3 OwnerClan listings on 12-09 21:00). Fall
       // back to one call per key so a single bad key only affects itself.
       if (productNos.length === 1) throw err;
+      // Throttled or auth lost mid-run: retrying each key would only repeat it.
+      if (err instanceof SourceAdapterError && (err.kind === 'AuthFailed' || err.kind === 'RateLimited')) throw err;
       // Sequential on purpose: parallel single calls were measured to fail
       // (one of three returned nothing), most likely provider throttling.
       const parts: InventorySnapshot[] = [];
       for (const no of productNos) {
         try {
           parts.push((await this.getInventory([no]))[0]);
-        } catch {
-          parts.push({ productNo: no, qty: -1, status: 'unknown', supplierPrice: null, polledAt });
+        } catch (e) {
+          // N: 'error' (lookup failed) is not 'unknown' (not returned) — keep the reason.
+          parts.push({ productNo: no, qty: -1, status: INV_STATUS_ERROR, supplierPrice: null, error: describeSourceError(e), polledAt });
         }
       }
       return parts;
     }
-    const byKey = new Map(data.itemsByKeys.map((it) => [it.key, it]));
+    // N (2026-12-12, measured locally): the same single-key itemsByKeys call
+    // returned the item once (45s) and an empty list once (6s), with HTTP 200
+    // and no errors. An empty list is therefore not proof the items are gone:
+    // retry once, and if a multi-key batch is still empty mark it as a failed
+    // lookup ('error') instead of N silent unknowns. A single key that stays
+    // empty keeps 'unknown' so a really delisted item still reaches source-gone.
+    if ((data.itemsByKeys ?? []).length === 0) {
+      try {
+        data = await fetchGraphQL<{ itemsByKeys: OwnerClanItem[] }>(query, { keys: productNos });
+      } catch {
+        data = { itemsByKeys: [] };
+      }
+      if ((data.itemsByKeys ?? []).length === 0 && productNos.length > 1) {
+        const reason = `BadResponse: OwnerClan itemsByKeys returned an empty list for ${productNos.length} keys (twice)`;
+        return productNos.map((no) => ({ productNo: no, qty: -1, status: INV_STATUS_ERROR, supplierPrice: null, error: reason, polledAt }));
+      }
+    }
+    const byKey = new Map((data.itemsByKeys ?? []).map((it) => [it.key, it]));
     return productNos.map((no) => {
       const it = byKey.get(no);
       return {
@@ -452,6 +497,114 @@ export class OwnerClanAdapter implements SourceAdapter {
     const detail = await this.getItemDetail(productNo);
     return detail?.minQuantity ?? 1;
   }
+}
+
+// ----------------------------------------------------------------------------
+// N (2026-12-12): read-only diagnosis for /api/debug/ownerclan-doctor.
+// Prod (Vercel icn1) read every OwnerClan key as unknown while the same code
+// and DB credentials worked on the operator's Mac. Each step reports what it
+// saw (HTTP status, body excerpt, timing) so the cause can be told apart:
+// IP allowlist, auth latency/timeout, or a CREDENTIAL_ENCRYPTION_KEY mismatch.
+// Never returns the password, the token, or the encryption key.
+// ----------------------------------------------------------------------------
+export interface OwnerClanDiagnosis {
+  credentials: { configured: boolean; usernameHint: string | null; decrypt: 'ok' | 'failed' | 'skipped'; error?: string };
+  auth: { attempted: boolean; httpStatus: number | null; ms: number | null; tokenShapeOk: boolean; tokenLength: number | null; bodyExcerpt?: string; error?: string };
+  query: { attempted: boolean; sampleKey: string | null; httpStatus: number | null; ms: number | null; item?: { key: string; status: string; qty: number } | null; bodyExcerpt?: string; error?: string };
+}
+
+export async function diagnoseOwnerClan(sampleKey: string | null): Promise<OwnerClanDiagnosis> {
+  const out: OwnerClanDiagnosis = {
+    credentials: { configured: false, usernameHint: null, decrypt: 'skipped' },
+    auth: { attempted: false, httpStatus: null, ms: null, tokenShapeOk: false, tokenLength: null },
+    query: { attempted: false, sampleKey, httpStatus: null, ms: null },
+  };
+
+  const platform = await prisma.platform.findUnique({
+    where: { code: PLATFORM_CODE },
+    select: { loginUsername: true, encryptedPassword: true },
+  });
+  out.credentials.configured = !!platform?.loginUsername && !!platform?.encryptedPassword;
+  if (platform?.loginUsername) {
+    const u = platform.loginUsername;
+    out.credentials.usernameHint = `${u.slice(0, 2)}*** (len ${u.length})`;
+  }
+  if (!out.credentials.configured) return out;
+
+  let password: string;
+  try {
+    password = decryptCredential(platform!.encryptedPassword!);
+    out.credentials.decrypt = 'ok';
+  } catch (e) {
+    out.credentials.decrypt = 'failed';
+    out.credentials.error = describeSourceError(e, 200);
+    return out;
+  }
+
+  out.auth.attempted = true;
+  let token: string | null = null;
+  const t0 = Date.now();
+  try {
+    const res = await fetch(AUTH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ service: 'ownerclan', userType: 'seller', username: platform!.loginUsername, password }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    out.auth.httpStatus = res.status;
+    const body = (await res.text()).trim();
+    out.auth.ms = Date.now() - t0;
+    if (res.ok) {
+      let candidate = body;
+      if (body.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(body) as { token?: string; accessToken?: string };
+          candidate = parsed.token ?? parsed.accessToken ?? '';
+        } catch { candidate = ''; }
+      }
+      out.auth.tokenShapeOk = candidate.length > 20 && candidate.split('.').length === 3;
+      out.auth.tokenLength = candidate.length || null;
+      if (out.auth.tokenShapeOk) token = candidate;
+      else out.auth.bodyExcerpt = excerpt(body, password);
+    } else {
+      out.auth.bodyExcerpt = excerpt(body, password);
+    }
+  } catch (e) {
+    out.auth.ms = Date.now() - t0;
+    out.auth.error = describeSourceError(e, 200);
+  }
+  if (!token || !sampleKey) return out;
+
+  out.query.attempted = true;
+  const q = `query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key status options { quantity } } }`;
+  const url = new URL(GRAPHQL_URL);
+  url.searchParams.set('query', q);
+  url.searchParams.set('variables', JSON.stringify({ keys: [sampleKey] }));
+  const t1 = Date.now();
+  try {
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    out.query.httpStatus = res.status;
+    const body = await res.text();
+    out.query.ms = Date.now() - t1;
+    try {
+      const json = JSON.parse(body) as { data?: { itemsByKeys?: OwnerClanItem[] }; errors?: Array<{ message: string }> };
+      if (json.errors?.length) out.query.error = redactSecrets(json.errors.map((x) => x.message).join('; ')).slice(0, 200);
+      const it = json.data?.itemsByKeys?.[0];
+      out.query.item = it ? { key: it.key, status: normalizeOwcStatus(it.status), qty: sumOptionQuantities(it.options) } : null;
+      if (!it && res.ok && !out.query.error) out.query.error = 'HTTP 200 but itemsByKeys was empty (OwnerClan was measured to do this intermittently)';
+      if (!res.ok) out.query.bodyExcerpt = excerpt(body);
+    } catch {
+      out.query.bodyExcerpt = excerpt(body);
+    }
+  } catch (e) {
+    out.query.ms = Date.now() - t1;
+    out.query.error = describeSourceError(e, 200);
+  }
+  return out;
 }
 
 // Singleton instance for convenience.

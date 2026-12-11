@@ -45,7 +45,7 @@ export async function loadSourceGoneFlags(productIds: string[]): Promise<Map<str
     const snapshots = await prisma.inventorySnapshot.findMany({
       where: { productId: { in: productIds } },
       orderBy: { polledAt: 'desc' },
-      select: { productId: true, qty: true },
+      select: { productId: true, qty: true, status: true },
     });
     const counts = countLeadingNegatives(snapshots);
     for (const id of productIds) out.set(id, isSourceGoneFromCount(counts.get(id)));

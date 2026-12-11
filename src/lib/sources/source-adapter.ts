@@ -143,6 +143,13 @@ export interface ItemListResult {
 /**
  * Inventory snapshot for a single product (used by getInventory bulk call).
  */
+/**
+ * N (2026-12-12): snapshot status written when the lookup itself failed
+ * (auth, network, throttling). Unlike 'unknown' (the supplier did not return
+ * the key), it says nothing about the item: no alarm, no source-gone count.
+ */
+export const INV_STATUS_ERROR = 'error';
+
 export interface InventorySnapshot {
   productNo: string;
   /** Stock count. -1 = unknown, 0 = sold out. */
@@ -155,6 +162,11 @@ export interface InventorySnapshot {
   sellerId?: string | null;
   /** Seller display name (store nick, else company name). */
   sellerName?: string | null;
+  /**
+   * N (2026-12-12): why this key could not be read (status 'error'). Never
+   * contains credentials or tokens. Callers surface it in their errors[].
+   */
+  error?: string | null;
   /** When the snapshot was captured. */
   polledAt: Date;
 }
@@ -284,6 +296,37 @@ export class SourceAdapterError extends Error {
     super(message);
     this.name = 'SourceAdapterError';
   }
+}
+
+/**
+ * N (2026-12-12): one-line, secret-free description of any adapter failure for
+ * errors[] arrays — error kind, message, and the low-level network cause
+ * (e.g. ETIMEDOUT, ECONNRESET, TimeoutError) that `fetch failed` hides.
+ */
+export function describeSourceError(e: unknown, max = 300): string {
+  if (!(e instanceof Error)) return String(e).slice(0, max);
+  const kind = e instanceof SourceAdapterError ? `${e.kind}: ` : `${e.name}: `;
+  const causes: string[] = [];
+  let c: unknown = e instanceof SourceAdapterError ? e.cause : (e as { cause?: unknown }).cause;
+  for (let depth = 0; c && depth < 3; depth += 1) {
+    if (c instanceof Error) {
+      const code = (c as { code?: string }).code;
+      causes.push(`${c.name}${code ? `(${code})` : ''}: ${c.message}`);
+      c = (c as { cause?: unknown }).cause;
+    } else {
+      causes.push(String(c));
+      break;
+    }
+  }
+  const text = `${kind}${e.message}${causes.length ? ` <- ${causes.join(' <- ')}` : ''}`;
+  return redactSecrets(text).slice(0, max);
+}
+
+/** Strip bearer tokens and JWT-looking strings from free text before it is stored or returned. */
+export function redactSecrets(text: string): string {
+  return text
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [redacted]')
+    .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[jwt-redacted]');
 }
 
 /**

@@ -44,6 +44,7 @@ import { calculateMargin } from '@/lib/utils/format';
 import { chainKey, chainOf, pickTrackedEntry, type ChainEntry, type ChainReading } from '@/lib/products/supplier-chain';
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
+import { describeSourceError, INV_STATUS_ERROR } from '@/lib/sources/source-adapter';
 
 // ----------------------------------------------------------------------------
 // Constants
@@ -182,7 +183,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     if (!adapter) {
       result.errors.push(`${platformCode} adapter not registered`);
       for (const no of productNos) {
-        readings.set(`${platformCode}:${no}`, { productNo: no, qty: -1, status: 'error', supplierPrice: null, polledAt: new Date() });
+        readings.set(`${platformCode}:${no}`, { productNo: no, qty: -1, status: INV_STATUS_ERROR, supplierPrice: null, polledAt: new Date() });
       }
       continue;
     }
@@ -194,15 +195,20 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
       try {
         const snapshots = await adapter.getInventory(chunk);
         for (const snap of snapshots) readings.set(`${platformCode}:${snap.productNo}`, snap);
+        // N (2026-12-12): per-key lookup failures carry their reason; surface
+        // them (capped) instead of letting the row read as a silent unknown.
+        const failed = snapshots.filter((x) => x.error);
+        for (const x of failed.slice(0, 5)) result.errors.push(`[${platformCode}] ${x.productNo}: ${x.error}`);
+        if (failed.length > 5) result.errors.push(`[${platformCode}] +${failed.length - 5} more key lookups failed`);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = describeSourceError(err);
         result.errors.push(`[${platformCode}] Chunk poll failed: ${msg}`);
         // Placeholder readings so we don't lose track
         for (const no of chunk) {
           readings.set(`${platformCode}:${no}`, {
             productNo: no,
             qty: -1,
-            status: 'error',
+            status: INV_STATUS_ERROR,
             supplierPrice: null,
             polledAt: new Date(),
           });
@@ -602,7 +608,9 @@ async function determineLevel(
   // status-based critical: any non-active status = red
   // not_found = the listing no longer exists; that is a persistence signal for
   // source-gone (3 consecutive unreadable polls), not an instant stock alarm.
-  if (status && status !== STATUS_ACTIVE && status !== 'unknown' && status !== INV_STATUS_NOT_FOUND) {
+  // N (2026-12-12): 'error' = the lookup itself failed (auth/network) — no
+  // signal about the item, so it must not raise a red alarm either.
+  if (status && status !== STATUS_ACTIVE && status !== 'unknown' && status !== INV_STATUS_ERROR && status !== INV_STATUS_NOT_FOUND) {
     return { level: 'red', threshold: 0, reason: `status=${status}` };
   }
 

@@ -113,14 +113,14 @@ const NONE: DispositionVerdict = {
  * "모르면 권고 안 함"으로 판정을 보류한다.
  */
 function isLookupFailure(p: DispositionInput): boolean {
-  return p.qty == null || p.qty < 0 || p.supplierStatus === 'unknown';
+  return p.qty == null || p.qty < 0 || p.supplierStatus === 'unknown' || p.supplierStatus === 'error';
 }
 
 /** 공급사에서 지금 매입할 수 없는 상태인지. */
 function isOutOfStock(p: DispositionInput): boolean {
   if ((p.qty ?? 0) <= 0) return true;
   const s = p.supplierStatus;
-  return !!s && s !== SUPPLIER_STATUS_ACTIVE && s !== 'unknown';
+  return !!s && s !== SUPPLIER_STATUS_ACTIVE && s !== 'unknown' && s !== 'error';
 }
 
 /**

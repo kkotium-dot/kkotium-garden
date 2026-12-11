@@ -30,7 +30,7 @@ export const SOURCE_GONE_MIN_CONSECUTIVE = 3;
  * are ignored). MIN_CONSECUTIVE stays 3 — see ADR-0002 for rationale.
  */
 export function countLeadingNegatives(
-  snapshots: Array<{ productId: string; qty: number }>,
+  snapshots: Array<{ productId: string; qty: number; status?: string | null }>,
 ): Map<string, number> {
   const counts = new Map<string, number>();
   const sealed = new Set<string>();
@@ -38,6 +38,10 @@ export function countLeadingNegatives(
   for (const s of snapshots) {
     const id = s.productId;
     if (sealed.has(id)) continue;
+    // N (2026-12-12): status 'error' = the lookup itself failed (auth/network
+    // outage, e.g. OwnerClan in prod 12-11). It is no evidence the item left the
+    // supplier, so it neither counts toward source-gone nor breaks a run.
+    if (s.status === 'error') continue;
     if (pendingSpike.has(id)) {
       pendingSpike.delete(id);
       if (s.qty < 0) {

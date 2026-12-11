@@ -34,6 +34,7 @@ import {
   OrderResult,
   SourceAdapterError,
   notImplemented,
+  INV_STATUS_ERROR,
 } from './source-adapter';
 
 // ----------------------------------------------------------------------------
@@ -645,11 +646,18 @@ export class DomemaeAdapter implements SourceAdapter {
               ? INV_STATUS_NOT_FOUND
               : 'unknown'
           : 'unknown';
+      // N (2026-12-12): a global rejection of a multi-key call (auth, quota)
+      // is a failed lookup, not news about the items — mark it 'error' with the
+      // provider message so it neither raises alarms nor counts toward
+      // source-gone, and the poller can show why.
+      const globalFailure = productNos.length > 1;
+      const reason = globalFailure ? `Domeggook rejected getInventory: ${errMsg.slice(0, 200) || 'no item data'}` : null;
       return productNos.map((no) => ({
         productNo: no,
         qty: -1,
-        status: singleStatus,
+        status: globalFailure ? INV_STATUS_ERROR : singleStatus,
         supplierPrice: null,
+        error: reason,
         polledAt,
       }));
     }

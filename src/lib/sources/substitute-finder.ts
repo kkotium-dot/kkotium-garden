@@ -12,6 +12,7 @@
 // ============================================================================
 
 import type { SourceAdapter, ItemSummary } from './source-adapter';
+import { describeSourceError } from './source-adapter';
 import { getAdapter } from './index';
 
 export interface SubstituteSource {
@@ -69,13 +70,21 @@ export async function findSubstituteSources(
   const longest = [...words].sort((x, y) => y.length - x.length).slice(0, 3);
   const keywords = Array.from(new Set([words.slice(0, 3).join(' '), words.slice(0, 2).join(' '), ...longest])).filter(Boolean);
   const pool = new Map<string, ItemSummary>();
+  const failures: unknown[] = [];
   for (const kw of keywords) {
     try {
       const res = await adapter.searchItems({ keyword: kw, sortBy: 'popular', page: 1, pageSize: SEARCH_PAGE_SIZE });
       for (const it of res.items) if (it.productNo && it.productNo !== listing.currentProductNo) pool.set(it.productNo, it);
-    } catch {
+    } catch (e) {
       // A failed keyword variant must not hide the other variant's results.
+      failures.push(e);
     }
+  }
+  // N (2026-12-12): every variant failed = the platform failed (prod OwnerClan
+  // 12-11 returned 0 candidates with errors [] in 3.4s). Throw so the caller
+  // lists the reason instead of showing a clean "nothing found".
+  if (failures.length > 0 && failures.length === keywords.length) {
+    throw new Error(`all ${keywords.length} searches failed: ${describeSourceError(failures[0], 240)}`);
   }
   const ranked = Array.from(pool.values())
     .map((it) => ({ it, sim: nameSimilarity(listing.name, it.name) }))
@@ -138,7 +147,7 @@ export async function findSubstituteSourcesMulti(
         clearTimeout(timer);
       }
     } catch (e) {
-      errors.push({ platform: code, error: e instanceof Error ? e.message.slice(0, 120) : String(e) });
+      errors.push({ platform: code, error: describeSourceError(e, 300) });
       return [];
     }
   }));
