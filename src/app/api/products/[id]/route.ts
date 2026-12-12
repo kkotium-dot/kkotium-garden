@@ -6,7 +6,7 @@ import { sendDiscord, buildPriceChangeEmbed } from '@/lib/discord';
 import { captureDeletionSnapshots, recordProductDeletedEvents } from '@/lib/products/deletion-audit';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { resolveEffectiveStock } from '@/lib/products/effective-stock';
-import { storedMarginPct, productMargin } from '@/lib/products/product-margin';
+import { storedMarginPct, productMargin, productDiscount } from '@/lib/products/product-margin';
 import { getStoredMarginRates } from '@/lib/seller-grade.server';
 
 
@@ -86,13 +86,14 @@ export async function PATCH(
       name: string; sku: string;
       supplierPrice: number; salePrice: number; shippingFee: number | null;
       shipping_fee_type: string | null; supplierShippingFee: number;
+      instant_discount: unknown; customer_benefit: unknown;
     } | null = null;
     let rates: Awaited<ReturnType<typeof getStoredMarginRates>> | null = null;
 
     if (priceChanged) {
       existing = await prisma.product.findUnique({
         where: { id },
-        select: { name: true, sku: true, supplierPrice: true, salePrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true },
+        select: { name: true, sku: true, supplierPrice: true, salePrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true, customer_benefit: true },
       });
       // MARGIN-FIX: a price change through PATCH also refreshes the stored
       // margin (it used to keep the old value until the next PUT).
@@ -104,7 +105,7 @@ export async function PATCH(
           shippingFeeType: existing.shipping_fee_type ?? 'paid',
           shippingFee: existing.shippingFee,
           supplierShippingFee: existing.supplierShippingFee,
-        }, rates);
+        }, rates, productDiscount(existing)); // MARGIN-FIX-2: after the instant discount
       }
     }
 
@@ -127,8 +128,9 @@ export async function PATCH(
         : 0;
 
       if (Math.abs(changePct) >= 1 || typeof data.salePrice === 'number') {
-        const oldMargin = productMargin(oldSupplierPrice, oldSalePrice, shipping, rates ?? undefined).margin;
-        const newMargin = productMargin(newSupplierPrice, newSalePrice, shipping, rates ?? undefined).margin;
+        const disc = productDiscount(existing);
+        const oldMargin = productMargin(oldSupplierPrice, oldSalePrice, shipping, rates ?? undefined, disc).margin;
+        const newMargin = productMargin(newSupplierPrice, newSalePrice, shipping, rates ?? undefined, disc).margin;
 
         // Build embed with margin danger context (A-7)
         const embed = buildPriceChangeEmbed({
@@ -292,12 +294,12 @@ export async function PUT(
       // S (2026-12-12): single stored-margin rule (product-margin.ts).
       // MARGIN-FIX: shipping type / supplier shipping come from the row; the
       // shipping fee from the body when sent, else the row (was 0 when absent).
-      const cur = await prisma.product.findUnique({ where: { id }, select: { shippingFee: true, shipping_fee_type: true, supplierShippingFee: true } });
+      const cur = await prisma.product.findUnique({ where: { id }, select: { shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true, customer_benefit: true } });
       computedMargin = storedMarginPct(parseInt(supplierPrice), parseInt(salePrice), {
         shippingFeeType: cur?.shipping_fee_type ?? 'paid',
         shippingFee: shippingFee ? parseInt(shippingFee) : (cur?.shippingFee ?? 0),
         supplierShippingFee: cur?.supplierShippingFee ?? null,
-      }, await getStoredMarginRates());
+      }, await getStoredMarginRates(), cur ? productDiscount(cur) : 0);
     }
 
     const product = await prisma.product.update({

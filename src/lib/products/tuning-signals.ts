@@ -14,6 +14,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { calcHoneyScore } from '@/lib/honey-score';
+import { productMarginInputs } from '@/lib/products/product-margin';
 import { diagnoseProductName } from '@/lib/seo/product-name-diagnosis';
 import { getCachedTrend, buildD1Key } from '@/lib/naver/category-trend-cache';
 import { isOutOfStockOrSuspended } from './tuning-score';
@@ -40,6 +41,13 @@ export interface TuningSourceProduct {
   lastSaleDate?: Date | string | null;
   updatedAt?: Date | string | null;
   supplier_product_code?: string | null;
+  // MARGIN-FIX-2: shipping + instant discount for the single margin rule
+  // (absent -> column defaults 'paid' / 3,000 and no discount).
+  shipping_fee_type?: string | null;
+  shippingFee?: number | null;
+  supplierShippingFee?: number | null;
+  instant_discount?: unknown;
+  customer_benefit?: unknown;
 }
 
 const daysSince = (d: Date | string | null | undefined): number | null => {
@@ -117,6 +125,7 @@ export async function loadTuningScores(
     const netMarginRate = p.salePrice > 0 && p.supplierPrice > 0
       ? calcHoneyScore({
           salePrice: p.salePrice, supplierPrice: p.supplierPrice,
+          ...productMarginInputs(p),
           categoryId: p.naverCategoryCode ?? '', productName: p.name,
           keywords: Array.isArray(p.keywords) ? (p.keywords as string[]) : [],
           tags: Array.isArray(p.tags) ? (p.tags as string[]) : [],

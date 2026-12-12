@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { calcHoneyScore } from '@/lib/honey-score';
+import { productMarginInputs } from '@/lib/products/product-margin';
 import { sendDiscord, buildRecommendEmbed, getSeasonContext } from '@/lib/discord';
 import { kstLabel } from '@/lib/date/kst';
 
@@ -27,6 +28,7 @@ export async function GET(req: Request) {
       ...p,
       hs: calcHoneyScore({
         salePrice: p.salePrice, supplierPrice: p.supplierPrice ?? 0,
+        ...productMarginInputs(p),
         categoryId: p.naverCategoryCode ?? '', productName: p.name,
         keywords: Array.isArray(p.keywords) ? p.keywords as string[] : [],
         tags: Array.isArray(p.tags) ? p.tags as string[] : [],

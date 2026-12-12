@@ -10,13 +10,15 @@
 //   suggest (pink) margin < marginTargetPct
 //   fit price      lowest price (100원 up) meeting marginTargetPct AND minProfitPerOrder
 // Margin/profit come from the single rule (product-margin.ts productMargin —
-// seller-grade fee + net shipping by who pays it).
+// seller-grade fee + net shipping by who pays it, on the price after the
+// instant discount — MARGIN-FIX-2). The fit price is the list price to set with
+// the current discount kept (a percent discount scales with it).
 // Order: supply-price-up signal (open PriceMovementAlert 'up') first, then
 // warn before suggest, then lowest margin.
 // ============================================================================
 import {
-  productMargin, priceForTargetMargin, productShipping,
-  type MarginRates, type MarginShipping,
+  productMargin, priceForTargetMargin, productShipping, productDiscount,
+  type MarginRates, type MarginShipping, type InstantDiscount,
 } from '@/lib/products/product-margin';
 
 export interface PriceReviewSettings {
@@ -41,6 +43,9 @@ export interface PriceReviewInput {
   shipping_fee_type?: string | null;
   shippingFee?: number | null;
   supplierShippingFee?: number | null;
+  /** MARGIN-FIX-2: Product.instant_discount (won) and the benefit blob. */
+  instant_discount?: unknown;
+  customer_benefit?: unknown;
   mainImage?: string | null;
   /** Lowest competitor price from the latest competitor snapshot, if any. */
   competitorMin?: number | null;
@@ -79,13 +84,14 @@ export function fitPrice(
   shipping: MarginShipping,
   s: PriceReviewSettings,
   rates?: MarginRates,
+  discount?: InstantDiscount,
 ): number {
-  const byMargin = priceForTargetMargin(supplierPrice, shipping, s.marginTargetPct, rates);
+  const byMargin = priceForTargetMargin(supplierPrice, shipping, s.marginTargetPct, rates, discount);
   if (byMargin <= 0) return 0;
   let price = byMargin;
   // Profit grows with price (1 - fee > 0), so stepping up terminates; the cap
   // guards against pathological inputs.
-  for (let i = 0; i < 100000 && productMargin(supplierPrice, price, shipping, rates).profit < s.minProfitPerOrder; i++) {
+  for (let i = 0; i < 100000 && productMargin(supplierPrice, price, shipping, rates, discount).profit < s.minProfitPerOrder; i++) {
     price += 100;
   }
   return price;
@@ -99,7 +105,8 @@ export function reviewProduct(
 ): PriceReviewItem | null {
   if (!(p.supplierPrice > 0) || !(p.salePrice > 0)) return null;
   const shipping = productShipping(p);
-  const now = productMargin(p.supplierPrice, p.salePrice, shipping, rates);
+  const discount = productDiscount(p);
+  const now = productMargin(p.supplierPrice, p.salePrice, shipping, rates, discount);
   const reasons: PriceReviewItem['reasons'] = [];
   if (now.margin < s.marginFloorPct) reasons.push('marginFloor');
   if (now.profit < s.minProfitPerOrder) reasons.push('minProfit');
@@ -107,8 +114,8 @@ export function reviewProduct(
   if (!warn && now.margin < s.marginTargetPct) reasons.push('marginTarget');
   if (reasons.length === 0) return null;
 
-  const fit = fitPrice(p.supplierPrice, shipping, s, rates);
-  const fitM = fit > 0 ? productMargin(p.supplierPrice, fit, shipping, rates) : null;
+  const fit = fitPrice(p.supplierPrice, shipping, s, rates, discount);
+  const fitM = fit > 0 ? productMargin(p.supplierPrice, fit, shipping, rates, discount) : null;
   const competitorMin = typeof p.competitorMin === 'number' && p.competitorMin > 0 ? p.competitorMin : null;
   return {
     id: p.id,

@@ -7,7 +7,10 @@
 // sellerShippingCost). 'paid' (buyer pays) -> supplierShippingFee - shippingFee
 // + order-mgmt fee on the shippingFee; 'free' -> supplierShippingFee in full.
 // The first run (176 rows) charged the buyer-paid 3,000 to the seller and was
-// restored from its backup. Before AB the stored margin used a
+// restored from its backup.
+// MARGIN-FIX-2 (2026-12-13): the price is salePrice − instant discount (benefit
+// blob, else Product.instant_discount in won; product-margin.ts productDiscount),
+// fee and margin on that — 191/201 rows carry a discount. Before AB the stored margin used a
 // fixed 5.8% fee; AB applies the new rule only to rows edited since, so older
 // rows still carry the old value.
 //
@@ -46,6 +49,9 @@ interface Row {
   shippingFeeType: string;
   supplierShippingFee: number;
   shipNet: number;
+  discount: number;
+  netSale: number;
+  profit: number;
   before: number;
   after: number;
   delta: number;
@@ -95,7 +101,7 @@ async function main() {
     return;
   }
 
-  const { storedMarginPct, sellerShippingCost } = await import('../src/lib/products/product-margin');
+  const { storedMarginPct, sellerShippingCost, productMargin, productDiscount } = await import('../src/lib/products/product-margin');
   const { getSellerGrade } = await import('../src/lib/seller-grade.server');
   const { getMarginRatesByGrade } = await import('../src/lib/naver-fee-rates-2026');
 
@@ -105,7 +111,7 @@ async function main() {
   console.log(`[recalc-stored-margin] mode = ${apply ? 'APPLY' : 'dry-run'} · 등급 ${grade} · 수수료 ${(feeRate * 100).toFixed(3)}% (부가세 포함) · 배송비 주문관리 ${(rates.orderMgmtFeeRate * 100).toFixed(3)}%`);
 
   const all = await prisma.product.findMany({
-    select: { id: true, name: true, status: true, naverProductId: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, margin: true },
+    select: { id: true, name: true, status: true, naverProductId: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true, customer_benefit: true, margin: true },
   });
   const noSupply = all.filter((p) => !(p.supplierPrice > 0) || !(p.salePrice > 0));
   const noSupplyNonZero = noSupply.filter((p) => (p.margin ?? 0) !== 0).length;
@@ -115,7 +121,9 @@ async function main() {
     .map((p) => {
       const before = Number(p.margin) || 0;
       const shipping = { shippingFeeType: p.shipping_fee_type ?? 'paid', shippingFee: p.shippingFee, supplierShippingFee: p.supplierShippingFee };
-      const after = storedMarginPct(p.supplierPrice, p.salePrice, shipping, rates);
+      const discount = productDiscount(p);
+      const after = storedMarginPct(p.supplierPrice, p.salePrice, shipping, rates, discount);
+      const pm = productMargin(p.supplierPrice, p.salePrice, shipping, rates, discount);
       return {
         id: p.id,
         name: p.name,
@@ -127,6 +135,9 @@ async function main() {
         shippingFeeType: p.shipping_fee_type ?? 'paid',
         supplierShippingFee: p.supplierShippingFee,
         shipNet: sellerShippingCost(shipping, rates.orderMgmtFeeRate).net,
+        discount: pm.discount,
+        netSale: pm.netSale,
+        profit: Math.round(pm.profit),
         before,
         after,
         delta: round1(after - before),
@@ -140,8 +151,16 @@ async function main() {
   const byType = new Map<string, number>();
   for (const r of rows) byType.set(r.shippingFeeType, (byType.get(r.shippingFeeType) ?? 0) + 1);
   console.log(`배송비 유형: ${Array.from(byType.entries()).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+  const withDiscount = rows.filter((r) => r.discount > 0);
+  console.log(`즉시할인 있음: ${withDiscount.length} / ${rows.length}${withDiscount.length ? ` (평균 ${krw(Math.round(withDiscount.reduce((a, r) => a + r.discount, 0) / withDiscount.length))})` : ''}`);
+  if (rows.length > 0) {
+    const avgBefore = rows.reduce((a, r) => a + r.before, 0) / rows.length;
+    const avgAfter = rows.reduce((a, r) => a + r.after, 0) / rows.length;
+    console.log(`평균 마진: 지금 저장값 ${round1(avgBefore)}% → 새 규칙 ${round1(avgAfter)}%`);
+  }
   const lowAfter = rows.filter((r) => r.after < 15);
-  console.log(`새 규칙 마진 15% 미만: ${lowAfter.length}${lowAfter.length ? ' — ' + lowAfter.slice(0, 5).map((r) => `${r.name.slice(0, 20)} ${r.after}%`).join(', ') : ''}`);
+  console.log(`새 규칙 마진 15% 미만: ${lowAfter.length}${lowAfter.length ? ' — ' + lowAfter.slice(0, 7).map((r) => `${r.name.slice(0, 20)} ${r.after}%`).join(', ') : ''}`);
+  console.log(`새 규칙 마진 30% 미만: ${rows.filter((r) => r.after < 30).length} · 건당 이익 1,500원 미만: ${rows.filter((r) => r.profit < 1500).length} · 적자(이익 < 0): ${rows.filter((r) => r.profit < 0).length}`);
 
   console.log('\n마진 변화 분포 (이후 − 이전, 계산 대상 전체)');
   for (const b of BUCKETS) {
@@ -156,7 +175,7 @@ async function main() {
   console.log('\n변화 큰 상위 10개');
   const top = [...changed].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.name.localeCompare(b.name)).slice(0, 10);
   for (const r of top) {
-    console.log(`  ${r.delta > 0 ? '+' : ''}${r.delta}%p  ${round1(r.before)}% → ${r.after}%  판매가 ${krw(r.salePrice)} · 공급가 ${krw(r.supplierPrice)} · 배송 ${r.shippingFeeType} ${krw(r.shippingFee)}/공급 ${krw(r.supplierShippingFee)} 순 ${krw(r.shipNet)}  ${r.published ? '[발행]' : '[미발행]'} ${r.name.slice(0, 40)}`);
+    console.log(`  ${r.delta > 0 ? '+' : ''}${r.delta}%p  ${round1(r.before)}% → ${r.after}%  판매가 ${krw(r.salePrice)}${r.discount > 0 ? `−할인 ${krw(r.discount)}=${krw(r.netSale)}` : ''} · 이익 ${krw(r.profit)} · 공급가 ${krw(r.supplierPrice)} · 배송 ${r.shippingFeeType} ${krw(r.shippingFee)}/공급 ${krw(r.supplierShippingFee)} 순 ${krw(r.shipNet)}  ${r.published ? '[발행]' : '[미발행]'} ${r.name.slice(0, 40)}`);
   }
 
   if (!apply) {

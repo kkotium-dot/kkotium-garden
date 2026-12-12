@@ -11,9 +11,9 @@ import {
   Search, TrendingUp, TrendingDown, Target, Calculator,
   ChevronDown, ChevronUp, RotateCcw, RefreshCw,
 } from 'lucide-react';
-import { getNaverFeeRate, getNaverFeeRateByD1, getNaverFeeBreakdown, getMarginProfile, type SalesChannel, formatFeeRate } from '@/lib/naver-fee-rates-2026';
+import { getNaverFeeRate, getNaverFeeRateByD1, getNaverFeeBreakdown, getMarginProfile, getMarginRatesByGrade, type SalesChannel, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
-import { sellerShippingCost, shippingCostLabel } from '@/lib/products/product-margin';
+import { sellerShippingCost, shippingCostLabel, productMargin } from '@/lib/products/product-margin';
 import { getReturnCareFee } from '@/lib/return-care-fees';
 import ElevatedDropdown from '@/components/common/ElevatedDropdown';
 import { NumberInput } from '@/components/common/NumberInput';
@@ -446,9 +446,26 @@ export function MarginCalculator({
     return Math.ceil(raw / 100) * 100;
   }, [local, effectiveFeeRate, shipCost]);
 
+  // MARGIN-FIX-2: the headline is the single-rule margin (product-margin.ts) —
+  // the same number the product list, 꿀통지수, 마진 어드바이저 and '가격 다시 보기'
+  // show: price after the instant discount, seller-grade fee, net shipping.
+  // The optional costs below (return risk, packaging, ads, return care, review
+  // reward) give the '실전' line under it.
+  const baseMargin = useMemo(() => {
+    if (local.supplierPrice <= 0 || local.salePrice <= 0) return null;
+    const m = productMargin(
+      local.supplierPrice, local.salePrice,
+      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee },
+      getMarginRatesByGrade(sellerGrade),
+      { unit: local.discountUnit === 'percent' ? 'PERCENT' : 'WON', value: local.instantDiscount },
+    );
+    return { margin: Math.round(m.margin * 10) / 10, profit: Math.round(m.profit) };
+  }, [local.supplierPrice, local.salePrice, local.shippingFee, local.discountUnit, local.instantDiscount, shippingFeeType, supplierShippingFee, sellerGrade]);
+
+  const headlineMargin = baseMargin?.margin ?? breakdown.marginRate;
   const marginLevel = useMemo(
-    () => MARGIN_LEVELS.find(l => breakdown.marginRate >= l.min) || MARGIN_LEVELS[MARGIN_LEVELS.length - 1],
-    [breakdown.marginRate]
+    () => MARGIN_LEVELS.find(l => headlineMargin >= l.min) || MARGIN_LEVELS[MARGIN_LEVELS.length - 1],
+    [headlineMargin]
   );
 
   // B9: reverse-calc from a target 실판매가(customer-paid price) — given a
@@ -760,13 +777,13 @@ export function MarginCalculator({
         <div className={`rounded-lg p-3 border ${marginLevel.bg} ${marginLevel.border}`}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              {breakdown.marginRate >= 0
+              {headlineMargin >= 0
                 ? <TrendingUp className={`w-5 h-5 ${marginLevel.color}`} />
                 : <TrendingDown className={`w-5 h-5 ${marginLevel.color}`} />
               }
               <div>
                 <span className={`text-2xl font-bold ${marginLevel.color}`}>
-                  {breakdown.marginRate.toFixed(1)}%
+                  {headlineMargin.toFixed(1)}%
                 </span>
                 <span className={`ml-1.5 text-xs font-medium px-1.5 py-0.5 rounded-full bg-white/60 ${marginLevel.color}`}>
                   {marginLevel.labelKr}
@@ -775,11 +792,17 @@ export function MarginCalculator({
             </div>
             <div className="text-right">
               <p className={`text-lg font-bold ${marginLevel.color}`}>
-                {breakdown.profit.toLocaleString()}원
+                {(baseMargin?.profit ?? breakdown.profit).toLocaleString()}원
               </p>
               <p className="text-xs text-gray-500">투자수익률 (ROI) {breakdown.roi.toFixed(1)}%</p>
             </div>
           </div>
+          {baseMargin && (
+            <p className="text-xs text-gray-500 mb-2">
+              상품 목록·꿀통지수와 같은 기준 · 추가 비용(반품 위험·포장·광고·반품안심·리뷰) 반영 시 실전{' '}
+              <span className="font-medium text-gray-700">{breakdown.marginRate.toFixed(1)}% · {breakdown.profit.toLocaleString()}원</span>
+            </p>
+          )}
 
           {/* Quick summary */}
           <div className="flex items-center gap-2 text-xs text-gray-600 mb-2 flex-wrap">
@@ -982,7 +1005,7 @@ export function MarginCalculator({
             <p className="mt-1.5 text-xs text-gray-500">
               {local.salePrice < recommendedPrice
                 ? `${(recommendedPrice - local.salePrice).toLocaleString()}원 올리면 ${local.targetMargin}% 달성`
-                : `현재 ${breakdown.marginRate.toFixed(1)}% > 목표 ${local.targetMargin}%`}
+                : `실전 ${breakdown.marginRate.toFixed(1)}% > 목표 ${local.targetMargin}%`}
             </p>
           )}
         </div>

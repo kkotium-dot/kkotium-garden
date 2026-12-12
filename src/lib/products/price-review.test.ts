@@ -41,3 +41,16 @@ assert.deepEqual(list.map((i) => i.id), ['g', 'd', 'c']);
 assert.deepEqual(countPriceReview(list), { total: 3, warn: 1, suggest: 2, supplyUp: 1 });
 assert.equal(fitPrice(0, shippingObj, S), 0);
 console.log('price-review: all checks passed');
+
+// MARGIN-FIX-2: the instant discount comes off before margin/profit; the fit
+// price is the list price to set with the discount kept.
+const healthyNoDisc = reviewProduct({ id: 'h', ...base, salePrice: 20000, supplierPrice: 12000 });
+const disc = reviewProduct({ id: 'h', ...base, salePrice: 20000, supplierPrice: 12000, instant_discount: 4000 })!;
+assert.ok(healthyNoDisc === null || healthyNoDisc.marginPct > disc.marginPct);
+assert.ok(disc.marginPct < 30);
+const fm = productMargin(12000, disc.fitPrice, shippingObj, undefined, 4000);
+assert.ok(fm.margin >= 30 && fm.profit >= 1500);
+const pctDisc = reviewProduct({ id: 'i', ...base, salePrice: 20000, supplierPrice: 12000, customer_benefit: { discountValue: 20, discountUnit: 'PERCENT' } })!;
+const fp = productMargin(12000, pctDisc.fitPrice, shippingObj, undefined, { unit: 'PERCENT', value: 20 });
+assert.ok(fp.margin >= 30 && fp.profit >= 1500);
+console.log('price-review MARGIN-FIX-2: ok');

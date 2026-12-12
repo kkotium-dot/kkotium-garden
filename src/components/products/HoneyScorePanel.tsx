@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import { calcHoneyScore, getHoneyGradeDisplay, getKkottiMoodMeta } from '@/lib/honey-score';
 import type { HoneyScoreResult } from '@/lib/honey-score';
-import { getFeeRateByGrade, formatFeeRate } from '@/lib/naver-fee-rates-2026';
+import { getFeeRateByGrade, getOrderMgmtFeeRateByGrade, formatFeeRate } from '@/lib/naver-fee-rates-2026';
+import type { MarginShipping, InstantDiscount } from '@/lib/products/product-margin';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 
 interface HoneyScorePanelProps {
@@ -24,6 +25,10 @@ interface HoneyScorePanelProps {
   hasDescription?: boolean;
   hasDiscountSet?: boolean;
   naverFeeRate?: number;
+  // MARGIN-FIX-2: the form's shipping (who pays) and instant discount, so the
+  // margin part reads the same single-rule number as the list and calculator.
+  shipping?: MarginShipping;
+  instantDiscount?: InstantDiscount;
 }
 
 // ── Score bar sub-component ──────────────────────────────────────────────────
@@ -174,6 +179,8 @@ export default function HoneyScorePanel({
   hasDescription,
   hasDiscountSet,
   naverFeeRate,
+  shipping,
+  instantDiscount,
 }: HoneyScorePanelProps) {
   const [detailOpen, setDetailOpen] = useState(false);
   const [dialogueKey, setDialogueKey] = useState(0);
@@ -184,9 +191,12 @@ export default function HoneyScorePanel({
   const result: HoneyScoreResult = useMemo(() => calcHoneyScore({
     salePrice, supplierPrice, categoryId, productName,
     keywords, tags, hasMainImage, hasDescription, hasDiscountSet, naverFeeRate: effectiveFeeRate,
+    shipping, instantDiscount, orderMgmtFeeRate: getOrderMgmtFeeRateByGrade(sellerGrade),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [salePrice, supplierPrice, categoryId, productName, keywords, tags,
-       hasMainImage, hasDescription, hasDiscountSet, effectiveFeeRate, dialogueKey]);
+       hasMainImage, hasDescription, hasDiscountSet, effectiveFeeRate, dialogueKey,
+       shipping?.shippingFeeType, shipping?.shippingFee, shipping?.supplierShippingFee,
+       JSON.stringify(instantDiscount ?? null), sellerGrade]);
 
   const gradeDisplay = getHoneyGradeDisplay(result.grade);
   const moodMeta     = getKkottiMoodMeta(result.kkottiMood);

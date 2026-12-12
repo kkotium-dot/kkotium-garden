@@ -16,7 +16,7 @@ import { platformOfSourceUrl, standardSellerCode } from '@/lib/sources/url-resol
 import { sanitizeProductWrite } from '@/lib/product-write-fields';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { loadTuningScores } from '@/lib/products/tuning-signals';
-import { storedMarginPct } from '@/lib/products/product-margin';
+import { storedMarginPct, productDiscount, productMarginInputs, normalizeShippingFeeType } from '@/lib/products/product-margin';
 import { getStoredMarginRates } from '@/lib/seller-grade.server';
 
 // Fire-and-forget: check honey score drop after product update
@@ -31,6 +31,7 @@ async function checkScoreDrop(productId: string, previousScore: number | null) {
         salePrice: true, supplierPrice: true,
         naverCategoryCode: true, mainImage: true,
         keywords: true, tags: true, aiScore: true,
+        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true,
       },
     });
     if (!product) return;
@@ -38,6 +39,7 @@ async function checkScoreDrop(productId: string, previousScore: number | null) {
     const currentScore = calcHoneyScore({
       salePrice:     product.salePrice,
       supplierPrice: product.supplierPrice ?? 0,
+      ...productMarginInputs(product), // MARGIN-FIX-2: same rule as the stored margin
       categoryId:    product.naverCategoryCode ?? '',
       productName:   product.name,
       keywords:      Array.isArray(product.keywords) ? product.keywords as string[] : [],
@@ -154,6 +156,7 @@ export async function GET(request: NextRequest) {
         shippingFee: true,
         shipping_fee_type: true,
         supplierShippingFee: true,
+        instant_discount: true, // MARGIN-FIX-2: 꿀통지수 on the discounted price
         shipping_template_id: true,
         return_care_enabled: true,
         keywords: true,
@@ -296,10 +299,14 @@ export async function POST(request: NextRequest) {
     // MARGIN-FIX: shipping type / supplier shipping fall back to the column
     // defaults the row will get ('paid', 3000) when the body does not send them.
     const margin = storedMarginPct(supplierPrice, salePrice, {
-      shippingFeeType: data.shipping_fee_type ? String(data.shipping_fee_type) : 'paid',
+      shippingFeeType: normalizeShippingFeeType(data.shipping_fee_type) ?? 'paid',
       shippingFee: shippingFeeValue,
       supplierShippingFee: Number.isFinite(Number(data.supplierShippingFee)) && data.supplierShippingFee !== null && data.supplierShippingFee !== '' ? Math.round(Number(data.supplierShippingFee)) : 3000,
-    }, await getStoredMarginRates());
+    }, await getStoredMarginRates(), productDiscount({
+      // MARGIN-FIX-2: same discount the row stores (benefit blob, else instant_discount).
+      customer_benefit: data.customer_benefit && typeof data.customer_benefit === 'object' ? normalizeCustomerBenefit(data.customer_benefit) : null,
+      instant_discount: data.instant_discount,
+    }));
 
     // P (2026-12-12): supplier platform + D-CODE-1 seller code for crawled items.
     // Platform comes from the prefill (crawlPlatform -> supplier_platform_code)
@@ -387,6 +394,9 @@ export async function POST(request: NextRequest) {
           // 취급)이 적용되게 둔다.
           ...(data.originCode ? { originCode: String(data.originCode) } : {}),
           shippingFee: shippingFeeValue,
+          // SFS-2 (2026-12-13): the form's 배송비 유형, stored as paid/free/conditional.
+          // Absent or not one of the three -> column default 'paid'.
+          ...(normalizeShippingFeeType(data.shipping_fee_type) ? { shipping_fee_type: normalizeShippingFeeType(data.shipping_fee_type)! } : {}),
           images: Array.isArray(data.images) ? data.images : [],
           imageAltTexts: Array.isArray(data.imageAltTexts) ? data.imageAltTexts : [],
           mainImage: data.mainImage ? String(data.mainImage) : null,
@@ -552,28 +562,16 @@ export async function PUT(request: NextRequest) {
     if ('supplierPrice' in updateData) updateData.supplierPrice = coerceInt(updateData.supplierPrice);
     if ('shippingFee' in updateData)   updateData.shippingFee   = coerceInt(updateData.shippingFee);
     if ('supplierShippingFee' in updateData) updateData.supplierShippingFee = coerceInt(updateData.supplierShippingFee);
+    // SFS-2: store the 배송비 유형 as paid/free/conditional; anything else is dropped
+    // (the row keeps its value) rather than written as an unknown spelling.
+    if ('shipping_fee_type' in updateData) {
+      const t = normalizeShippingFeeType(updateData.shipping_fee_type as string | null | undefined);
+      if (t) updateData.shipping_fee_type = t; else delete updateData.shipping_fee_type;
+    }
 
     // Capture previous score + naverCategoryCode BEFORE update (score-drop
     // check + the category_id derivation below both need the prior row).
-    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true } });
-
-    // S (2026-12-12): any price/shipping change recomputes the stored margin with
-    // the single rule (a client-sent margin is not trusted; seed autosave sent none,
-    // which left margin stale after price edits).
-    // MARGIN-FIX: a shipping type / supplier shipping change recomputes it too.
-    if ('salePrice' in updateData || 'supplierPrice' in updateData || 'shippingFee' in updateData
-      || 'shipping_fee_type' in updateData || 'supplierShippingFee' in updateData) {
-      const pick = (k: 'salePrice' | 'supplierPrice' | 'shippingFee' | 'supplierShippingFee') =>
-        typeof updateData[k] === 'number' ? (updateData[k] as number) : (prevData?.[k] ?? 0);
-      const feeType = typeof updateData.shipping_fee_type === 'string' ? updateData.shipping_fee_type : prevData?.shipping_fee_type;
-      updateData.margin = storedMarginPct(pick('supplierPrice'), pick('salePrice'), {
-        shippingFeeType: feeType ?? 'paid',
-        shippingFee: pick('shippingFee'),
-        supplierShippingFee: pick('supplierShippingFee'),
-      }, await getStoredMarginRates());
-    } else if ('margin' in updateData) {
-      delete updateData.margin;
-    }
+    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true, customer_benefit: true } });
 
     // D-NAVER-2 (2026-12-09): keep the margin column (instant_discount, won) in
     // step with the benefit blob whenever the seller saves benefit settings.
@@ -582,6 +580,31 @@ export async function PUT(request: NextRequest) {
       updateData.customer_benefit = blob as unknown as Prisma.InputJsonValue;
       const price = typeof updateData.salePrice === 'number' ? updateData.salePrice : (prevData?.salePrice ?? 0);
       updateData.instant_discount = benefitDiscountWon(blob, price);
+    }
+
+    // S (2026-12-12): any price/shipping change recomputes the stored margin with
+    // the single rule (a client-sent margin is not trusted; seed autosave sent none,
+    // which left margin stale after price edits).
+    // MARGIN-FIX: a shipping type / supplier shipping change recomputes it too.
+    // MARGIN-FIX-2: on the price after the instant discount; a discount change
+    // (benefit blob / instant_discount) recomputes it too. Runs after the
+    // benefit block above so a same-request discount is the one used.
+    if ('salePrice' in updateData || 'supplierPrice' in updateData || 'shippingFee' in updateData
+      || 'shipping_fee_type' in updateData || 'supplierShippingFee' in updateData
+      || 'customer_benefit' in updateData || 'instant_discount' in updateData) {
+      const pick = (k: 'salePrice' | 'supplierPrice' | 'shippingFee' | 'supplierShippingFee') =>
+        typeof updateData[k] === 'number' ? (updateData[k] as number) : (prevData?.[k] ?? 0);
+      const feeType = typeof updateData.shipping_fee_type === 'string' ? updateData.shipping_fee_type : prevData?.shipping_fee_type;
+      updateData.margin = storedMarginPct(pick('supplierPrice'), pick('salePrice'), {
+        shippingFeeType: feeType ?? 'paid',
+        shippingFee: pick('shippingFee'),
+        supplierShippingFee: pick('supplierShippingFee'),
+      }, await getStoredMarginRates(), productDiscount({
+        instant_discount: 'instant_discount' in updateData ? updateData.instant_discount : prevData?.instant_discount,
+        customer_benefit: 'customer_benefit' in updateData ? updateData.customer_benefit : prevData?.customer_benefit,
+      }));
+    } else if ('margin' in updateData) {
+      delete updateData.margin;
     }
 
     // 2026-09-02 (반자동 개입큐 저장단계 연결), 2026-09-03 재발방지 수정:
