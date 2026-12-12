@@ -43,3 +43,9 @@
 - D-PRICE-1 가격 다시 보기 시스템 — 명세 docs/handoff/CODE_HANDOFF_2026-12-12_MARGIN_PRICE.md, 기준값(바닥 15% / 목표 30%) 대표님 확인 필요
 - D-DESIGN-6 v5 시안 공개 — 확정 시 D1 명세 착수
 - 브랜드 원본 저장: public/brand/ + 프로젝트 지식 claude/brand/
+
+## 2026-12-12 23:40
+- D-PRICE-1 ✅ 하이브리드 기준 확정: 경고 15% 또는 건당 1,500원 미만 / 제안 30% (명세 §4)
+- D-DESIGN-7 v6 공개, 컬러 심볼 4제안 ✅ 승인 → D1 명세에 포함
+- D-SKILL-5 디자인 전용 스킬 분리 ✅ 승인 → 제안 카드(kkotium-garden-design 신설 + 본체 U모드 축약)
+- Gemini 프롬프트 = 살아있는 문서 1개(GEMINI_ASSET_PROMPTS.md)로 관리
