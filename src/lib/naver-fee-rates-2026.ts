@@ -44,12 +44,23 @@ export const NAVER_SALES_FEE_MARKETING_EX_VAT = 0.0091; // published 0.91% (VAT 
 export const NAVER_SALES_FEE_NORMAL = NAVER_SALES_FEE_NORMAL_EX_VAT * NAVER_VAT_MULTIPLIER;       // 3.003%
 export const NAVER_SALES_FEE_MARKETING = NAVER_SALES_FEE_MARKETING_EX_VAT * NAVER_VAT_MULTIPLIER; // 1.001%
 
+// MARGIN-FIX (2026-12-12): order-management (Npay) fee by grade, VAT incl., on
+// its own — the buyer-paid shipping fee carries this fee but not the sales fee
+// (product-margin.ts sellerShippingCost).
+const NAVER_ORDER_MGMT_FEE_BY_GRADE = {
+  영세:  0.01947,
+  중소1: 0.02563,
+  중소2: 0.02728,
+  중소3: 0.03003,
+  일반:  0.03630,
+} as const;
+
 const NAVER_FEE_BY_GRADE = {
-  영세:  0.01947 + NAVER_SALES_FEE_NORMAL, // 4.950%
-  중소1: 0.02563 + NAVER_SALES_FEE_NORMAL, // 5.566%
-  중소2: 0.02728 + NAVER_SALES_FEE_NORMAL, // 5.731%
-  중소3: 0.03003 + NAVER_SALES_FEE_NORMAL, // 6.006%
-  일반:  0.03630 + NAVER_SALES_FEE_NORMAL, // 6.633%
+  영세:  NAVER_ORDER_MGMT_FEE_BY_GRADE['영세'] + NAVER_SALES_FEE_NORMAL,  // 4.950%
+  중소1: NAVER_ORDER_MGMT_FEE_BY_GRADE['중소1'] + NAVER_SALES_FEE_NORMAL, // 5.566%
+  중소2: NAVER_ORDER_MGMT_FEE_BY_GRADE['중소2'] + NAVER_SALES_FEE_NORMAL, // 5.731%
+  중소3: NAVER_ORDER_MGMT_FEE_BY_GRADE['중소3'] + NAVER_SALES_FEE_NORMAL, // 6.006%
+  일반:  NAVER_ORDER_MGMT_FEE_BY_GRADE['일반'] + NAVER_SALES_FEE_NORMAL,  // 6.633%
 } as const;
 
 export type SellerGrade = keyof typeof NAVER_FEE_BY_GRADE;
@@ -67,6 +78,16 @@ export function isSellerGrade(v: unknown): v is SellerGrade {
 
 export function getFeeRateByGrade(grade?: string): number {
   return isSellerGrade(grade) ? NAVER_FEE_BY_GRADE[grade] : NAVER_DEFAULT_FEE_RATE;
+}
+
+/** Order-management (Npay) fee alone for the grade, VAT incl. Default '영세'. */
+export function getOrderMgmtFeeRateByGrade(grade?: string): number {
+  return isSellerGrade(grade) ? NAVER_ORDER_MGMT_FEE_BY_GRADE[grade] : NAVER_ORDER_MGMT_FEE_BY_GRADE['영세'];
+}
+
+/** Both rates the margin rule needs (product-margin.ts MarginRates). */
+export function getMarginRatesByGrade(grade?: string): { feeRate: number; orderMgmtFeeRate: number } {
+  return { feeRate: getFeeRateByGrade(grade), orderMgmtFeeRate: getOrderMgmtFeeRateByGrade(grade) };
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

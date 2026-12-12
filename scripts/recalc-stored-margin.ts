@@ -2,7 +2,12 @@
 // ============================================================================
 // AD (2026-12-12, D-MARGIN-1) — recompute the stored Product.margin (%) with
 // the single rule after AB: storedMarginPct(supplierPrice, salePrice,
-// shippingFee, seller-grade fee incl. VAT). Before AB the stored margin used a
+// shipping, seller-grade rates incl. VAT).
+// MARGIN-FIX (2026-12-12): shipping = who pays it (product-margin.ts
+// sellerShippingCost). 'paid' (buyer pays) -> supplierShippingFee - shippingFee
+// + order-mgmt fee on the shippingFee; 'free' -> supplierShippingFee in full.
+// The first run (176 rows) charged the buyer-paid 3,000 to the seller and was
+// restored from its backup. Before AB the stored margin used a
 // fixed 5.8% fee; AB applies the new rule only to rows edited since, so older
 // rows still carry the old value.
 //
@@ -38,6 +43,9 @@ interface Row {
   salePrice: number;
   supplierPrice: number;
   shippingFee: number;
+  shippingFeeType: string;
+  supplierShippingFee: number;
+  shipNet: number;
   before: number;
   after: number;
   delta: number;
@@ -47,6 +55,7 @@ interface BackupFile {
   script: 'recalc-stored-margin';
   createdAt: string;
   feeRate: number;
+  orderMgmtFeeRate?: number;
   sellerGrade: string;
   rows: Array<{ id: string; name: string; before: number; after: number }>;
 }
@@ -86,16 +95,17 @@ async function main() {
     return;
   }
 
-  const { storedMarginPct } = await import('../src/lib/products/product-margin');
+  const { storedMarginPct, sellerShippingCost } = await import('../src/lib/products/product-margin');
   const { getSellerGrade } = await import('../src/lib/seller-grade.server');
-  const { getFeeRateByGrade } = await import('../src/lib/naver-fee-rates-2026');
+  const { getMarginRatesByGrade } = await import('../src/lib/naver-fee-rates-2026');
 
   const grade = await getSellerGrade();
-  const feeRate = getFeeRateByGrade(grade);
-  console.log(`[recalc-stored-margin] mode = ${apply ? 'APPLY' : 'dry-run'} · 등급 ${grade} · 수수료 ${(feeRate * 100).toFixed(3)}% (부가세 포함)`);
+  const rates = getMarginRatesByGrade(grade);
+  const feeRate = rates.feeRate;
+  console.log(`[recalc-stored-margin] mode = ${apply ? 'APPLY' : 'dry-run'} · 등급 ${grade} · 수수료 ${(feeRate * 100).toFixed(3)}% (부가세 포함) · 배송비 주문관리 ${(rates.orderMgmtFeeRate * 100).toFixed(3)}%`);
 
   const all = await prisma.product.findMany({
-    select: { id: true, name: true, status: true, naverProductId: true, salePrice: true, supplierPrice: true, shippingFee: true, margin: true },
+    select: { id: true, name: true, status: true, naverProductId: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, margin: true },
   });
   const noSupply = all.filter((p) => !(p.supplierPrice > 0) || !(p.salePrice > 0));
   const noSupplyNonZero = noSupply.filter((p) => (p.margin ?? 0) !== 0).length;
@@ -104,7 +114,8 @@ async function main() {
     .filter((p) => p.supplierPrice > 0 && p.salePrice > 0)
     .map((p) => {
       const before = Number(p.margin) || 0;
-      const after = storedMarginPct(p.supplierPrice, p.salePrice, p.shippingFee, feeRate);
+      const shipping = { shippingFeeType: p.shipping_fee_type ?? 'paid', shippingFee: p.shippingFee, supplierShippingFee: p.supplierShippingFee };
+      const after = storedMarginPct(p.supplierPrice, p.salePrice, shipping, rates);
       return {
         id: p.id,
         name: p.name,
@@ -113,6 +124,9 @@ async function main() {
         salePrice: p.salePrice,
         supplierPrice: p.supplierPrice,
         shippingFee: p.shippingFee,
+        shippingFeeType: p.shipping_fee_type ?? 'paid',
+        supplierShippingFee: p.supplierShippingFee,
+        shipNet: sellerShippingCost(shipping, rates.orderMgmtFeeRate).net,
         before,
         after,
         delta: round1(after - before),
@@ -122,6 +136,12 @@ async function main() {
 
   console.log(`\n전체 상품 ${all.length} · 계산 대상(공급가·판매가 있음) ${rows.length} · 바뀔 상품 ${changed.length} (발행 ${changed.filter((r) => r.published).length} / 미발행 ${changed.filter((r) => !r.published).length})`);
   console.log(`공급가 또는 판매가 없음 ${noSupply.length} (그중 저장 마진이 0이 아닌 것 ${noSupplyNonZero} — 이 스크립트는 건드리지 않음)`);
+
+  const byType = new Map<string, number>();
+  for (const r of rows) byType.set(r.shippingFeeType, (byType.get(r.shippingFeeType) ?? 0) + 1);
+  console.log(`배송비 유형: ${Array.from(byType.entries()).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+  const lowAfter = rows.filter((r) => r.after < 15);
+  console.log(`새 규칙 마진 15% 미만: ${lowAfter.length}${lowAfter.length ? ' — ' + lowAfter.slice(0, 5).map((r) => `${r.name.slice(0, 20)} ${r.after}%`).join(', ') : ''}`);
 
   console.log('\n마진 변화 분포 (이후 − 이전, 계산 대상 전체)');
   for (const b of BUCKETS) {
@@ -136,7 +156,7 @@ async function main() {
   console.log('\n변화 큰 상위 10개');
   const top = [...changed].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.name.localeCompare(b.name)).slice(0, 10);
   for (const r of top) {
-    console.log(`  ${r.delta > 0 ? '+' : ''}${r.delta}%p  ${round1(r.before)}% → ${r.after}%  판매가 ${krw(r.salePrice)} · 공급가 ${krw(r.supplierPrice)} · 배송 ${krw(r.shippingFee)}  ${r.published ? '[발행]' : '[미발행]'} ${r.name.slice(0, 40)}`);
+    console.log(`  ${r.delta > 0 ? '+' : ''}${r.delta}%p  ${round1(r.before)}% → ${r.after}%  판매가 ${krw(r.salePrice)} · 공급가 ${krw(r.supplierPrice)} · 배송 ${r.shippingFeeType} ${krw(r.shippingFee)}/공급 ${krw(r.supplierShippingFee)} 순 ${krw(r.shipNet)}  ${r.published ? '[발행]' : '[미발행]'} ${r.name.slice(0, 40)}`);
   }
 
   if (!apply) {
@@ -154,6 +174,7 @@ async function main() {
     script: 'recalc-stored-margin',
     createdAt: new Date().toISOString(),
     feeRate,
+    orderMgmtFeeRate: rates.orderMgmtFeeRate,
     sellerGrade: grade,
     rows: changed.map((r) => ({ id: r.id, name: r.name, before: r.before, after: r.after })),
   };

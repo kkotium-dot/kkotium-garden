@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { getNaverFeeRate, getNaverFeeRateByD1, getNaverFeeBreakdown, getMarginProfile, type SalesChannel, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
+import { sellerShippingCost, shippingCostLabel } from '@/lib/products/product-margin';
 import { getReturnCareFee } from '@/lib/return-care-fees';
 import ElevatedDropdown from '@/components/common/ElevatedDropdown';
 import { NumberInput } from '@/components/common/NumberInput';
@@ -26,6 +27,11 @@ interface MarginCalculatorProps {
   instantDiscount?: number;
   discountUnit?: '%' | 'won';
   shippingFee?: number;
+  // MARGIN-FIX: who pays the shipping (paid/유료, free/무료, 조건부 무료) and what
+  // the supplier charges to ship. The seller's shipping cost comes from the
+  // single rule (product-margin.ts sellerShippingCost). Type omitted -> seller pays.
+  shippingFeeType?: string;
+  supplierShippingFee?: number;
   categoryPath?: string;
   categoryCode?: string;
   onSupplierPriceChange: (price: number) => void;
@@ -277,6 +283,8 @@ export function MarginCalculator({
   instantDiscount: extDiscount = 0,
   discountUnit: extDiscountUnit = 'won',
   shippingFee: extShipping = 0,
+  shippingFeeType,
+  supplierShippingFee,
   categoryPath: extCatPath,
   categoryCode: extCatCode,
   onSupplierPriceChange,
@@ -363,6 +371,15 @@ export function MarginCalculator({
     return getNaverFeeBreakdown(selectedCategoryCode || undefined, local.salesChannel, sellerGrade);
   }, [selectedCategoryCode, local.salesChannel, sellerGrade]);
 
+  // MARGIN-FIX: seller's net shipping cost under the single rule.
+  const shipCost = useMemo(
+    () => sellerShippingCost(
+      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee },
+      feeBreakdown.orderManagementRate,
+    ),
+    [shippingFeeType, local.shippingFee, supplierShippingFee, feeBreakdown.orderManagementRate],
+  );
+
   // Core calculation
   const breakdown = useMemo<CostBreakdown>(() => {
     // DISCOUNT-UNIT: resolve the won amount actually deducted. percent =
@@ -393,11 +410,11 @@ export function MarginCalculator({
     const adCost = Math.round(effectivePrice * (local.adCostRate / 100));
     const rcFee = local.returnCareFee;
     const rrCost = local.reviewRewardCost;
-    const totalCost = local.supplierPrice + naverFee + local.shippingFee + local.packagingCost + returnRisk + adCost + rcFee + rrCost;
+    const totalCost = local.supplierPrice + naverFee + shipCost.net + local.packagingCost + returnRisk + adCost + rcFee + rrCost;
     const profit = effectivePrice - totalCost;
     const marginRate = effectivePrice > 0 ? (profit / effectivePrice) * 100 : 0;
-    const roi = (local.supplierPrice + local.shippingFee) > 0
-      ? (profit / (local.supplierPrice + local.shippingFee)) * 100 : 0;
+    const invest = local.supplierPrice + Math.max(0, shipCost.net);
+    const roi = invest > 0 ? (profit / invest) * 100 : 0;
 
     return {
       effectivePrice,
@@ -406,7 +423,7 @@ export function MarginCalculator({
       naverFeeRate: effectiveFeeRate,
       orderMgmtFee,
       salesFee: salesFeeAmt,
-      shippingCost: local.shippingFee,
+      shippingCost: shipCost.net,
       packagingCost: local.packagingCost,
       returnRisk,
       adCost,
@@ -417,7 +434,7 @@ export function MarginCalculator({
       marginRate: Math.round(marginRate * 10) / 10,
       roi: Math.round(roi * 10) / 10,
     };
-  }, [local, effectiveFeeRate, feeBreakdown]);
+  }, [local, effectiveFeeRate, feeBreakdown, shipCost]);
 
   // Recommended price
   const recommendedPrice = useMemo(() => {
@@ -425,9 +442,9 @@ export function MarginCalculator({
     const riskRate = local.returnRiskRate / 100;
     const denom = 1 - effectiveFeeRate - riskRate - (local.targetMargin / 100);
     if (denom <= 0) return 0;
-    const raw = (local.supplierPrice + local.shippingFee + local.packagingCost + local.returnCareFee + local.reviewRewardCost) / denom;
+    const raw = (local.supplierPrice + shipCost.net + local.packagingCost + local.returnCareFee + local.reviewRewardCost) / denom;
     return Math.ceil(raw / 100) * 100;
-  }, [local, effectiveFeeRate]);
+  }, [local, effectiveFeeRate, shipCost]);
 
   const marginLevel = useMemo(
     () => MARGIN_LEVELS.find(l => breakdown.marginRate >= l.min) || MARGIN_LEVELS[MARGIN_LEVELS.length - 1],
@@ -450,7 +467,7 @@ export function MarginCalculator({
     const naverFee = Math.round(reverseTarget * effectiveFeeRate);
     const returnRisk = Math.round(reverseTarget * (local.returnRiskRate / 100));
     const adCost = Math.round(reverseTarget * (local.adCostRate / 100));
-    const totalCost = local.supplierPrice + naverFee + local.shippingFee + local.packagingCost
+    const totalCost = local.supplierPrice + naverFee + shipCost.net + local.packagingCost
       + returnRisk + adCost + local.returnCareFee + local.reviewRewardCost;
     const profit = reverseTarget - totalCost;
     const marginRate = reverseTarget > 0 ? (profit / reverseTarget) * 100 : 0;
@@ -462,7 +479,7 @@ export function MarginCalculator({
     };
   }, [
     reverseTarget, reverseDiscountRate, effectiveFeeRate,
-    local.supplierPrice, local.shippingFee, local.packagingCost,
+    local.supplierPrice, shipCost, local.packagingCost,
     local.returnRiskRate, local.adCostRate, local.returnCareFee, local.reviewRewardCost,
   ]);
 
@@ -874,8 +891,8 @@ export function MarginCalculator({
                   <span>{breakdown.salesFee.toLocaleString()}원</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>배송비</span>
-                  <span>{local.shippingFee.toLocaleString()}원</span>
+                  <span>{shippingCostLabel(shipCost)}</span>
+                  <span>{shipCost.net.toLocaleString()}원</span>
                 </div>
                 <div className="flex justify-between">
                   <span>포장비</span>

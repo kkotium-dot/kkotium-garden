@@ -17,7 +17,7 @@ import { sanitizeProductWrite } from '@/lib/product-write-fields';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { loadTuningScores } from '@/lib/products/tuning-signals';
 import { storedMarginPct } from '@/lib/products/product-margin';
-import { getStoredMarginFeeRate } from '@/lib/seller-grade.server';
+import { getStoredMarginRates } from '@/lib/seller-grade.server';
 
 // Fire-and-forget: check honey score drop after product update
 
@@ -292,7 +292,13 @@ export async function POST(request: NextRequest) {
     const supplierPrice = Math.round(parseFloat(String(data.supplierPrice)) || 0);
     const shippingFeeValue = Math.round(parseFloat(String(data.shippingFee)) || 3000);
     // S (2026-12-12): same margin rule as both edit paths (fee + shipping), not gross.
-    const margin = storedMarginPct(supplierPrice, salePrice, shippingFeeValue, await getStoredMarginFeeRate());
+    // MARGIN-FIX: shipping type / supplier shipping fall back to the column
+    // defaults the row will get ('paid', 3000) when the body does not send them.
+    const margin = storedMarginPct(supplierPrice, salePrice, {
+      shippingFeeType: data.shipping_fee_type ? String(data.shipping_fee_type) : 'paid',
+      shippingFee: shippingFeeValue,
+      supplierShippingFee: Number.isFinite(Number(data.supplierShippingFee)) && data.supplierShippingFee !== null && data.supplierShippingFee !== '' ? Math.round(Number(data.supplierShippingFee)) : 3000,
+    }, await getStoredMarginRates());
 
     // P (2026-12-12): supplier platform + D-CODE-1 seller code for crawled items.
     // Platform comes from the prefill (crawlPlatform -> supplier_platform_code)
@@ -544,18 +550,26 @@ export async function PUT(request: NextRequest) {
     if ('salePrice' in updateData)     updateData.salePrice     = coerceInt(updateData.salePrice);
     if ('supplierPrice' in updateData) updateData.supplierPrice = coerceInt(updateData.supplierPrice);
     if ('shippingFee' in updateData)   updateData.shippingFee   = coerceInt(updateData.shippingFee);
+    if ('supplierShippingFee' in updateData) updateData.supplierShippingFee = coerceInt(updateData.supplierShippingFee);
 
     // Capture previous score + naverCategoryCode BEFORE update (score-drop
     // check + the category_id derivation below both need the prior row).
-    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true, supplierPrice: true, shippingFee: true } });
+    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true } });
 
     // S (2026-12-12): any price/shipping change recomputes the stored margin with
     // the single rule (a client-sent margin is not trusted; seed autosave sent none,
     // which left margin stale after price edits).
-    if ('salePrice' in updateData || 'supplierPrice' in updateData || 'shippingFee' in updateData) {
-      const pick = (k: 'salePrice' | 'supplierPrice' | 'shippingFee') =>
+    // MARGIN-FIX: a shipping type / supplier shipping change recomputes it too.
+    if ('salePrice' in updateData || 'supplierPrice' in updateData || 'shippingFee' in updateData
+      || 'shipping_fee_type' in updateData || 'supplierShippingFee' in updateData) {
+      const pick = (k: 'salePrice' | 'supplierPrice' | 'shippingFee' | 'supplierShippingFee') =>
         typeof updateData[k] === 'number' ? (updateData[k] as number) : (prevData?.[k] ?? 0);
-      updateData.margin = storedMarginPct(pick('supplierPrice'), pick('salePrice'), pick('shippingFee'), await getStoredMarginFeeRate());
+      const feeType = typeof updateData.shipping_fee_type === 'string' ? updateData.shipping_fee_type : prevData?.shipping_fee_type;
+      updateData.margin = storedMarginPct(pick('supplierPrice'), pick('salePrice'), {
+        shippingFeeType: feeType ?? 'paid',
+        shippingFee: pick('shippingFee'),
+        supplierShippingFee: pick('supplierShippingFee'),
+      }, await getStoredMarginRates());
     } else if ('margin' in updateData) {
       delete updateData.margin;
     }

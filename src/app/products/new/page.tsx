@@ -5538,6 +5538,7 @@ const handleGenerate = async () => {
                 supplierPrice={Number(supplierPrice) || 0}
                 salePrice={Number(price) || 0}
                 shippingFee={Number(basicDeliveryFee) || 3000}
+                shippingFeeType={deliveryFeeType}
                 onApplySalePrice={v => setPrice(String(v))}
               />
             )}
@@ -5549,6 +5550,7 @@ const handleGenerate = async () => {
               instantDiscount={Number(discountValue) || 0}
               discountUnit={discountUnit === '%' ? '%' : 'won'}
               shippingFee={Number(basicDeliveryFee) || 3000}
+              shippingFeeType={deliveryFeeType}
               categoryPath={
                 [d1, d2, d3, d4].filter(Boolean).join(' > ') || undefined
               }

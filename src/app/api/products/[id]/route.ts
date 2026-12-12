@@ -6,20 +6,15 @@ import { sendDiscord, buildPriceChangeEmbed } from '@/lib/discord';
 import { captureDeletionSnapshots, recordProductDeletedEvents } from '@/lib/products/deletion-audit';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { resolveEffectiveStock } from '@/lib/products/effective-stock';
-import { storedMarginPct } from '@/lib/products/product-margin';
-import { getStoredMarginFeeRate } from '@/lib/seller-grade.server';
+import { storedMarginPct, productMargin } from '@/lib/products/product-margin';
+import { getStoredMarginRates } from '@/lib/seller-grade.server';
 
 
 export const dynamic = 'force-dynamic';
-const NAVER_FEE_RATE = 0.05733;
 const TARGET_MARGIN_RATE = 0.42; // 42% target margin threshold
-
-function calcNetMargin(salePrice: number, supplierPrice: number, shippingFee = 3000): number {
-  if (salePrice <= 0) return 0;
-  const fee    = salePrice * NAVER_FEE_RATE;
-  const profit = salePrice - supplierPrice - shippingFee - fee;
-  return (profit / salePrice) * 100;
-}
+// MARGIN-FIX (2026-12-12): the alert's net margin uses the single rule
+// (product-margin.ts) — it had its own fixed 5.733% fee and always charged the
+// shipping fee to the seller.
 
 /**
  * PATCH: Partial update — status, shipping_template_id, supplierId, price, etc.
@@ -90,13 +85,27 @@ export async function PATCH(
     let existing: {
       name: string; sku: string;
       supplierPrice: number; salePrice: number; shippingFee: number | null;
+      shipping_fee_type: string | null; supplierShippingFee: number;
     } | null = null;
+    let rates: Awaited<ReturnType<typeof getStoredMarginRates>> | null = null;
 
     if (priceChanged) {
       existing = await prisma.product.findUnique({
         where: { id },
-        select: { name: true, sku: true, supplierPrice: true, salePrice: true, shippingFee: true },
+        select: { name: true, sku: true, supplierPrice: true, salePrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true },
       });
+      // MARGIN-FIX: a price change through PATCH also refreshes the stored
+      // margin (it used to keep the old value until the next PUT).
+      if (existing) {
+        rates = await getStoredMarginRates();
+        const sp = typeof data.supplierPrice === 'number' ? data.supplierPrice : existing.supplierPrice;
+        const sale = typeof data.salePrice === 'number' ? data.salePrice : existing.salePrice;
+        data.margin = storedMarginPct(sp, sale, {
+          shippingFeeType: existing.shipping_fee_type ?? 'paid',
+          shippingFee: existing.shippingFee,
+          supplierShippingFee: existing.supplierShippingFee,
+        }, rates);
+      }
     }
 
     const product = await prisma.product.update({ where: { id }, data });
@@ -107,15 +116,19 @@ export async function PATCH(
       const newSupplierPrice = typeof data.supplierPrice === 'number' ? data.supplierPrice : oldSupplierPrice;
       const oldSalePrice     = existing.salePrice;
       const newSalePrice     = typeof data.salePrice     === 'number' ? data.salePrice     : oldSalePrice;
-      const sf               = existing.shippingFee ?? 3000;
+      const shipping = {
+        shippingFeeType: existing.shipping_fee_type ?? 'paid',
+        shippingFee: existing.shippingFee,
+        supplierShippingFee: existing.supplierShippingFee,
+      };
 
       const changePct = oldSupplierPrice > 0
         ? ((newSupplierPrice - oldSupplierPrice) / oldSupplierPrice) * 100
         : 0;
 
       if (Math.abs(changePct) >= 1 || typeof data.salePrice === 'number') {
-        const oldMargin = calcNetMargin(oldSalePrice, oldSupplierPrice, sf);
-        const newMargin = calcNetMargin(newSalePrice, newSupplierPrice, sf);
+        const oldMargin = productMargin(oldSupplierPrice, oldSalePrice, shipping, rates ?? undefined).margin;
+        const newMargin = productMargin(newSupplierPrice, newSalePrice, shipping, rates ?? undefined).margin;
 
         // Build embed with margin danger context (A-7)
         const embed = buildPriceChangeEmbed({
@@ -277,7 +290,14 @@ export async function PUT(
     let computedMargin: number | undefined;
     if (supplierPrice && salePrice) {
       // S (2026-12-12): single stored-margin rule (product-margin.ts).
-      computedMargin = storedMarginPct(parseInt(supplierPrice), parseInt(salePrice), parseInt(shippingFee || 0), await getStoredMarginFeeRate());
+      // MARGIN-FIX: shipping type / supplier shipping come from the row; the
+      // shipping fee from the body when sent, else the row (was 0 when absent).
+      const cur = await prisma.product.findUnique({ where: { id }, select: { shippingFee: true, shipping_fee_type: true, supplierShippingFee: true } });
+      computedMargin = storedMarginPct(parseInt(supplierPrice), parseInt(salePrice), {
+        shippingFeeType: cur?.shipping_fee_type ?? 'paid',
+        shippingFee: shippingFee ? parseInt(shippingFee) : (cur?.shippingFee ?? 0),
+        supplierShippingFee: cur?.supplierShippingFee ?? null,
+      }, await getStoredMarginRates());
     }
 
     const product = await prisma.product.update({
