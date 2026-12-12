@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { calcHoneyScore } from '@/lib/honey-score';
+import { productMarginInputs } from '@/lib/products/product-margin';
 import { sendDiscord, buildWeeklyReportEmbed } from '@/lib/discord';
 import { refreshDomeCategoryTree } from '@/lib/dome-category-cache';
 import { withCronLogging } from '@/lib/cron/with-logging';
@@ -126,6 +127,7 @@ export const GET = withCronLogging('/api/cron/weekly', async (req: NextRequest) 
       select: {
         salePrice: true, supplierPrice: true, naverCategoryCode: true,
         name: true, keywords: true, tags: true, mainImage: true,
+        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true,
       },
     });
 
@@ -140,6 +142,7 @@ export const GET = withCronLogging('/api/cron/weekly', async (req: NextRequest) 
         score: calcHoneyScore({
           salePrice:     p.salePrice,
           supplierPrice: p.supplierPrice,
+          ...productMarginInputs(p),
           categoryId:    p.naverCategoryCode ?? '',
           productName:   p.name,
           keywords:      Array.isArray(p.keywords) ? (p.keywords as string[]) : [],

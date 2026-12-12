@@ -55,6 +55,7 @@ export async function loadPriceReview(): Promise<{
     select: {
       id: true, name: true, salePrice: true, supplierPrice: true, mainImage: true,
       shippingFee: true, shipping_fee_type: true, supplierShippingFee: true,
+      instant_discount: true, customer_benefit: true, // MARGIN-FIX-2
     },
   });
   const ids = products.map((p) => p.id);

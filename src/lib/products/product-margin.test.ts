@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   storedMarginPct, sellerShippingCost, shippingCostLabel, normalizeShippingFeeType,
   priceForTargetMargin, productMargin, shippingFeeTypeFormLabel,
+  discountWon, netSalePrice, productDiscount,
 } from './product-margin';
 import {
   getFeeRateByGrade, getMarginRatesByGrade, getOrderMgmtFeeRateByGrade,
@@ -73,5 +74,30 @@ assert.ok(productMargin(10000, p30 - 100, BUYER).margin < 30);
 assert.equal(p30 % 100, 0);
 assert.equal(priceForTargetMargin(0, BUYER, 30), 0);
 assert.equal(priceForTargetMargin(10000, BUYER, 96), 0); // unreachable
+
+// MARGIN-FIX-2: the instant discount comes off the sale price before fee and margin.
+assert.equal(discountWon(20000, 2000), 2000);
+assert.equal(discountWon(20000, { unit: 'PERCENT', value: 10 }), 2000);
+assert.equal(discountWon(20000, { unit: 'WON', value: 25000 }), 20000);
+assert.equal(netSalePrice(20000, 2000), 18000);
+assert.equal(netSalePrice(20000, null), 20000);
+// 18000 net: fee 891, ship 58 -> 18000-10000-58-891 = 7051 -> 39.17% -> 39 (list price would say 45)
+assert.equal(storedMarginPct(10000, 20000, BUYER, undefined, 2000), 39);
+assert.equal(storedMarginPct(10000, 20000, BUYER, undefined, { unit: 'PERCENT', value: 10 }), 39);
+assert.equal(productMargin(10000, 20000, BUYER, undefined, 2000).netSale, 18000);
+assert.equal(storedMarginPct(10000, 20000, BUYER, undefined, 20000), 0); // discount eats the price
+// Stored row: benefit blob wins (percent follows the price), else the won column
+assert.deepEqual(productDiscount({ instant_discount: 2000, customer_benefit: { discountValue: 10, discountUnit: 'PERCENT' } }), { unit: 'PERCENT', value: 10 });
+assert.equal(productDiscount({ instant_discount: '1500.00', customer_benefit: { discountValue: null } }), 1500);
+assert.equal(productDiscount({}), 0);
+// Fit price clears the target after the discount: fixed won and percent
+const fWon = priceForTargetMargin(10000, BUYER, 30, undefined, 2000);
+assert.ok(productMargin(10000, fWon, BUYER, undefined, 2000).margin >= 30);
+assert.ok(productMargin(10000, fWon - 100, BUYER, undefined, 2000).margin < 30);
+assert.equal(fWon, p30 + 2000);
+const pct = { unit: 'PERCENT' as const, value: 10 };
+const fPct = priceForTargetMargin(10000, BUYER, 30, undefined, pct);
+assert.ok(productMargin(10000, fPct, BUYER, undefined, pct).margin >= 30);
+assert.ok(productMargin(10000, fPct - 100, BUYER, undefined, pct).margin < 30);
 
 console.log('product-margin: all checks passed');

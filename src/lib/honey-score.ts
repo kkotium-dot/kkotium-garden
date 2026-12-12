@@ -7,7 +7,7 @@
 
 import { buildHoneyScoreWarnings } from '@/lib/honey-name-rules';
 import { NAVER_DEFAULT_FEE_RATE } from '@/lib/naver-fee-rates-2026';
-import { sellerShippingCost, DEFAULT_MARGIN_RATES, type MarginShipping } from '@/lib/products/product-margin';
+import { sellerShippingCost, netSalePrice, DEFAULT_MARGIN_RATES, type MarginShipping, type InstantDiscount } from '@/lib/products/product-margin';
 
 export interface HoneyScoreInput {
   salePrice: number;
@@ -16,6 +16,11 @@ export interface HoneyScoreInput {
   shippingFee?: number;
   /** MARGIN-FIX: the product's shipping (who pays it) — net cost from the single rule. */
   shipping?: MarginShipping;
+  /**
+   * MARGIN-FIX-2: the instant discount (won, or the benefit's unit + value —
+   * productDiscount(row)). The margin is on the price after it, as everywhere.
+   */
+  instantDiscount?: InstantDiscount;
   /** Order-management fee for the buyer-paid shipping fee (default '영세'). */
   orderMgmtFeeRate?: number;
   naverFeeRate?: number;
@@ -109,7 +114,10 @@ function shippingCostOf(input: HoneyScoreInput): number {
 
 // ── Margin score (40%) ────────────────────────────────────────────────────────
 function calcMarginScore(input: HoneyScoreInput) {
-  const { salePrice, supplierPrice, naverFeeRate = NAVER_DEFAULT_FEE_RATE } = input;
+  const { supplierPrice, naverFeeRate = NAVER_DEFAULT_FEE_RATE } = input;
+  // MARGIN-FIX-2: same math as product-margin.ts productMargin — fee and margin
+  // on the price after the instant discount.
+  const salePrice = netSalePrice(input.salePrice, input.instantDiscount);
   const shippingFee = shippingCostOf(input);
   if (!salePrice || !supplierPrice || salePrice <= 0 || supplierPrice <= 0) {
     return { score: 0, marginRate: 0, netMarginRate: 0 };

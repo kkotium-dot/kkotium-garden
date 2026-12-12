@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { loadDispositionVerdicts } from '@/lib/products/disposition-load';
 import { calcHoneyScore } from '@/lib/honey-score';
+import { productMarginInputs } from '@/lib/products/product-margin';
 import { sendDiscord, buildWeeklyReportEmbed } from '@/lib/discord';
 import { readSubstituteInfo, hasSubstitutePlan } from '@/lib/product-link';
 import { kstDateLabel } from '@/lib/date/kst';
@@ -27,7 +28,8 @@ export async function GET(req: Request) {
       where: { status: { notIn: ['INACTIVE'] } },
       select: { id: true, name: true, status: true, salePrice: true, supplierPrice: true,
                 naverCategoryCode: true, keywords: true, tags: true, mainImage: true,
-                createdAt: true },
+                createdAt: true,
+                shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true },
     });
 
     const totalProducts   = allProducts.length;
@@ -51,6 +53,7 @@ export async function GET(req: Request) {
         id: p.id, name: p.name,
         score: calcHoneyScore({
           salePrice: p.salePrice, supplierPrice: p.supplierPrice ?? 0,
+          ...productMarginInputs(p),
           categoryId: p.naverCategoryCode ?? '', productName: p.name,
           keywords: Array.isArray(p.keywords) ? p.keywords as string[] : [],
           tags: Array.isArray(p.tags) ? p.tags as string[] : [],

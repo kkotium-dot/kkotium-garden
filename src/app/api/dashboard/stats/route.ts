@@ -65,6 +65,7 @@ export async function GET(request: NextRequest) {
         salePrice: true, supplierPrice: true, keywords: true, tags: true,
         naverCategoryCode: true, lastSaleDate: true, supplier_product_code: true,
         updatedAt: true,
+        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true,
       },
     });
     // best-effort — 좀비 점수 계산이 실패해도 대시보드 전체가 죽으면 안 된다(#82).

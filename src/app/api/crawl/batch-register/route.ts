@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
         // MARGIN-FIX: the stored margin follows the single rule (was gross, no
         // fee or shipping). The crawled fee is both what the supplier charges and
         // what the buyer is charged here (shippingFee), shipping_fee_type 'paid'.
+        // MARGIN-FIX-2: a new crawled product has no instant discount yet (0).
         marginRates ??= await getStoredMarginRates();
         const margin      = storedMarginPct(supplierPrice, salePrice, { shippingFeeType: 'paid', shippingFee, supplierShippingFee: shippingFee }, marginRates);
         const sku         = generateSku(name, i);

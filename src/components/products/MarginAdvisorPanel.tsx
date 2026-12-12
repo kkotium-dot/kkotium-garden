@@ -7,16 +7,10 @@
 
 import { useMemo } from 'react';
 import { TrendingUp, TrendingDown, AlertTriangle, Info, Zap } from 'lucide-react';
-import {
-  getMarginAdvice,
-  calcBreakevenPrice,
-  calcRecommendedPrice,
-  calcNetMargin,
-  getSeasonContext,
-} from '@/lib/naver-margin-advisor';
+import { getMarginAdvice, getSeasonContext } from '@/lib/naver-margin-advisor';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
-import { formatFeeRate, getOrderMgmtFeeRateByGrade } from '@/lib/naver-fee-rates-2026';
-import { sellerShippingCost } from '@/lib/products/product-margin';
+import { formatFeeRate, getMarginRatesByGrade } from '@/lib/naver-fee-rates-2026';
+import { productMargin, priceForTargetMargin, type InstantDiscount } from '@/lib/products/product-margin';
 
 interface MarginAdvisorPanelProps {
   d1: string;
@@ -28,6 +22,10 @@ interface MarginAdvisorPanelProps {
   // MARGIN-FIX: who pays the shipping; the advisor math takes the seller's net
   // shipping cost from the single rule. Omitted -> seller pays (old behaviour).
   shippingFeeType?: string;
+  // MARGIN-FIX-2: the instant discount (form value + unit). The margin is on the
+  // price after it — the same single rule as the list and the calculator.
+  instantDiscount?: number;
+  discountUnit?: '%' | 'won';
   // Callbacks to apply recommended price
   onApplySalePrice?: (price: number) => void;
 }
@@ -40,6 +38,8 @@ export default function MarginAdvisorPanel({
   salePrice,
   shippingFee = 3000,
   shippingFeeType,
+  instantDiscount = 0,
+  discountUnit = 'won',
   onApplySalePrice,
 }: MarginAdvisorPanelProps) {
   const sellerGrade = useSellerGrade();
@@ -56,19 +56,27 @@ export default function MarginAdvisorPanel({
 
   const calculations = useMemo(() => {
     if (!advice || supplierPrice <= 0) return null;
-    const fee = advice.naverFeeRate;
+    // MARGIN-FIX-2: one number with the list / 꿀통지수 / calculator — the single
+    // rule (product-margin.ts): price after the instant discount, seller-grade
+    // fee, net shipping. It used the list price before (no discount), which is
+    // why it read higher than the calculator even with 5% return risk taken off.
+    // The typical return rate is shown beside it, not mixed into the number.
+    const rates = getMarginRatesByGrade(sellerGrade);
+    const fee = rates.feeRate;
     const returnRate = advice.returnRateTypical;
-    const shipNet = sellerShippingCost({ shippingFeeType, shippingFee }, getOrderMgmtFeeRateByGrade(sellerGrade)).net;
-    const breakeven = calcBreakevenPrice(supplierPrice, shipNet, fee, returnRate);
-    const recMin = calcRecommendedPrice(supplierPrice, shipNet, fee, returnRate, advice.marginMin);
-    const recRecommended = calcRecommendedPrice(supplierPrice, shipNet, fee, returnRate, advice.marginRecommended);
-    const recGood = calcRecommendedPrice(supplierPrice, shipNet, fee, returnRate, advice.marginGood);
+    const shipping = { shippingFeeType, shippingFee };
+    const discount: InstantDiscount = { unit: discountUnit === '%' ? 'PERCENT' : 'WON', value: instantDiscount };
+    const target = (pct: number) => priceForTargetMargin(supplierPrice, shipping, pct, rates, discount);
+    const breakeven = target(0);
+    const recMin = target(advice.marginMin);
+    const recRecommended = target(advice.marginRecommended);
+    const recGood = target(advice.marginGood);
     const currentNetMargin = salePrice > 0
-      ? calcNetMargin(supplierPrice, salePrice, shipNet, fee, returnRate)
+      ? Math.round(productMargin(supplierPrice, salePrice, shipping, rates, discount).margin * 10) / 10
       : null;
 
     return { breakeven, recMin, recRecommended, recGood, currentNetMargin, fee, returnRate };
-  }, [advice, supplierPrice, salePrice, shippingFee, shippingFeeType, sellerGrade]);
+  }, [advice, supplierPrice, salePrice, shippingFee, shippingFeeType, instantDiscount, discountUnit, sellerGrade]);
 
   if (!advice) return null;
 
@@ -138,7 +146,7 @@ export default function MarginAdvisorPanel({
                   : <TrendingDown size={14} color={marginColor} />
                 }
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#444' }}>현재 순마진율</span>
-                <span style={{ fontSize: 10, color: '#888' }}>(반품{calculations?.returnRate}% 포함)</span>
+                <span style={{ fontSize: 10, color: '#888' }}>(할인 후 · 반품 {calculations?.returnRate}% 반영 시 {((netMargin ?? 0) - (calculations?.returnRate ?? 0)).toFixed(1)}%)</span>
               </div>
               <span style={{ fontSize: 20, fontWeight: 900, color: marginColor }}>
                 {netMargin.toFixed(1)}%
@@ -189,7 +197,7 @@ export default function MarginAdvisorPanel({
               ))}
             </div>
             <p style={{ fontSize: 10, color: '#aaa', marginTop: 4 }}>
-              손익분기: {calculations.breakeven.toLocaleString()}원 · 반품{calculations.returnRate}% · 네이버수수료{formatFeeRate(calculations.fee)} 포함
+              손익분기: {calculations.breakeven.toLocaleString()}원 · 즉시할인·네이버수수료{formatFeeRate(calculations.fee)}·배송비 반영(반품 제외)
             </p>
           </div>
         )}

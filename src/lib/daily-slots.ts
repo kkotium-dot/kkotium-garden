@@ -6,6 +6,7 @@
 // A-9: Enhanced with selling mode priorities — SEO improvement, price adjustment, stock alert
 
 import { calcHoneyScore, type HoneyScoreInput } from '@/lib/honey-score';
+import { productMarginInputs } from '@/lib/products/product-margin';
 import { kstLabel } from '@/lib/date/kst';
 
 export const DAILY_SLOT_CONFIG = {
@@ -43,6 +44,12 @@ export interface DailySlotProduct {
   // A-9: selling mode fields
   seoScore?: number;       // last computed SEO score
   naverProductId?: string; // set if live on Naver
+  // MARGIN-FIX-2: shipping + instant discount for the single margin rule.
+  shipping_fee_type?: string | null;
+  shippingFee?: number | null;
+  supplierShippingFee?: number | null;
+  instant_discount?: unknown;
+  customer_benefit?: unknown;
 }
 
 export interface SlotItem {
@@ -172,6 +179,7 @@ export function getReactivationReason(
     const currentScore = calcHoneyScore({
       salePrice: product.salePrice,
       supplierPrice: product.supplierPrice,
+      ...productMarginInputs(product),
       categoryId: product.naverCategoryCode ?? '',
       productName: product.name,
       keywords: product.keywords ?? [],
@@ -220,6 +228,7 @@ export function buildEarlyStageSlotA(products: DailySlotProduct[]): SlotItem[] {
       const score = calcHoneyScore({
         salePrice:     p.salePrice,
         supplierPrice: p.supplierPrice,
+        ...productMarginInputs(p),
         categoryId:    p.naverCategoryCode ?? '',
         productName:   p.name,
         keywords:      p.keywords ?? [],
@@ -258,6 +267,7 @@ export function buildDailyPlan(
     honeyScore: calcHoneyScore({
       salePrice:     p.salePrice,
       supplierPrice: p.supplierPrice,
+      ...productMarginInputs(p),
       categoryId:    p.naverCategoryCode ?? '',
       productName:   p.name,
       keywords:      p.keywords ?? [],

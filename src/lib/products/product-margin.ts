@@ -146,11 +146,62 @@ export function shippingCostLabel(c: ShippingCost): string {
   return `배송비: ${who}${c.singleOrderBasis ? '(단건 기준)' : ''} · 순 ${amt}`;
 }
 
+// MARGIN-FIX-2 (2026-12-13): the price the buyer actually pays is the sale price
+// minus the instant discount (Naver immediateDiscountPolicy; Product.instant_discount
+// in won, same basis as import-naver.ts #4 and /api/profitability). The Naver fee
+// is charged on that discounted amount (getOrderDetails totalPaymentAmount), and
+// the margin % is profit over it. 191/201 products carry a discount; before this
+// the stored margin, price review and recalc used the list price.
+/**
+ * Instant discount: a fixed won amount (Product.instant_discount), or the
+ * benefit's unit + value — PERCENT scales with the price (fit-price search).
+ */
+export type InstantDiscount = number | { unit: 'WON' | 'PERCENT'; value: number } | null | undefined;
+
+/** Won amount the instant discount takes off salePrice (0..salePrice). */
+export function discountWon(salePrice: number | null | undefined, d: InstantDiscount): number {
+  const sale = n0(salePrice);
+  if (d == null || sale <= 0) return 0;
+  if (typeof d === 'number') return Math.min(n0(d), sale);
+  const v = n0(d.value);
+  if (d.unit === 'PERCENT') return Math.floor((sale * Math.min(v, 100)) / 100);
+  return Math.min(v, sale);
+}
+
+/** What the buyer pays for the product: salePrice − instant discount. */
+export function netSalePrice(salePrice: number | null | undefined, d?: InstantDiscount): number {
+  return Math.max(0, n0(salePrice) - discountWon(salePrice, d));
+}
+
+/**
+ * Instant discount of a stored Product row: the benefit blob's unit + value when
+ * one is set (so a percent discount follows a new price), else the won column.
+ * At the current price both give the same amount (benefitDiscountWon).
+ */
+export function productDiscount(p: {
+  instant_discount?: unknown;
+  customer_benefit?: unknown;
+}): InstantDiscount {
+  const b = p.customer_benefit as { discountValue?: unknown; discountUnit?: unknown } | null | undefined;
+  if (b && typeof b === 'object') {
+    const v = Number(b.discountValue);
+    if (Number.isFinite(v) && v > 0) {
+      const u = String(b.discountUnit ?? '').toUpperCase();
+      return { unit: u === 'WON' || u === '원' ? 'WON' : 'PERCENT', value: v };
+    }
+  }
+  const won = Number(p.instant_discount);
+  return Number.isFinite(won) && won > 0 ? won : 0;
+}
+
 export interface ProductMargin {
+  /** Price the buyer pays for the product (salePrice − instant discount). */
+  netSale: number;
+  discount: number;
   fee: number;
   shipping: ShippingCost;
   profit: number;
-  /** Unrounded margin %. */
+  /** Unrounded margin % of netSale. */
   margin: number;
 }
 
@@ -160,13 +211,15 @@ export function productMargin(
   salePrice: number | null | undefined,
   shipping: MarginShipping,
   rates: MarginRates = DEFAULT_MARGIN_RATES,
+  discount?: InstantDiscount,
 ): ProductMargin {
   const sp = n0(supplierPrice);
-  const sale = n0(salePrice);
+  const disc = discountWon(salePrice, discount);
+  const net = Math.max(0, n0(salePrice) - disc);
   const ship = sellerShippingCost(shipping, rates.orderMgmtFeeRate);
-  const fee = sale * rates.feeRate;
-  const profit = sale - sp - ship.net - fee;
-  return { fee, shipping: ship, profit, margin: sale > 0 ? (profit / sale) * 100 : 0 };
+  const fee = net * rates.feeRate;
+  const profit = net - sp - ship.net - fee;
+  return { netSale: net, discount: disc, fee, shipping: ship, profit, margin: net > 0 ? (profit / net) * 100 : 0 };
 }
 
 /** Stored Product.margin (%), rounded. 0 when either price is missing. */
@@ -175,28 +228,51 @@ export function storedMarginPct(
   salePrice: number | null | undefined,
   shipping: MarginShipping,
   rates: MarginRates = DEFAULT_MARGIN_RATES,
+  discount?: InstantDiscount,
 ): number {
-  if (n0(supplierPrice) <= 0 || n0(salePrice) <= 0) return 0;
-  return Math.round(productMargin(supplierPrice, salePrice, shipping, rates).margin);
+  if (n0(supplierPrice) <= 0 || netSalePrice(salePrice, discount) <= 0) return 0;
+  return Math.round(productMargin(supplierPrice, salePrice, shipping, rates, discount).margin);
 }
 
 /**
- * Lowest sale price (rounded up to 100원) whose margin under the single rule
- * reaches targetPct. 0 when unreachable or no supplier price.
+ * Lowest sale price (rounded up to 100원) whose margin under the single rule —
+ * after the instant discount — reaches targetPct. 0 when unreachable or no
+ * supplier price. A won discount stays fixed; a percent discount scales.
  */
 export function priceForTargetMargin(
   supplierPrice: number | null | undefined,
   shipping: MarginShipping,
   targetPct: number,
   rates: MarginRates = DEFAULT_MARGIN_RATES,
+  discount?: InstantDiscount,
 ): number {
   const sp = n0(supplierPrice);
   if (sp <= 0) return 0;
   const denom = 1 - rates.feeRate - targetPct / 100;
   if (denom <= 0) return 0;
   const ship = sellerShippingCost(shipping, rates.orderMgmtFeeRate).net;
-  let price = Math.max(100, Math.ceil(((sp + ship) / denom) / 100) * 100);
-  // Float edge: step up until the rounded-down margin really clears the target.
-  while (productMargin(sp, price, shipping, rates).margin < targetPct) price += 100;
+  const net = (sp + ship) / denom;
+  let list = net;
+  if (typeof discount === 'number') list = net + n0(discount);
+  else if (discount && discount.unit === 'PERCENT') list = net / Math.max(0.01, 1 - Math.min(n0(discount.value), 99) / 100);
+  else if (discount) list = net + n0(discount.value);
+  let price = Math.max(100, Math.ceil(list / 100) * 100);
+  // Float/rounding edge: step up until the margin really clears the target.
+  for (let i = 0; i < 100000 && productMargin(sp, price, shipping, rates, discount).margin < targetPct; i++) price += 100;
   return price;
+}
+
+/**
+ * MARGIN-FIX-2: everything a stored Product row feeds the single rule besides
+ * its prices — spread into calcHoneyScore / productMargin callers so the list,
+ * 꿀통지수, price review and recalc read one number.
+ */
+export function productMarginInputs(p: {
+  shipping_fee_type?: string | null;
+  shippingFee?: number | null;
+  supplierShippingFee?: number | null;
+  instant_discount?: unknown;
+  customer_benefit?: unknown;
+}): { shipping: MarginShipping; instantDiscount: InstantDiscount } {
+  return { shipping: productShipping(p), instantDiscount: productDiscount(p) };
 }

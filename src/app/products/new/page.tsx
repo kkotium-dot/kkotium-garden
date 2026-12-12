@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { deriveShippingFeeKind, SHIPPING_FEE_KIND_LABEL, SHIPPING_TYPE_CODE } from '@/lib/shipping/shipping-fee-kind';
-import { shippingFeeTypeFormLabel } from '@/lib/products/product-margin';
+import { shippingFeeTypeFormLabel, normalizeShippingFeeType } from '@/lib/products/product-margin';
 import { sanitizeOptionValue, sanitizeOptionName, inspectOptionValue } from '@/lib/naver/option-text-rules';
 import { normalizeCustomerBenefit, unitToForm, type CustomerBenefit } from '@/lib/products/customer-benefit';
 // NAME-DIAG-1 (#151): the legacy product-name-checker readout + NameRulesPanel
@@ -758,8 +758,18 @@ function NewProductPageInner() {
   const selectedTemplate = shippingTemplates.find(t => t.id === selectedTemplateId) || null;
   const [shippingModalOpen, setShippingModalOpen] = useState(false);
   const [selectedShippingTemplate, setSelectedShippingTemplate] = useState<ShippingTemplateItem | null>(null);
-  const [deliveryFeeType, setDeliveryFeeType]       = useState(KKOTIUM_DEFAULTS.shippingFeeType);
+  // SFS-1 (2026-12-13, Desktop A): a new product starts as 유료 3,000 (buyer pays) —
+  // the store policy all 201 products follow. KKOTIUM_DEFAULTS.shippingFeeType
+  // ('조건부 무료') stays as is: it feeds the Excel generator, not this form.
+  const [deliveryFeeType, setDeliveryFeeType]       = useState<string>('유료');
   const [basicDeliveryFee, setBasicDeliveryFee]     = useState(String(KKOTIUM_DEFAULTS.shippingFee));
+  // SFS-2: the 배송비 유형 is saved to Product.shipping_fee_type (paid/free/
+  // conditional) so the stored margin follows what the form shows. 수량별/구간별
+  // have no margin meaning and are not sent (the row keeps its value).
+  const shippingFeeTypeField = (): { shipping_fee_type?: string } => {
+    const t = normalizeShippingFeeType(deliveryFeeType);
+    return t ? { shipping_fee_type: t } : {};
+  };
   const [conditionalFreeAmount, setConditionalFreeAmount] = useState(String(KKOTIUM_DEFAULTS.freeShippingMin));
   const [returnFee, setReturnFee]     = useState(String(KKOTIUM_DEFAULTS.returnShippingFee));
   const [exchangeFee, setExchangeFee] = useState(String(KKOTIUM_DEFAULTS.exchangeShippingFee));
@@ -2177,6 +2187,7 @@ function NewProductPageInner() {
         unit_total_capacity: unitPriceYn && unitTotalCapacity !== '' ? Number(unitTotalCapacity) : null,
         unit_capacity:       unitPriceYn && unitCapacity       !== '' ? Number(unitCapacity)       : null,
         unit_indication_unit: unitPriceYn && unitIndicationUnit ? unitIndicationUnit : null,
+        ...shippingFeeTypeField(),
         ...statusField,
         ...(buildOptionsPayload() ?? {}),
       };
@@ -2772,6 +2783,7 @@ const handleGenerate = async () => {
       taxType,
       // Excel download is a DRAFT (temp-save) flow, not a Naver publish.
       status: 'DRAFT',
+      ...shippingFeeTypeField(), // SFS-2
       keywords: aiKeywords.length > 0 ? aiKeywords : undefined,
       tags: seoTags.length > 0 ? seoTags : undefined,
       // COPY-AUTO-2 cache: persist the SEO 훅문구 on DRAFT save too, so re-opening
@@ -5408,6 +5420,8 @@ const handleGenerate = async () => {
               hasMainImage={!!mainImage.trim()}
               hasDescription={description.length > 50}
               hasDiscountSet={!!discountValue && Number(discountValue) > 0}
+              shipping={{ shippingFeeType: deliveryFeeType, shippingFee: Number(basicDeliveryFee) || 3000 }}
+              instantDiscount={{ unit: discountUnit === '%' ? 'PERCENT' : 'WON', value: Number(discountValue) || 0 }}
             />
 
             {/* SEO 검색최적화 점수 — directly below 꿀통지수 (E4), the second
@@ -5551,6 +5565,8 @@ const handleGenerate = async () => {
                 salePrice={Number(price) || 0}
                 shippingFee={Number(basicDeliveryFee) || 3000}
                 shippingFeeType={deliveryFeeType}
+                instantDiscount={Number(discountValue) || 0}
+                discountUnit={discountUnit === '%' ? '%' : 'won'}
                 onApplySalePrice={v => setPrice(String(v))}
               />
             )}
