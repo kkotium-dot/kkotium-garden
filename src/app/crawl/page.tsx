@@ -17,7 +17,7 @@ import { StageBadge } from '@/components/products/StageBadge';
 import { OverflowMenu } from '@/components/common';
 import { calcHoneyScore, calcSourcingScore } from '@/lib/honey-score';
 import { NAVER_CATEGORIES_FULL } from '@/lib/naver/naver-categories-full';
-import { getNaverFeeRateByD1, getFeeRateByGrade, NAVER_DEFAULT_FEE_RATE } from '@/lib/naver-fee-rates-2026';
+import { getNaverFeeRateByD1, getFeeRateByGrade, NAVER_DEFAULT_FEE_RATE, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 import { calcPrefillSalePrice, calcMarketSalePrice, calcNetMargin } from '@/lib/naver-margin-advisor';
 import { encodePrefill, type CrawlPrefillInput, type RawPrefillOption } from '@/lib/crawl/prefill-schema';
@@ -1004,7 +1004,7 @@ function CrawlPageInner() {
                   )}
                   {!sCatLoading && sCatSelected && (
                     <span style={{ fontSize:10, fontWeight:700, color:'#c2410c', background:'#fff7ed', border:'1px solid #fed7aa', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>
-                      수수료 {(naverFeeRate * 100).toFixed(2)}% 적용 중
+                      수수료 {formatFeeRate(naverFeeRate)} 적용 중
                     </span>
                   )}
                 </div>
@@ -1284,7 +1284,7 @@ function CrawlPageInner() {
                 <div style={{ background:'#FFF0F5', borderRadius:12, padding:'12px 14px', display:'grid', gridTemplateColumns:'repeat(4,minmax(0,1fr))', gap:6, textAlign:'center', marginBottom:14 }}>
                   {[
                     { label:'손익분기', value: sBreakeven > 0 ? `${sBreakeven.toLocaleString()}원` : '—', color:'#555' },
-                    { label:`수수료${(naverFeeRate*100).toFixed(2)}%`, value:`${sCommission.toLocaleString()}원`, color:'#c2410c' },
+                    { label:`수수료${formatFeeRate(naverFeeRate)}`, value:`${sCommission.toLocaleString()}원`, color:'#c2410c' },
                     { label:'순이익', value:`${(sellPrice - supPrice - shipFee - sCommission).toLocaleString()}원`, color: (sellPrice-supPrice-shipFee-sCommission)>=0?'#15803d':'#b91c1c' },
                     { label:'순마진율', value:`${sNetMargin.toFixed(1)}%`, color: sNetMargin>=20?'#15803d':sNetMargin>=10?'#c2410c':'#b91c1c' },
                   ].map(({ label, value, color }) => (

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { calcHoneyScore, getHoneyGradeDisplay, getKkottiMoodMeta } from '@/lib/honey-score';
 import type { HoneyScoreResult } from '@/lib/honey-score';
-import { getFeeRateByGrade } from '@/lib/naver-fee-rates-2026';
+import { getFeeRateByGrade, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 
 interface HoneyScorePanelProps {
@@ -289,7 +289,7 @@ export default function HoneyScorePanel({
               {[
                 { label: '총마진율',  value: result.marginRate,    suffix: '%' },
                 { label: '순마진율',  value: result.netMarginRate, suffix: '%',
-                  sub: `수수료 ${(effectiveFeeRate * 100).toFixed(1)}% 반영` },
+                  sub: `수수료 ${formatFeeRate(effectiveFeeRate)} 반영` },
               ].map(item => {
                 const col = item.value >= 40 ? '#16a34a'
                   : item.value >= 30 ? '#2563eb'

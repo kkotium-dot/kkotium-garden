@@ -255,9 +255,15 @@ export function getNaverFeeRateByD1(d1Name?: string, channel: FeeChannel = 'norm
   return base;
 }
 
-/** Get fee rate as formatted string e.g. "5.7%" */
+/** Single display format for any fee rate (fraction → percent, 2 decimals), e.g. 0.0495 → "4.95%".
+ *  Every fee shown to the operator goes through this so the calculator, settings and crawl agree. */
+export function formatFeeRate(rate: number): string {
+  return `${(rate * 100).toFixed(2)}%`;
+}
+
+/** Get fee rate as formatted string e.g. "4.95%" */
 export function getNaverFeeRateFormatted(categoryCode?: string, channel: FeeChannel = 'normal', grade?: string): string {
-  return `${(getNaverFeeRate(categoryCode, channel, grade) * 100).toFixed(1)}%`;
+  return formatFeeRate(getNaverFeeRate(categoryCode, channel, grade));
 }
 
 /** Convenience: marketing-link savings per item at the given price (KRW) */
@@ -311,10 +317,10 @@ export function getNaverFeeBreakdown(
   const orderMgmt = Math.max(0, total - salesFee);
   const channelLabel = effectiveChannel === 'marketing' ? '자체마케팅' : '일반';
   const note = isException
-    ? `주문관리 ${(orderMgmt * 100).toFixed(2)}% + 판매수수료 ${(salesFee * 100).toFixed(2)}% — 예외 카테고리 (마케팅 인하 미적용)`
+    ? `주문관리 ${formatFeeRate(orderMgmt)} + 판매수수료 ${formatFeeRate(salesFee)} — 예외 카테고리 (마케팅 인하 미적용)`
     : effectiveChannel === 'marketing'
-      ? `주문관리 ${(orderMgmt * 100).toFixed(2)}% + 자체마케팅 판매수수료 ${(salesFee * 100).toFixed(2)}% (2025.6.2 개편)`
-      : `주문관리 ${(orderMgmt * 100).toFixed(2)}% + 일반노출 판매수수료 ${(salesFee * 100).toFixed(2)}% (2025.6.2 개편)`;
+      ? `주문관리 ${formatFeeRate(orderMgmt)} + 자체마케팅 판매수수료 ${formatFeeRate(salesFee)} (2025.6.2 개편)`
+      : `주문관리 ${formatFeeRate(orderMgmt)} + 일반노출 판매수수료 ${formatFeeRate(salesFee)} (2025.6.2 개편)`;
   const resolvedGrade = isSellerGrade(grade) ? grade : '영세';
   return {
     orderManagementRate: orderMgmt,

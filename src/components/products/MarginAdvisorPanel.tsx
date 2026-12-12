@@ -15,6 +15,7 @@ import {
   getSeasonContext,
 } from '@/lib/naver-margin-advisor';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
+import { formatFeeRate } from '@/lib/naver-fee-rates-2026';
 
 interface MarginAdvisorPanelProps {
   d1: string;
@@ -182,7 +183,7 @@ export default function MarginAdvisorPanel({
               ))}
             </div>
             <p style={{ fontSize: 10, color: '#aaa', marginTop: 4 }}>
-              손익분기: {calculations.breakeven.toLocaleString()}원 · 반품{calculations.returnRate}% · 네이버수수료{(calculations.fee*100).toFixed(1)}% 포함
+              손익분기: {calculations.breakeven.toLocaleString()}원 · 반품{calculations.returnRate}% · 네이버수수료{formatFeeRate(calculations.fee)} 포함
             </p>
           </div>
         )}
