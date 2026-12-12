@@ -21,6 +21,7 @@ import { getNaverFeeRateByD1, NAVER_DEFAULT_FEE_RATE } from '@/lib/naver-fee-rat
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 import { calcPrefillSalePrice, calcMarketSalePrice, calcNetMargin } from '@/lib/naver-margin-advisor';
 import { encodePrefill, type CrawlPrefillInput, type RawPrefillOption } from '@/lib/crawl/prefill-schema';
+import { resolveSourceInput } from '@/lib/sources/url-resolver';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface CrawledOption {
@@ -473,8 +474,12 @@ function CrawlPageInner() {
   const parseBulkUrls = () => bUrlText.split(/[\n,\s]+/).map(u => u.trim()).filter(Boolean).map(u => {
     if (u.startsWith('http') && u.includes('domeggook')) return u;
     if (/^\d{7,10}$/.test(u)) return `https://domeme.domeggook.com/s/${u}`;
-    // P (12-12): OwnerClan item code (W + 6) — resolved server-side.
-    if (/^W[A-Z0-9]{6}$/i.test(u)) return u.toUpperCase();
+    // P (12-12): OwnerClan item code (W + 6) or product URL (?selfcode=W…) —
+    // normalized to the code by the shared resolver.
+    if (/^W[A-Z0-9]{6}$/i.test(u) || /ownerclan\.com/i.test(u)) {
+      const r = resolveSourceInput(u);
+      return r.ok === true && r.platform === 'OWC' ? r.productNo : null;
+    }
     return null;
   }).filter(Boolean) as string[];
   const validBulkUrls = parseBulkUrls();
