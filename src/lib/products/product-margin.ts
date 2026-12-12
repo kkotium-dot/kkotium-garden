@@ -104,6 +104,18 @@ export function normalizeShippingFeeType(t: string | null | undefined): 'paid' |
   return null;
 }
 
+const FORM_LABEL = { paid: '유료', free: '무료', conditional: '조건부 무료' } as const;
+
+/**
+ * SEED-FORM-SHIPPING (2026-12-13): stored Product.shipping_fee_type -> the 씨앗심기
+ * form's 배송비유형 value (SHIPPING_FEE_TYPES code). Unknown/empty -> null, so the
+ * caller keeps its default instead of guessing.
+ */
+export function shippingFeeTypeFormLabel(t: string | null | undefined): '유료' | '무료' | '조건부 무료' | null {
+  const k = normalizeShippingFeeType(t);
+  return k ? FORM_LABEL[k] : null;
+}
+
 /**
  * The seller's net shipping cost for one order — the single shipping rule.
  * Type unknown -> the seller pays in full (conservative, the old behaviour);

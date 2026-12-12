@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   storedMarginPct, sellerShippingCost, shippingCostLabel, normalizeShippingFeeType,
-  priceForTargetMargin, productMargin,
+  priceForTargetMargin, productMargin, shippingFeeTypeFormLabel,
 } from './product-margin';
 import {
   getFeeRateByGrade, getMarginRatesByGrade, getOrderMgmtFeeRateByGrade,
@@ -28,6 +28,14 @@ assert.equal(normalizeShippingFeeType('무료'), 'free');
 assert.equal(normalizeShippingFeeType('조건부 무료'), 'conditional');
 assert.equal(normalizeShippingFeeType('CONDITIONAL_FREE'), 'conditional');
 assert.equal(normalizeShippingFeeType(''), null);
+// Stored type -> 씨앗심기 form value (edit hydrate)
+assert.equal(shippingFeeTypeFormLabel('paid'), '유료');
+assert.equal(shippingFeeTypeFormLabel('free'), '무료');
+assert.equal(shippingFeeTypeFormLabel('CONDITIONAL_FREE'), '조건부 무료');
+assert.equal(shippingFeeTypeFormLabel(null), null);
+assert.equal(shippingFeeTypeFormLabel('뭔가'), null);
+// Form value round-trips through the label: '(단건 기준)' only for 조건부 무료
+assert.equal(shippingCostLabel(sellerShippingCost({ shippingFeeType: shippingFeeTypeFormLabel('paid'), shippingFee: 3000 })), '배송비: 구매자 부담 · 순 −58원');
 
 // Seller pays ('free'): full supplier shipping, as before.
 // 20000 sale, 10000 cost, 3000 ship: fee 990 -> profit 6010 -> 30.05% -> 30

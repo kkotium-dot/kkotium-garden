@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { deriveShippingFeeKind, SHIPPING_FEE_KIND_LABEL, SHIPPING_TYPE_CODE } from '@/lib/shipping/shipping-fee-kind';
+import { shippingFeeTypeFormLabel } from '@/lib/products/product-margin';
 import { sanitizeOptionValue, sanitizeOptionName, inspectOptionValue } from '@/lib/naver/option-text-rules';
 import { normalizeCustomerBenefit, unitToForm, type CustomerBenefit } from '@/lib/products/customer-benefit';
 // NAME-DIAG-1 (#151): the legacy product-name-checker readout + NameRulesPanel
@@ -1503,6 +1504,17 @@ function NewProductPageInner() {
         // SEED_ROUNDTRIP_2026-12-09 — re-apply the linked shipping template (card +
         // fee fields), not just its id; before this the card showed empty on re-open.
         if (p.shipping_templates?.id) applyShippingTemplate(p.shipping_templates);
+        // SEED-FORM-SHIPPING (2026-12-13): the margin calculator follows the
+        // product's own shipping_fee_type — the same field the stored margin and
+        // '가격 다시 보기' use — not the form default ('조건부 무료'), which made
+        // every re-opened 'paid' product read '(단건 기준)'. Applied after the
+        // template so the product row wins; the buyer fee is restored only when
+        // no template set it. New products keep the store default.
+        {
+          const feeLabel = shippingFeeTypeFormLabel(p.shipping_fee_type);
+          if (feeLabel) setDeliveryFeeType(feeLabel);
+          if (!p.shipping_templates?.id && p.shippingFee != null) setBasicDeliveryFee(String(p.shippingFee));
+        }
         // SEED_ROUNDTRIP_2026-12-09 — options were saved (product_options) but never
         // restored, so a re-opened product looked option-less and a seed-planting
         // Excel download from it had empty option cells.
