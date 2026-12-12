@@ -26,7 +26,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle, RefreshCw, Search, Package, ArrowRight, CheckCircle,
-  Unplug, PackageX, PauseCircle, Loader2, ShieldAlert, Trash2,
+  Unplug, PackageX, PauseCircle, Loader2, ShieldAlert, Trash2, Layers,
 } from 'lucide-react';
 import { calcHoneyScore } from '@/lib/honey-score';
 import type { HoneyScoreResult } from '@/lib/honey-score';
@@ -35,6 +35,8 @@ import dispositionCopy from '@/lib/products/disposition.strings.ko.json';
 import { useInventoryBadges } from '@/lib/hooks/useInventoryBadges';
 import { deriveLifecycleState, isQueueEligible } from '@/lib/products/surfaceRules';
 import SubstituteSourcePanel, { type SubstituteTarget } from '@/components/products/SubstituteSourcePanel';
+import { OptionSoldOutBadge } from '@/components/products/InventoryBadge';
+import { hasPartialOptionSoldOut, type OptionStockSummary } from '@/lib/sources/option-stock';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface QueueProduct {
@@ -61,7 +63,13 @@ interface QueueProduct {
   hasAssets: boolean;
   // M (2026-12-11): why RESOURCE — shown as the row badge.
   resourceReason: ResourceReason | null;
+  // T (2026-12-12): some (not all) supplier options sold out — from the daily
+  // option-stock-sync via inventory-badges. null = not read / no options.
+  optionStock: OptionStockSummary | null;
 }
+
+/** Queue group key: disposition verdicts + the two queue-only groups. */
+type GroupKey = DispositionAction | 'RESTOCK' | 'OPTION_PARTIAL';
 
 // M: reason badge colours (closed supplier stands out — it needs a new code too).
 const REASON_TONE: Record<ResourceReason, { fg: string; bg: string; bd: string }> = {
@@ -81,7 +89,7 @@ function formatPrice(n: number): string {
 // ── 그룹 정의 ─────────────────────────────────────────────────────────────────
 // 순서 = 급한 순(돈이 새는 순서, #274와 같은 사상). 위에서부터 처리하면 된다.
 const GROUPS: Array<{
-  action: DispositionAction | 'RESTOCK';
+  action: GroupKey;
   title: string;
   why: string;
   tone: { fg: string; bg: string; bd: string };
@@ -112,6 +120,15 @@ const GROUPS: Array<{
     tone: { fg: '#9a3412', bg: '#fff7ed', bd: '#fed7aa' },
     icon: PauseCircle,
     bulk: 'SUSPENSION',
+  },
+  {
+    // T (2026-12-12, #409): app shows it, the operator decides. No bulk store write.
+    action: 'OPTION_PARTIAL',
+    title: '옵션 일부 품절 · 대체상품 찾기',
+    why: '상품은 판매 중이지만 공급사에서 일부 옵션이 품절됐어요. 그 옵션으로 주문이 들어오면 취소해야 해요. 스토어는 자동으로 바뀌지 않으니, 스토어센터에서 해당 옵션을 품절 처리하거나 대체상품을 찾아 공급처를 교체하세요.',
+    tone: { fg: '#9a3412', bg: '#fff7ed', bd: '#fed7aa' },
+    icon: Layers,
+    bulk: null,
   },
   {
     action: 'DELETE_SAFE',
@@ -200,6 +217,7 @@ export default function DispositionQueuePage() {
         ...p,
         action: v.action,
         resourceReason: resourceReasonOf(v, inv?.status),
+        optionStock: inv?.optionStock ?? null,
         hasAssets: v.hasAssets,
         daysOutOfStock: v.daysOutOfStock,
         honeyScore: calcHoneyScore({
@@ -230,6 +248,12 @@ export default function DispositionQueuePage() {
     for (const p of searched) {
       if (p.action !== 'NONE') {
         map.get(p.action)?.push(p);
+      } else if (
+        // T: on sale with some options gone. Published only (same gate as RESTOCK).
+        hasPartialOptionSoldOut(p.optionStock) &&
+        isQueueEligible(deriveLifecycleState({ naverProductId: p.naverProductId, status: p.status }))
+      ) {
+        map.get('OPTION_PARTIAL')?.push(p);
       } else if (
         p.status === 'OUT_OF_STOCK' &&
         // 작업2(#295 실배선) — 재입고 검토도 작업 큐(발행 전용, T-19)다. action이
@@ -441,6 +465,12 @@ export default function DispositionQueuePage() {
                                 </span>
                               )}
                             </div>
+                            {/* T: option pill on every row that has partial option stock-out. */}
+                            {hasPartialOptionSoldOut(p.optionStock) && (
+                              <div className="mt-1">
+                                <OptionSoldOutBadge summary={p.optionStock as OptionStockSummary} />
+                              </div>
+                            )}
                             {/* M: RESOURCE rows show the reason as a badge; the action is the button. */}
                             {p.resourceReason ? (
                               <span title={dispositionCopy.resourceReasonTooltips[p.resourceReason]}
@@ -452,7 +482,7 @@ export default function DispositionQueuePage() {
                               <p className="text-[11px] mt-1" style={{ color: g.tone.fg }}>{copy.action}</p>
                             )}
                           </div>
-                          {g.action === 'RESOURCE' && (
+                          {(g.action === 'RESOURCE' || g.action === 'OPTION_PARTIAL') && (
                             <button
                               onClick={() => setSubstituteFor({ id: p.id, name: p.name, salePrice: p.salePrice ?? 0, mainImage: p.mainImage })}
                               className="shrink-0 inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-lg text-white"

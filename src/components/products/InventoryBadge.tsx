@@ -189,7 +189,10 @@ export function inventoryBadgeRank(inv: InventoryBadgeData, product?: Dispositio
   return hasDisposition(v) ? BADGE_PRIORITY.disposition : BADGE_PRIORITY.stock;
 }
 
-export default function InventoryBadge({ inv, mode = 'selling', product, optionStock, onFindSubstitute }: InventoryBadgeProps) {
+export default function InventoryBadge({ inv, mode = 'selling', product, optionStock: optionStockProp, onFindSubstitute }: InventoryBadgeProps) {
+  // T (2026-12-12): the badges API now carries the daily option read, so every
+  // caller shows the option pill without extra wiring; an explicit prop wins.
+  const optionStock = optionStockProp ?? inv.optionStock ?? null;
   const main = <MainInventoryBadge inv={inv} mode={mode} product={product} />;
   const chain = (inv.chainRank ?? 1) > 1 ? <ChainFallbackBadge inv={inv} /> : null;
   if (!chain && !hasPartialOptionSoldOut(optionStock)) return main;
@@ -260,7 +263,7 @@ const OPTION_COPY = {
 const OPTION_COLOR = { fg: '#9a3412', bg: '#fff7ed', border: '#fed7aa' };
 const OPTION_TOOLTIP_MAX_NAMES = 8;
 
-function OptionSoldOutBadge({ summary, onFindSubstitute }: { summary: OptionStockSummary; onFindSubstitute?: () => void }) {
+export function OptionSoldOutBadge({ summary, onFindSubstitute }: { summary: OptionStockSummary; onFindSubstitute?: () => void }) {
   const names = summary.soldOutNames.map((n) => n || OPTION_COPY.unnamed);
   const shown = names.slice(0, OPTION_TOOLTIP_MAX_NAMES);
   const more = names.length - shown.length;

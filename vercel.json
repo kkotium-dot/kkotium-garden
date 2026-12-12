@@ -31,6 +31,10 @@
       "schedule": "0 12 * * *"
     },
     {
+      "path": "/api/cron/option-stock-sync",
+      "schedule": "30 18 * * *"
+    },
+    {
       "path": "/api/cron/asset-integrity-sweep",
       "schedule": "0 15 * * *"
     },
