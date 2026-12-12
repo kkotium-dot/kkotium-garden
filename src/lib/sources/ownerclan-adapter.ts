@@ -68,6 +68,50 @@ function excerpt(body: string, secret?: string): string {
 const TOKEN_TTL_MS = 50 * 60 * 1000;
 let cachedToken: { token: string; issuedAt: number } | null = null;
 
+// ----------------------------------------------------------------------------
+// U+ (2026-12-12): app-wide OwnerClan call discipline (per server instance).
+// Prod evidence: a 401 "token expired" came back, the re-issued token had the
+// SAME fingerprint and was rejected again, while a single doctor call at the
+// same time could succeed -> OwnerClan throttles bursts and reports it as an
+// expired token. So every HTTP call to OwnerClan (auth included) goes through
+// one queue: at most 1 in flight, starts >= OWC_MIN_GAP_MS apart, and no start
+// before `throttledUntil` (set by the 401 backoff below).
+// ----------------------------------------------------------------------------
+const OWC_MIN_GAP_MS = 1_500;
+const OWC_BACKOFF_MS = [5_000, 15_000];
+/** Calls ending in a 401/throttle within this window... */
+const OWC_DEFER_WINDOW_MS = 5 * 60 * 1000;
+/** ...this many times defer every further call until the window clears. */
+const OWC_DEFER_AFTER = 3;
+
+let owcTail: Promise<unknown> = Promise.resolve();
+let owcLastStart = 0;
+let owcThrottledUntil = 0;
+const owcAuthFailures: number[] = [];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+/** Run one OwnerClan HTTP call in the global queue. Never nest (auth is its own slot). */
+function owcSlot<T>(fn: () => Promise<T>): Promise<T> {
+  const run = owcTail.then(async () => {
+    const startAt = Math.max(owcLastStart + OWC_MIN_GAP_MS, owcThrottledUntil);
+    const wait = startAt - Date.now();
+    if (wait > 0) await sleep(wait);
+    owcLastStart = Date.now();
+    return fn();
+  });
+  owcTail = run.catch(() => undefined);
+  return run;
+}
+
+function recentOwcAuthFailures(): number {
+  const cutoff = Date.now() - OWC_DEFER_WINDOW_MS;
+  while (owcAuthFailures.length > 0 && owcAuthFailures[0] < cutoff) owcAuthFailures.shift();
+  return owcAuthFailures.length;
+}
+
 /**
  * Fetch OwnerClan credentials from platforms table (encrypted at rest).
  * Returns null if not configured yet (operator hasn't entered ID/PW).
@@ -97,12 +141,12 @@ async function getCredentials(): Promise<{ username: string; password: string } 
 async function issueToken(username: string, password: string): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(AUTH_URL, {
+    res = await owcSlot(() => fetch(AUTH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ service: 'ownerclan', userType: 'seller', username, password }),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+    }));
   } catch (e) {
     throw new SourceAdapterError(PLATFORM_CODE, 'Network', `Network error contacting OwnerClan auth endpoint (${describeSourceError(e, 160)}).`, e);
   }
@@ -205,11 +249,11 @@ async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown
     const label = `a${attempts.length + 1}`;
     const t0 = Date.now();
     try {
-      const r = await fetch(href, {
+      const r = await owcSlot(() => fetch(href, {
         method: 'GET',
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(timeoutMs),
-      });
+      }));
       attempts.push(`${label}=${r.status}/${Date.now() - t0}ms/tok=${tokenFp(token)}(${source})`);
       return r;
     } catch (e) {
@@ -223,6 +267,16 @@ async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown
     }
   };
 
+  // U+: after OWC_DEFER_AFTER throttled calls in the window, fail fast so the
+  // rest of this run (poll / option sync) does not burn time on certain 401s.
+  if (recentOwcAuthFailures() >= OWC_DEFER_AFTER) {
+    throw new SourceAdapterError(
+      PLATFORM_CODE,
+      'RateLimited',
+      `owc-deferred: ${OWC_DEFER_AFTER}+ throttled calls in the last ${OWC_DEFER_WINDOW_MS / 60000} min, retried next run [op=${opName(query)}]`,
+    );
+  }
+
   const wasCached = !!cachedToken && Date.now() - cachedToken.issuedAt < TOKEN_TTL_MS;
   let token = await getToken();
   let res = await run(token, wasCached ? 'cached' : 'fresh');
@@ -231,9 +285,32 @@ async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown
     // Token expired sooner than expected — force re-auth once.
     const firstBody = await res.text().catch(() => '');
     attempts[attempts.length - 1] += `:"${excerpt(firstBody).slice(0, 40)}"`;
+    const firstFp = tokenFp(token);
     cachedToken = null;
     token = await getToken();
+    const sameToken = tokenFp(token) === firstFp;
     res = await run(token, 'fresh');
+
+    // U+: re-issue returned the same token and it is still refused -> this is
+    // throttling, not expiry. Back off (the queue holds every OwnerClan call
+    // until then) and retry; give up as 'owc-throttled' after the last step.
+    if (res.status === 401 && sameToken) {
+      for (const wait of OWC_BACKOFF_MS) {
+        await res.text().catch(() => '');
+        owcThrottledUntil = Math.max(owcThrottledUntil, Date.now() + wait);
+        res = await run(token, 'cached');
+        if (res.status !== 401) break;
+      }
+      if (res.status === 401) {
+        owcAuthFailures.push(Date.now());
+        throw new SourceAdapterError(
+          PLATFORM_CODE,
+          'RateLimited',
+          `owc-throttled: 401 with the same token after re-issue and ${OWC_BACKOFF_MS.map((m) => m / 1000).join('s/')}s backoff ${tag()}`,
+        );
+      }
+    }
+    if (res.status === 401) owcAuthFailures.push(Date.now());
   }
 
   if (!res.ok) {

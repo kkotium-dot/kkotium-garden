@@ -23,6 +23,7 @@ import { prisma } from '@/lib/prisma';
 import { getAdapter } from '@/lib/sources';
 import { describeSourceError } from '@/lib/sources/source-adapter';
 import { chainOf } from '@/lib/products/supplier-chain';
+import { SUPPLIER_ENDED_STATUSES } from '@/lib/products/disposition';
 import { summarizeOptionStock, type OptionStockSummary } from '@/lib/sources/option-stock';
 
 export interface StoredOptionStock extends OptionStockSummary {
@@ -120,6 +121,8 @@ export interface OptionStockSyncResult {
   partialSoldOut: number;
   failed: number;
   leftForTomorrow: number;
+  /** Skipped: latest poll says ended / gone at the supplier. */
+  skippedEnded: number;
   byPlatform: Record<string, number>;
   errors: string[];
   durationMs: number;
@@ -128,7 +131,7 @@ export interface OptionStockSyncResult {
 export async function syncOptionStock(): Promise<OptionStockSyncResult> {
   const startedAt = Date.now();
   const result: OptionStockSyncResult = {
-    candidates: 0, due: 0, read: 0, partialSoldOut: 0, failed: 0, leftForTomorrow: 0,
+    candidates: 0, due: 0, read: 0, partialSoldOut: 0, failed: 0, leftForTomorrow: 0, skippedEnded: 0,
     byPlatform: {}, errors: [], durationMs: 0,
   };
 
@@ -147,7 +150,7 @@ export async function syncOptionStock(): Promise<OptionStockSyncResult> {
   const snaps = await prisma.inventorySnapshot.findMany({
     where: { productId: { in: ids }, polledAt: { gte: since } },
     orderBy: { polledAt: 'desc' },
-    select: { id: true, productId: true, productNo: true, optionStock: true },
+    select: { id: true, productId: true, productNo: true, status: true, optionStock: true },
   });
   const latest = new Map<string, (typeof snaps)[number]>();
   const lastRead = new Map<string, StoredOptionStock>();
@@ -163,6 +166,10 @@ export async function syncOptionStock(): Promise<OptionStockSyncResult> {
   for (const p of products) {
     const snap = latest.get(p.id);
     if (!snap) continue;
+    // U+ (2026-12-12): the latest poll says the item is gone / ended at the
+    // supplier (disposition.ts SUPPLIER_ENDED_STATUSES) -> no options to read;
+    // 12-12 run: most of the 21 failures were exactly these.
+    if (snap.status && SUPPLIER_ENDED_STATUSES.includes(snap.status)) { result.skippedEnded += 1; continue; }
     cands.push({
       productId: p.id,
       snapshotId: snap.id,
