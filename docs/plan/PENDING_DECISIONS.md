@@ -67,3 +67,7 @@
 - SFS-1 = A, SFS-2 = 예 (Desktop 결정, 데이터 근거)
 - D-MARGIN-3 할인 반영 재계산: MARGIN-FIX-2 후 dry-run → 대표님 GO 필요
 - D-DESIGN-10 v9 공개(곡선 길·찢은 종이 흙·픽셀 이름표·배지·위트 영문명·T3/T4 예시)
+
+## 2026-12-13 02:40
+- D-MARGIN-3 순서 ✅ 대표님 승인: MARGIN-FIX-2(할인 반영) → 오류 점검 → dry-run 보고 → GO → 실행
+- D-DESIGN-11 v10 공개 · 배지 '확인하면 사라짐' 규칙 확정(D1)
