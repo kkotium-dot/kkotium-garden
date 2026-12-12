@@ -10,9 +10,11 @@
 //     .../s/12345678 · ...?uid=12345678 · ...?no=12345678 · bare 6-10 digits
 //   OWC (OwnerClan) — bare item code: 'W' + 6 letters/digits (e.g. WFOGZEH),
 //     the same shape seller-code-parse.ts recognizes.
-//   OwnerClan product URLs are NOT parsed yet: the operator will supply real
-//   example URLs first (no guessing the format). Until then an ownerclan.com
-//   URL returns a clear "enter the code" reason instead of a silent failure.
+//   OWC product URL (confirmed by the operator 2026-12-12):
+//     https://www.ownerclan.com/V2/product/view.php?selfcode=WFIW2PG
+//     -> the selfcode query value is the item code. Host with/without www,
+//     http/https and query order do not matter; the value must be W + 6.
+//     An ownerclan.com URL without a valid selfcode is rejected with a reason.
 // ============================================================================
 
 export type SourcePlatform = 'DMM' | 'OWC';
@@ -22,11 +24,24 @@ export interface ResolvedSource {
   productNo: string;
 }
 
-export type ResolveFailure = 'empty' | 'owc_url_not_supported_yet' | 'unrecognized';
+export type ResolveFailure = 'empty' | 'owc_url_no_selfcode' | 'unrecognized';
 
 export type ResolveResult = ({ ok: true } & ResolvedSource) | { ok: false; reason: ResolveFailure };
 
 const OWC_CODE = /^W[A-Z0-9]{6}$/i;
+
+/** selfcode value of an ownerclan.com URL ('' when the parameter is missing). */
+function ownerclanSelfcode(input: string): string {
+  try {
+    const u = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+    if (!/(^|\.)ownerclan\.com$/i.test(u.hostname)) return '';
+    // Parameter names are matched case-insensitively (selfcode / selfCode).
+    for (const [k, v] of u.searchParams) if (k.toLowerCase() === 'selfcode') return v.trim();
+    return '';
+  } catch {
+    return '';
+  }
+}
 
 export function resolveSourceInput(raw: string | null | undefined): ResolveResult {
   const input = (raw ?? '').trim();
@@ -42,17 +57,22 @@ export function resolveSourceInput(raw: string | null | undefined): ResolveResul
   }
   if (/^\d{6,10}$/.test(input)) return { ok: true, platform: 'DMM', productNo: input };
 
-  if (/ownerclan\.com/i.test(input)) return { ok: false, reason: 'owc_url_not_supported_yet' };
+  if (/ownerclan\.com/i.test(input)) {
+    const code = ownerclanSelfcode(input);
+    if (OWC_CODE.test(code)) return { ok: true, platform: 'OWC', productNo: code.toUpperCase() };
+    return { ok: false, reason: 'owc_url_no_selfcode' };
+  }
   return { ok: false, reason: 'unrecognized' };
 }
+
 
 /** Operator-facing message for a failed resolve (Korean UI copy). */
 export function resolveFailureMessage(reason: ResolveFailure): string {
   switch (reason) {
     case 'empty':
       return 'URL 또는 상품번호를 입력해주세요';
-    case 'owc_url_not_supported_yet':
-      return '오너클랜은 지금은 상품코드(W로 시작하는 7자리, 예: WFOGZEH)로 넣어 주세요';
+    case 'owc_url_no_selfcode':
+      return '오너클랜 상품 URL에서 상품코드(selfcode=W로 시작하는 7자리)를 찾지 못했어요. 상품 상세 페이지 주소나 상품코드(예: WFIW2PG)를 넣어 주세요';
     default:
       return '도매꾹·도매매 URL/상품번호 또는 오너클랜 상품코드(W로 시작하는 7자리)만 지원합니다';
   }
@@ -78,8 +98,8 @@ export function sourceRefFromUrl(url: string | null | undefined): ResolvedSource
   const platform = platformOfSourceUrl(url);
   if (!url || !platform) return null;
   if (platform === 'OWC') {
-    const m = url.match(/[?&]selfcode=(W[A-Z0-9]{6})(?![A-Za-z0-9])/i);
-    return m ? { platform, productNo: m[1].toUpperCase() } : null;
+    const code = ownerclanSelfcode(url);
+    return OWC_CODE.test(code) ? { platform, productNo: code.toUpperCase() } : null;
   }
   const r = resolveSourceInput(url);
   return r.ok === true ? { platform: r.platform, productNo: r.productNo } : null;
