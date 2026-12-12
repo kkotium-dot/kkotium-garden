@@ -103,3 +103,12 @@
 - 캔버스 version 1797083076-6d8d, 보드 Main4 / Main4Light / Main4Tablet / Main4Mobile. 4개 모두 렌더 확인(오류 0).
 - 이미지 소재(대표님 결정): 대표님 제공 사진 + Gemini 생성. Gemini 프롬프트 기본형:
   "Paper-cut collage illustration of a single [object] for a garden map, cut out from textured matte paper with a visible white paper border and soft drop shadow, flat graphic shapes with subtle paper grain, palette: tomato red #E62310, candy pink #FFA2D7, soft pink #FFCCEA, leaf green #86B95E, warm brown #A8744E, cream #FBF7F1, isolated on plain white background, no text, no people, square, high resolution"
+
+## 9. D-DESIGN-6 v5 (12-12 23:01)
+- 로고: 텍스트 로고 01(타원 테두리) 상단 중앙. 원본 public/brand/.
+- 색: 첫 화면 #FFA2D7(진함) → 띠 #FFC2E3 → 작업대 #FFF3F9(연함). 검색 글자 핑크레드 계열(입력 #7A0F1F, 안내문 #B0182A).
+- 컬러 심볼 활용: 정원 입구 'Welcome' 종이 표지판, start here 옆 레이스 라벨(실물 자수 패치 이미지로 교체 예정). 다음: 빈 화면(할 일 0개) 완료 도장, 로딩 표시, 파비콘(텍스트 로고 02).
+- 매출 창 → '가격 다시 보기 — Price Check' 맥 창(제목줄·신호등·세그먼트·줄무늬 목록). 실데이터 추정 4행.
+- 폴더: 맥 Big Sur 형태(뒷판 탭 + 앞판 그라데이션 + 윗선 하이라이트), 색은 핑크/빨강.
+- version 1797084361-cead, 보드 Main5 / Main5Tablet / Main5Mobile, 3개 렌더 확인(오류 0).
+- 이미지 프롬프트: docs/design/GEMINI_ASSET_PROMPTS_2026-12-12.md

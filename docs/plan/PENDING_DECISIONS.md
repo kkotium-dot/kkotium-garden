@@ -37,3 +37,9 @@
 - D-MARGIN-1 ✅ 실행: 176건 갱신·건너뜀 0, 재실행 dry-run 바뀔 상품 0, 운영 화면 트렁크정리 마진 44.4% 확인. 백업 backups/recalc-stored-margin-2026-12-12T13-38-05-547Z.json.backup (git 제외)
 - D-CLEAN-4 진행(기존 승인 기준) — Code에 page.rtf 삭제 지시
 - D-DESIGN-5 v4 시안 공개 — 대표님 확정 대기(진한/연한 핑크 선택)
+
+## 2026-12-12 23:10
+- D-MARGIN-1 정정: 재계산 규칙 오류(구매자 부담 배송비를 비용으로 뺌) 발견 → 176건 원복 완료. MARGIN-FIX 후 재실행(GO 다시 받음)
+- D-PRICE-1 가격 다시 보기 시스템 — 명세 docs/handoff/CODE_HANDOFF_2026-12-12_MARGIN_PRICE.md, 기준값(바닥 15% / 목표 30%) 대표님 확인 필요
+- D-DESIGN-6 v5 시안 공개 — 확정 시 D1 명세 착수
+- 브랜드 원본 저장: public/brand/ + 프로젝트 지식 claude/brand/

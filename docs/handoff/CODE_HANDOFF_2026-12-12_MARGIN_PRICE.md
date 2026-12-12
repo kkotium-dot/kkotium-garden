@@ -1,0 +1,20 @@
+# Code 인계 — MARGIN-FIX + PRICE-REVIEW (2026-12-12 23:10, 기준 main 34a1456)
+## 0. 배경(Desktop 실측)
+- 마진 재계산 176건 실행 후 데블체크: Product 201건 전부 shipping_fee_type='paid'(구매자 배송비 3,000 부담), 실제 주문 50건 중 44건 구매자 배송비 3,000 결제.
+- 그런데 storedMarginPct/calculateMargin(src/lib/products/product-margin.ts:14)은 shippingFee를 항상 셀러 비용으로 뺌 → 저가 상품이 −334% 같은 비관값. 재계산 즉시 백업으로 원복함(restored 176, skipped 0).
+- 구매자 부담 기준 추정 시 마진 15% 미만은 1건(베개커버 1+1, 3.8%)뿐.
+## 1. MARGIN-FIX (우선)
+1. calculateMargin 호출처 전수 grep(계산기·꿀통지수·마진 조언·크롤·저장·재계산 스크립트).
+2. 규칙: shipping_fee_type이 'paid'(구매자 부담)면 순배송비 = supplierShippingFee − shippingFee(받은 배송비) + 받은 배송비에 붙는 Npay 주문관리수수료. 'free'면 지금처럼 supplierShippingFee 전액 비용. 조건부 무료(freeShippingMinPrice)는 단건 주문 기준 = 구매자 부담으로 계산하고 화면에 '단건 기준' 표기.
+3. 배송비에 붙는 수수료 근거 확인: getOrderDetails 원시 응답에서 paymentCommission이 배송비 포함 결제액 기준인지 실측(읽기만). 판매수수료(연동)는 상품가 기준인지 함께 확인 → 결과를 CODE_RESULT에 숫자로.
+4. 단일 함수로 수렴(재발명 금지), 계산기 화면 내역에 '배송비: 구매자 부담 · 순 −58원' 같은 한 줄 노출.
+5. scripts/recalc-stored-margin.ts가 새 규칙을 쓰게 → Desktop이 dry-run → 대표님 GO → 실행.
+## 2. PRICE-REVIEW (가격 다시 보기) — MARGIN-FIX 뒤
+- 목적: 마진이 기준보다 낮은 발행 상품을 매일 모아 '맞춤가'를 제안, 반복 계산을 없앰. 스토어 가격은 자동으로 바꾸지 않음(#409).
+- 설정: StoreSettings에 marginFloorPct(기본 15), marginTargetPct(기본 30) 추가(마이그레이션 SQL 추가만).
+- 엔진: src/lib/products/price-review.ts — 대상(발행·마진 < 목표), 맞춤가 = 목표 마진을 맞추는 최소 판매가(100원 올림), 경쟁가가 있으면(competitor_snapshots) 맞춤가가 최저 경쟁가를 넘는지 표시, 공급가 인상 신호(schema 741 direction 'up')가 있으면 맨 위로.
+- 화면: (a) 대시보드 할 일 줄 '가격 다시 보기 n' (b) 작업 서랍 폴더 (c) 목록 화면: 상품 / 지금가 / 마진 / 맞춤가 / 경쟁 최저가 / [씨앗심기에서 수정] — 버튼은 기존 편집 화면으로 이동만.
+- 크론: daily 결과에 개수만 기록(디스코드 실발송 금지·추가 외부 호출 없음).
+- 금지: 네이버 PUT/POST, 자동 가격 변경.
+## 3. 회신
+끝나면 CLAUDE.md의 [Claude Code → 꽃틔움 Desktop] 회신 블록 출력
