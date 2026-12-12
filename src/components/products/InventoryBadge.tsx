@@ -170,6 +170,11 @@ export interface InventoryBadgeProps {
   optionStock?: OptionStockSummary | null;
   /** Optional: open the substitute finder from the option pill. */
   onFindSubstitute?: () => void;
+  /**
+   * W (2026-12-12): the caller shows the option pill as its own badge-rail
+   * item (so a narrow rail does not fold it together with the stock badge).
+   */
+  hideOptionBadge?: boolean;
 }
 
 /**
@@ -189,10 +194,10 @@ export function inventoryBadgeRank(inv: InventoryBadgeData, product?: Dispositio
   return hasDisposition(v) ? BADGE_PRIORITY.disposition : BADGE_PRIORITY.stock;
 }
 
-export default function InventoryBadge({ inv, mode = 'selling', product, optionStock: optionStockProp, onFindSubstitute }: InventoryBadgeProps) {
+export default function InventoryBadge({ inv, mode = 'selling', product, optionStock: optionStockProp, onFindSubstitute, hideOptionBadge }: InventoryBadgeProps) {
   // T (2026-12-12): the badges API now carries the daily option read, so every
   // caller shows the option pill without extra wiring; an explicit prop wins.
-  const optionStock = optionStockProp ?? inv.optionStock ?? null;
+  const optionStock = hideOptionBadge ? null : (optionStockProp ?? inv.optionStock ?? null);
   const main = <MainInventoryBadge inv={inv} mode={mode} product={product} />;
   const chain = (inv.chainRank ?? 1) > 1 ? <ChainFallbackBadge inv={inv} /> : null;
   if (!chain && !hasPartialOptionSoldOut(optionStock)) return main;

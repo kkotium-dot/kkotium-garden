@@ -24,7 +24,8 @@ import { hasSalesAssets } from '@/lib/products/sales-assets';
 import NameDiagnosisBadge, { type NameBadgeData } from '@/components/products/NameDiagnosisBadge';
 import TuningBadge, { type TuningBadgeData } from '@/components/products/TuningBadge';
 import MarketAnalysisCard from '@/components/products/MarketAnalysisCard';
-import InventoryBadge, { inventoryBadgeRank } from '@/components/products/InventoryBadge';
+import InventoryBadge, { inventoryBadgeRank, OptionSoldOutBadge } from '@/components/products/InventoryBadge';
+import { hasPartialOptionSoldOut, type OptionStockSummary } from '@/lib/sources/option-stock';
 import BadgeRail, { type BadgeRailItem } from '@/components/common/BadgeRail';
 import { decideDisposition, type DispositionAction } from '@/lib/products/disposition';
 import { checkPublishGate, type PublishBlockReason } from '@/lib/products/publish-gate';
@@ -374,7 +375,15 @@ function buildProductBadgeItems(p: ScoredProduct, ctx: ProductBadgeCtx): Array<B
     ctx.inventory && {
       key: 'inventory',
       priority: inventoryBadgeRank(ctx.inventory, dispositionInput),
-      node: <InventoryBadge inv={ctx.inventory} mode={ctx.mode} product={dispositionInput} />,
+      node: <InventoryBadge inv={ctx.inventory} mode={ctx.mode} product={dispositionInput} hideOptionBadge />,
+    },
+    // W (2026-12-12): option sold-out pill as its own rail item. Inside the
+    // stock badge it made one wide item that the narrow mobile card rail
+    // folded behind "+N" (Desktop 12-12: desktop table showed it, cards not).
+    ctx.inventory && hasPartialOptionSoldOut(ctx.inventory.optionStock) && {
+      key: 'optionSoldOut',
+      priority: BADGE_PRIORITY.optionSoldOut,
+      node: <OptionSoldOutBadge summary={ctx.inventory.optionStock as OptionStockSummary} />,
     },
     // ⚠️ 재연동 필요(근본병목 계열, IMPORTED_PRODUCT_DATA_GAPS_2026-09-06 §통합
     // 제안) — 역import 상품은 초기 import route가 supplier_product_code(재고
