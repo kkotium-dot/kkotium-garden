@@ -37,6 +37,33 @@ export interface MarginShipping {
   supplierShippingFee?: number | null;
 }
 
+/**
+ * Shipping fields of a stored Product row (or a list item built from one), with
+ * the column defaults ('paid', 3000) filled in for fields the caller did not load.
+ */
+export function productShipping(p: {
+  shipping_fee_type?: string | null;
+  shippingFee?: number | null;
+  supplierShippingFee?: number | null;
+}): MarginShipping {
+  const fee = p.shippingFee == null ? DEFAULT_BUYER_SHIPPING_FEE : Number(p.shippingFee) || 0;
+  return {
+    shippingFeeType: p.shipping_fee_type || 'paid',
+    shippingFee: fee,
+    supplierShippingFee: p.supplierShippingFee == null ? DEFAULT_BUYER_SHIPPING_FEE : Number(p.supplierShippingFee) || 0,
+  };
+}
+
+/**
+ * Shipping of a sourcing candidate (no product row yet): the store lists every
+ * product with the buyer paying (shipping_fee_type 'paid', 3,000), and the
+ * supplier's crawled shipping fee is what the seller pays out. Missing -> 3,000.
+ */
+export function sourcingShipping(supplierShipFee?: number | null): MarginShipping {
+  const sup = typeof supplierShipFee === 'number' && Number.isFinite(supplierShipFee) && supplierShipFee >= 0 ? supplierShipFee : DEFAULT_BUYER_SHIPPING_FEE;
+  return { shippingFeeType: 'paid', shippingFee: DEFAULT_BUYER_SHIPPING_FEE, supplierShippingFee: sup };
+}
+
 export interface MarginRates {
   /** Total Naver fee on the product price (grade order-mgmt + sales fee, VAT incl.). */
   feeRate: number;

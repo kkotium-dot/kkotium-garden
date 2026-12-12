@@ -3,6 +3,7 @@
 // P2-3: "새 생명 부여" clone button, zombie auto-detection (30d+0 sales),
 //        pipeline: clone → HIDDEN original → SEO refresh → excel → Naver upload
 
+import { productShipping } from '@/lib/products/product-margin';
 import { Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -201,7 +202,7 @@ function ReactivationPageInner() {
         });
         if (!reason) continue;
         const hs = calcHoneyScore({
-          salePrice: p.salePrice, supplierPrice: p.supplierPrice,
+          salePrice: p.salePrice, supplierPrice: p.supplierPrice, shipping: productShipping(p as Parameters<typeof productShipping>[0]),
           categoryId: p.naverCategoryCode ?? '', productName: p.name,
           keywords: p.keywords ?? [], tags: p.tags ?? [], hasMainImage: !!p.mainImage,
         });

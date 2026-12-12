@@ -153,6 +153,7 @@ export async function GET(request: NextRequest) {
         driftFields: true, // hub drift filter (#245) — app↔Naver out-of-sync
         shippingFee: true,
         shipping_fee_type: true,
+        supplierShippingFee: true,
         shipping_template_id: true,
         return_care_enabled: true,
         keywords: true,

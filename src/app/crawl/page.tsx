@@ -16,8 +16,9 @@ import LinkNaverDialog, { type LinkShell } from '@/components/products/LinkNaver
 import { StageBadge } from '@/components/products/StageBadge';
 import { OverflowMenu } from '@/components/common';
 import { calcHoneyScore, calcSourcingScore } from '@/lib/honey-score';
+import { sellerShippingCost, sourcingShipping } from '@/lib/products/product-margin';
 import { NAVER_CATEGORIES_FULL } from '@/lib/naver/naver-categories-full';
-import { getNaverFeeRateByD1, getFeeRateByGrade, NAVER_DEFAULT_FEE_RATE, formatFeeRate } from '@/lib/naver-fee-rates-2026';
+import { getNaverFeeRateByD1, getFeeRateByGrade, getOrderMgmtFeeRateByGrade, NAVER_DEFAULT_FEE_RATE, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 import { calcPrefillSalePrice, calcMarketSalePrice, calcNetMargin } from '@/lib/naver-margin-advisor';
 import { encodePrefill, type CrawlPrefillInput, type RawPrefillOption } from '@/lib/crawl/prefill-schema';
@@ -98,7 +99,7 @@ function HoneyBadge({
 }) {
   if (!supplierPrice || !salePrice) return <span style={{ fontSize:11, color:'#ccc' }}>—</span>;
   const r = calcSourcingScore({
-    supplierPrice, salePrice, shippingFee: shipFee ?? 3000,
+    supplierPrice, salePrice, shipping: sourcingShipping(shipFee),
     // P0-1: no literal fallback here — omitting the field lets calcSourcingScore
     // apply its own single-source-of-truth default (NAVER_DEFAULT_FEE_RATE).
     naverFeeRate,
@@ -161,8 +162,13 @@ function smartRound(price: number): number {
 // Returns minimum sale price to break even (cost + naver fee + shipping)
 // feeRate defaults to NAVER_DEFAULT_FEE_RATE (single source of truth, '영세'
 // grade) — overridden by category D1 selection / seller grade at call sites
+// MARGIN-FIX: shipFee here is the supplier's (crawled) shipping fee; the seller's
+// cost is the net under the store's buyer-pays policy (product-margin.ts).
+function crawlShipNet(shipFee: number | undefined | null): number {
+  return sellerShippingCost(sourcingShipping(shipFee)).net;
+}
 function calcBreakeven(supplierPrice: number, shipFee: number, feeRate = NAVER_DEFAULT_FEE_RATE): number {
-  return Math.ceil((supplierPrice + shipFee) / (1 - feeRate));
+  return Math.ceil((supplierPrice + crawlShipNet(shipFee)) / (1 - feeRate));
 }
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
@@ -268,12 +274,13 @@ function CrawlPageInner() {
   // Target profit input (replaces margin rate slider)
   const [targetProfit, setTargetProfit] = useState(3000);
 
-  const sProfit     = sellPrice - supPrice - shipFee;
+  const sShipNet    = sellerShippingCost(sourcingShipping(shipFee), getOrderMgmtFeeRateByGrade(sellerGrade)).net;
+  const sProfit     = sellPrice - supPrice - sShipNet;
   const sMargin     = sellPrice > 0 ? (sProfit / sellPrice * 100) : 0;
   // naverFeeRate is updated dynamically when user selects a category D1
   const sCommission = Math.ceil(sellPrice * naverFeeRate);
   const sBreakeven  = supPrice > 0 ? calcBreakeven(supPrice, shipFee, naverFeeRate) : 0;
-  const sNetMargin  = sellPrice > 0 ? ((sellPrice - supPrice - shipFee - sCommission) / sellPrice * 100) : 0;
+  const sNetMargin  = sellPrice > 0 ? ((sellPrice - supPrice - sShipNet - sCommission) / sellPrice * 100) : 0;
   // Category suggestion state
   const [sCatLoading, setSCatLoading]   = useState(false);
   const [sCatSuggestions, setSCatSuggestions] = useState<Array<{d1:string;d2:string;d3:string}>>([]);
@@ -1170,7 +1177,7 @@ function CrawlPageInner() {
                     }} style={{ width:'100%', padding:'9px 10px', fontSize:14, background:'#FFF5F8', border:'1.5px solid #F8DCE5', borderRadius:10, color:'#1A1A1A', outline:'none' }} />
                   </div>
                   <div>
-                    <p style={{ fontSize:12, fontWeight:600, color:'#555', margin:'0 0 5px' }}>배송비</p>
+                    <p style={{ fontSize:12, fontWeight:600, color:'#555', margin:'0 0 5px' }}>공급 배송비 <span style={{ fontWeight:400, color:'#999' }}>· 구매자 부담 기준 순 {sShipNet.toLocaleString()}원</span></p>
                     <input type="number" value={shipFee} onChange={e => setShipFee(Number(e.target.value))}
                       style={{ width:'100%', padding:'9px 10px', fontSize:14, background:'#FFF5F8', border:'1.5px solid #F8DCE5', borderRadius:10, color:'#1A1A1A', outline:'none' }} />
                   </div>
@@ -1225,7 +1232,7 @@ function CrawlPageInner() {
                 {/* D-grade reason row for single crawl */}
                 {(() => {
                   if (!supPrice || !sellPrice) return null;
-                  const rs = (() => { try { return calcSourcingScore({ supplierPrice: supPrice, salePrice: sellPrice, shippingFee: shipFee, naverFeeRate, inventory: sResult?.inventory, canMerge: sResult?.canMerge ?? undefined, sellerRank: sResult?.sellerRank, shipFee, optionCount: sResult?.options?.length }); } catch { return null; } })();
+                  const rs = (() => { try { return calcSourcingScore({ supplierPrice: supPrice, salePrice: sellPrice, shipping: sourcingShipping(shipFee), naverFeeRate, inventory: sResult?.inventory, canMerge: sResult?.canMerge ?? undefined, sellerRank: sResult?.sellerRank, shipFee, optionCount: sResult?.options?.length }); } catch { return null; } })();
                   if (!rs || rs.grade !== 'D' || !rs.warnings?.length) return null;
                   return (
                     <div style={{ display:'flex', flexWrap:'wrap', gap:5, marginBottom:10, padding:'8px 10px', background:'#FFF0EF', border:'1px solid #fca5a5', borderRadius:10 }}>
@@ -1242,7 +1249,7 @@ function CrawlPageInner() {
                 {(() => {
                   if (!supPrice || !sellPrice) return null;
                   try {
-                    const sc = calcSourcingScore({ supplierPrice: supPrice, salePrice: sellPrice, shippingFee: shipFee, naverFeeRate, inventory: sResult?.inventory, canMerge: sResult?.canMerge ?? undefined, sellerRank: sResult?.sellerRank, shipFee, optionCount: sResult?.options?.length });
+                    const sc = calcSourcingScore({ supplierPrice: supPrice, salePrice: sellPrice, shipping: sourcingShipping(shipFee), naverFeeRate, inventory: sResult?.inventory, canMerge: sResult?.canMerge ?? undefined, sellerRank: sResult?.sellerRank, shipFee, optionCount: sResult?.options?.length });
                     const gc: Record<string, { bg:string; text:string; border:string }> = { S:{bg:'#F3F0FE',text:'#6D28D9',border:'#C4B5FD'}, A:{bg:'#F0FDF4',text:'#15803d',border:'#86efac'}, B:{bg:'#EFF6FF',text:'#1d4ed8',border:'#93c5fd'}, C:{bg:'#FEFCE8',text:'#a16207',border:'#fde047'}, D:{bg:'#FFF0EF',text:'#b91c1c',border:'#fca5a5'} };
                     const g = gc[sc.grade];
                     const bar = (val: number, label: string) => (
@@ -1285,7 +1292,7 @@ function CrawlPageInner() {
                   {[
                     { label:'손익분기', value: sBreakeven > 0 ? `${sBreakeven.toLocaleString()}원` : '—', color:'#555' },
                     { label:`수수료${formatFeeRate(naverFeeRate)}`, value:`${sCommission.toLocaleString()}원`, color:'#c2410c' },
-                    { label:'순이익', value:`${(sellPrice - supPrice - shipFee - sCommission).toLocaleString()}원`, color: (sellPrice-supPrice-shipFee-sCommission)>=0?'#15803d':'#b91c1c' },
+                    { label:'순이익', value:`${(sellPrice - supPrice - sShipNet - sCommission).toLocaleString()}원`, color: (sellPrice-supPrice-sShipNet-sCommission)>=0?'#15803d':'#b91c1c' },
                     { label:'순마진율', value:`${sNetMargin.toFixed(1)}%`, color: sNetMargin>=20?'#15803d':sNetMargin>=10?'#c2410c':'#b91c1c' },
                   ].map(({ label, value, color }) => (
                     <div key={label}><p style={{ fontSize:10, color:'#888', margin:'0 0 3px' }}>{label}</p><p style={{ fontSize:14, fontWeight:900, color, margin:0 }}>{value}</p></div>
@@ -1463,7 +1470,7 @@ function CrawlPageInner() {
                     <div style={{ flex:1 }}/>
                     {/* 꿀통순 정렬 */}
                     <button onClick={() => {
-                      const feeR = getFeeRateByGrade(sellerGrade); const calcM = (sup:number) => { const s=bulkSalePrice(sup); return s>0?((s-sup-3000-s*feeR)/s):-1; };
+                      const feeR = getFeeRateByGrade(sellerGrade); const shipN = sellerShippingCost(sourcingShipping(undefined), getOrderMgmtFeeRateByGrade(sellerGrade)).net; const calcM = (sup:number) => { const s=bulkSalePrice(sup); return s>0?((s-sup-shipN-s*feeR)/s):-1; };
                       setBRows(prev => [...prev].sort((a,b) => calcM(b.editedPrice??b.supplierPrice??0) - calcM(a.editedPrice??a.supplierPrice??0)));
                     }} style={{ display:'flex', alignItems:'center', gap:5, padding:'7px 12px', background:'#FFF5F8', border:'1.5px solid #FFB3CE', borderRadius:10, fontSize:12, fontWeight:700, color:'#F63B28', cursor:'pointer', whiteSpace:'nowrap' }}>
                       <TrendingUp size={12}/> 꿀통순 정렬
@@ -1484,7 +1491,7 @@ function CrawlPageInner() {
                     const inv = Number(r.inventory ?? 0);
                     // Net profit estimate (before Naver fee, rough: saleP - cost - shipFee)
                     const supCost = r.editedPrice ?? r.supplierPrice ?? 0;
-                    const netProfit = saleP - supCost - (r.shipFee ?? 3000);
+                    const netProfit = saleP - supCost - crawlShipNet(r.shipFee);
                     const isLoss = netProfit < 0 && supCost > 0;
                     // Honey score warnings for D-grade reason display
                     const hScore = supCost > 0 && saleP > 0
@@ -1587,8 +1594,8 @@ function CrawlPageInner() {
                             <div style={{ color:'#ddd', fontSize:16, fontWeight:300 }}>/</div>
                             <div>
                               <p style={{ fontSize:10, color:'#aaa', margin:'0 0 2px' }}>예상 수익</p>
-                              <p style={{ fontSize:13, fontWeight:700, color: (saleP-(r.editedPrice??r.supplierPrice??0)-3000)>0?'#15803d':'#b91c1c', margin:0 }}>
-                                {(saleP - (r.editedPrice??r.supplierPrice??0) - 3000).toLocaleString()}원
+                              <p style={{ fontSize:13, fontWeight:700, color: (saleP-(r.editedPrice??r.supplierPrice??0)-crawlShipNet(r.shipFee))>0?'#15803d':'#b91c1c', margin:0 }}>
+                                {(saleP - (r.editedPrice??r.supplierPrice??0) - crawlShipNet(r.shipFee)).toLocaleString()}원
                               </p>
                             </div>
                           </div>
@@ -1627,7 +1634,7 @@ function CrawlPageInner() {
                         {/* D-grade reason row — show top 2 warnings */}
                         {(() => {
                           if (!supCost || !saleP) return null;
-                          const rs = (() => { try { return calcSourcingScore({ supplierPrice: supCost, salePrice: saleP, shippingFee: r.shipFee ?? 3000, inventory: r.inventory, canMerge: r.canMerge, sellerRank: r.sellerRank as number|undefined, shipFee: r.shipFee, optionCount: r.options?.length }); } catch { return null; } })();
+                          const rs = (() => { try { return calcSourcingScore({ supplierPrice: supCost, salePrice: saleP, shipping: sourcingShipping(r.shipFee), inventory: r.inventory, canMerge: r.canMerge, sellerRank: r.sellerRank as number|undefined, shipFee: r.shipFee, optionCount: r.options?.length }); } catch { return null; } })();
                           if (!rs || rs.grade !== 'D' || !rs.warnings?.length) return null;
                           return (
                             <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginTop:8, paddingTop:8, borderTop:'1px solid #F8DCE5' }}>
@@ -1931,7 +1938,7 @@ function CrawlPageInner() {
               const marginOf = (log: SourcingItem): number | null => {
                 if (!(log.supplier_price > 0)) return null;
                 const estSale = calcMarketSalePrice(log.supplier_price, log.ship_fee);
-                return calcNetMargin(log.supplier_price, estSale, log.ship_fee ?? 3000, 0.057, 2);
+                return calcNetMargin(log.supplier_price, estSale, sellerShippingCost(sourcingShipping(log.ship_fee), getOrderMgmtFeeRateByGrade(sellerGrade)).net, getFeeRateByGrade(sellerGrade), 2);
               };
               // Sorted view. null-margin rows always sink to the bottom regardless
               // of direction. 'none' preserves the API order.

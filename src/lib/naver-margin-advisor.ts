@@ -12,7 +12,8 @@
 // 이 파일은 카테고리별 반품률/시즌성/마진 가이드만 소유하고, 수수료율은 항상
 // getNaverFeeRateByD1로 조회한다.
 
-import { getNaverFeeRateByD1, getFeeRateByGrade } from '@/lib/naver-fee-rates-2026';
+import { getNaverFeeRateByD1, getFeeRateByGrade, getOrderMgmtFeeRateByGrade } from '@/lib/naver-fee-rates-2026';
+import { sellerShippingCost, sourcingShipping } from '@/lib/products/product-margin';
 
 export interface MarginAdvice {
   // Category info
@@ -351,7 +352,9 @@ export function calcPrefillSalePrice(
 ): number {
   const sp = Number(supplierPrice) || 0;
   if (sp <= 0) return 0;
-  const shipBurden = typeof shipFee === 'number' && shipFee >= 0 ? shipFee : 3000;
+  // MARGIN-FIX: the seller's net shipping under the store's buyer-pays policy
+  // (product-margin.ts sourcingShipping) — not the whole shipping fee.
+  const shipBurden = sellerShippingCost(sourcingShipping(shipFee), getOrderMgmtFeeRateByGrade(grade)).net;
   const denominator = 1 - getFeeRateByGrade(grade) - PREFILL_TARGET_NET_MARGIN;
   const raw = (sp + shipBurden) / denominator;
   return Math.ceil(raw / 100) * 100;
