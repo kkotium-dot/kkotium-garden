@@ -44,7 +44,7 @@ import { storedMarginPct } from '@/lib/products/product-margin';
 import { chainKey, chainOf, pickTrackedEntry, type ChainEntry, type ChainReading } from '@/lib/products/supplier-chain';
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
-import { describeSourceError, INV_STATUS_ERROR } from '@/lib/sources/source-adapter';
+import { describeSourceError, INV_STATUS_ERROR, storableErrorReason } from '@/lib/sources/source-adapter';
 
 // ----------------------------------------------------------------------------
 // Constants
@@ -177,45 +177,17 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
 
   const readings = new Map<string, AdapterSnapshot>(); // key = PLATFORM:code
 
-  for (const [platformCode, codeSet] of entriesByPlatform) {
-    const adapter = getAdapter(platformCode);
-    const productNos = Array.from(codeSet);
-    if (!adapter) {
-      result.errors.push(`${platformCode} adapter not registered`);
-      for (const no of productNos) {
-        readings.set(`${platformCode}:${no}`, { productNo: no, qty: -1, status: INV_STATUS_ERROR, supplierPrice: null, polledAt: new Date() });
-      }
-      continue;
-    }
-
-    const chunks = chunkArray(productNos, CHUNK_SIZE);
-
-    // POLL_SCALE_2026-12-09 — chunks are independent; fetch them concurrently.
-    await mapPool(chunks, CHUNK_CONCURRENCY, async (chunk) => {
-      try {
-        const snapshots = await adapter.getInventory(chunk);
-        for (const snap of snapshots) readings.set(`${platformCode}:${snap.productNo}`, snap);
-        // N (2026-12-12): per-key lookup failures carry their reason; surface
-        // them (capped) instead of letting the row read as a silent unknown.
-        const failed = snapshots.filter((x) => x.error);
-        for (const x of failed.slice(0, 5)) result.errors.push(`[${platformCode}] ${x.productNo}: ${x.error}`);
-        if (failed.length > 5) result.errors.push(`[${platformCode}] +${failed.length - 5} more key lookups failed`);
-      } catch (err) {
-        const msg = describeSourceError(err);
-        result.errors.push(`[${platformCode}] Chunk poll failed: ${msg}`);
-        // Placeholder readings so we don't lose track
-        for (const no of chunk) {
-          readings.set(`${platformCode}:${no}`, {
-            productNo: no,
-            qty: -1,
-            status: INV_STATUS_ERROR,
-            supplierPrice: null,
-            polledAt: new Date(),
-          });
-        }
-      }
-    });
-  }
+  // U (2026-12-12): platforms are polled in parallel, and a slow platform
+  // (OwnerClan: 7-30s per call in prod) has its own budget so it can no
+  // longer push the Domeggook judgement / margin / price steps past the 60s
+  // cron limit (12-12 00:51 UTC run took 50.6s). Keys still unread when the
+  // budget runs out are recorded as status 'error' + reason 'timeout'; the
+  // next poll (stock-alert-pm or tomorrow's inventory-sync) retries them.
+  await Promise.all(
+    Array.from(entriesByPlatform, ([platformCode, codeSet]) =>
+      pollPlatformGroup(platformCode, Array.from(codeSet), readings, result.errors),
+    ),
+  );
 
   // One snapshot per product: the reading of the entry it tracks now.
   const allSnapshots: AdapterSnapshot[] = [];
@@ -273,6 +245,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
         minq: 1, // multiple=true does not always include minq; refined by separate detail call
         supplierPrice: s.supplierPrice ?? null, // Sprint 6-B: captured on same poll
         isDraft: meta.isDraft,
+        errorReason: storableErrorReason(meta.platformCode, s.error),
         polledAt: s.polledAt,
       };
     });
@@ -467,6 +440,7 @@ export async function pollSingleProduct(
       minq: 1,
       supplierPrice: snap.supplierPrice ?? null,
       isDraft: meta.isDraft,
+      errorReason: storableErrorReason(platformCode, snap.error),
       polledAt: snap.polledAt,
     },
   });
@@ -560,6 +534,86 @@ async function fillEmptySupplierPrices(
 /**
  * Run `fn` over `items` with at most `limit` in flight. Order-independent.
  */
+/**
+ * U (2026-12-12): per-platform read budget. Platforms not listed share the
+ * cron-wide TIME_BUDGET_MS only. OwnerClan answers in 7-30s per call in prod
+ * (Desktop 12-12), so it gets a fixed slice that runs alongside Domeggook.
+ */
+const PLATFORM_BUDGET_MS: Record<string, number> = { OWC: 20_000 };
+/** Query name recorded in a timeout reason (no secrets, no token fingerprint). */
+const PLATFORM_INVENTORY_OP: Record<string, string> = { OWC: 'itemsByKeys' };
+
+/**
+ * Read one platform's keys into `readings`. Results arriving after the
+ * platform's budget are dropped (the late call is left to finish on its own);
+ * keys not read by then get an 'error' reading with a timeout reason.
+ */
+async function pollPlatformGroup(
+  platformCode: string,
+  productNos: string[],
+  readings: Map<string, AdapterSnapshot>,
+  errors: string[],
+): Promise<void> {
+  const errorReading = (no: string, reason: string): AdapterSnapshot => ({
+    productNo: no, qty: -1, status: INV_STATUS_ERROR, supplierPrice: null, error: reason, polledAt: new Date(),
+  });
+  const adapter = getAdapter(platformCode);
+  if (!adapter) {
+    errors.push(`${platformCode} adapter not registered`);
+    for (const no of productNos) readings.set(`${platformCode}:${no}`, errorReading(no, 'adapter not registered'));
+    return;
+  }
+
+  const local = new Map<string, AdapterSnapshot>();
+  let closed = false;
+  const chunks = chunkArray(productNos, CHUNK_SIZE);
+
+  // POLL_SCALE_2026-12-09 — chunks are independent; fetch them concurrently.
+  const work = mapPool(chunks, CHUNK_CONCURRENCY, async (chunk) => {
+    try {
+      const snapshots = await adapter.getInventory(chunk);
+      if (closed) return;
+      for (const snap of snapshots) local.set(snap.productNo, snap);
+      // N (2026-12-12): per-key lookup failures carry their reason; surface
+      // them (capped) instead of letting the row read as a silent unknown.
+      const failed = snapshots.filter((x) => x.error);
+      for (const x of failed.slice(0, 5)) errors.push(`[${platformCode}] ${x.productNo}: ${x.error}`);
+      if (failed.length > 5) errors.push(`[${platformCode}] +${failed.length - 5} more key lookups failed`);
+    } catch (err) {
+      if (closed) return;
+      const msg = describeSourceError(err);
+      errors.push(`[${platformCode}] Chunk poll failed: ${msg}`);
+      // Placeholder readings so we don't lose track
+      for (const no of chunk) local.set(no, errorReading(no, msg));
+    }
+  }).catch((err) => {
+    if (!closed) errors.push(`[${platformCode}] poll failed: ${describeSourceError(err)}`);
+  });
+
+  const budget = PLATFORM_BUDGET_MS[platformCode];
+  let timedOut = false;
+  if (budget) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(() => { timedOut = true; resolve(); }, budget);
+    });
+    await Promise.race([work, timeout]);
+    if (timer) clearTimeout(timer);
+  } else {
+    await work;
+  }
+  closed = true;
+
+  const reason = `timeout ${Math.round((budget ?? 0) / 1000)}s op=${PLATFORM_INVENTORY_OP[platformCode] ?? 'getInventory'}`;
+  let missing = 0;
+  for (const no of productNos) {
+    const snap = local.get(no);
+    if (snap) readings.set(`${platformCode}:${no}`, snap);
+    else if (timedOut) { readings.set(`${platformCode}:${no}`, errorReading(no, reason)); missing += 1; }
+  }
+  if (missing > 0) errors.push(`[${platformCode}] ${missing}/${productNos.length} keys not read: ${reason} (retried next poll)`);
+}
+
 async function mapPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
