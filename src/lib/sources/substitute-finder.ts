@@ -111,11 +111,15 @@ export async function findSubstituteSources(
       lastCall = Date.now();
     }
   };
+  // Z (2026-12-12): OwnerClan only — a supply price above our sale price is a
+  // sure loss, so ask the provider to drop those (smaller, faster answer).
+  // Domeggook keeps its unfiltered search (loss rows are only sorted last).
+  const maxSupply = adapter.platformCode === 'OWC' && listing.salePrice > 0 ? Math.round(listing.salePrice) : undefined;
   const pool = new Map<string, ItemSummary>();
   const failures: unknown[] = [];
   for (const kw of keywords) {
     try {
-      const res = await paced(() => adapter.searchItems({ keyword: kw, sortBy: 'popular', page: 1, pageSize: SEARCH_PAGE_SIZE }));
+      const res = await paced(() => adapter.searchItems({ keyword: kw, sortBy: 'popular', page: 1, pageSize: SEARCH_PAGE_SIZE, maxPrice: maxSupply }));
       for (const it of res.items) if (it.productNo && it.productNo !== listing.currentProductNo) pool.set(it.productNo, it);
     } catch (e) {
       // A failed keyword variant must not hide the other variant's results.

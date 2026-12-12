@@ -167,6 +167,13 @@ export interface InventorySnapshot {
    * contains credentials or tokens. Callers surface it in their errors[].
    */
   error?: string | null;
+  /**
+   * Z (2026-12-12): per-option stock when the bulk call already returns it
+   * (OwnerClan itemsByKeys options[]). Lets the poller store option stock on
+   * the same snapshot, so the daily option-stock read skips that product.
+   * Absent = the platform's bulk call has no per-option data (Domeggook).
+   */
+  options?: CrawledOption[] | null;
   /** When the snapshot was captured. */
   polledAt: Date;
 }

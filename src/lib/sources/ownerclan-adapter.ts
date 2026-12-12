@@ -36,6 +36,7 @@ import {
   SearchFilter,
   ItemListResult,
   InventorySnapshot,
+  CrawledOption,
   Category,
   OrderRequest,
   OrderResult,
@@ -387,8 +388,27 @@ function optionLabel(o: OwnerClanItemOption): string {
   return attrs.map((a) => (a.value ?? '').trim()).filter(Boolean).join(' / ');
 }
 
+/** Per-option stock rows (G) with names; addPrice is relative to the item price. */
+function mapOptions(it: OwnerClanItem): CrawledOption[] {
+  return (it.options ?? []).map((o) => ({
+    name: optionLabel(o),
+    qty: o.quantity ?? 0,
+    addPrice: typeof o.price === 'number' && typeof it.price === 'number' ? Math.max(0, Math.round(o.price - it.price)) : 0,
+  }));
+}
+
 const PRODUCT_URL = (key: string) => `https://www.ownerclan.com/V2/product/view.php?selfcode=${encodeURIComponent(key)}`;
-const SEARCH_MAX_PAGE_SIZE = 50;
+// Z (2026-12-12): 20, not 50 — the finder confirms its top 8 by similarity, and
+// a smaller page answers faster on OwnerClan's slow allItems.
+const SEARCH_MAX_PAGE_SIZE = 20;
+/**
+ * Z: identical keyword searches within 24h reuse the first answer (per server
+ * instance — Fluid Compute reuses instances, a cold start simply misses).
+ * Re-opening the substitute finder for the same listing then costs 0 calls.
+ */
+const SEARCH_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const SEARCH_CACHE_MAX = 200;
+const searchCache = new Map<string, { at: number; result: ItemListResult }>();
 /**
  * N3 (2026-12-12, measured locally against prod API): allItems keyword search
  * took 10-31s over GET (and one POST took >45s), so the default 15s fetch
@@ -476,11 +496,7 @@ export class OwnerClanAdapter implements SourceAdapter {
       images: Array.isArray(it.images) ? it.images.filter(Boolean) : [],
       // Per-option stock (G) with names from optionAttributes. Additional
       // price is relative to the item price.
-      options: (it.options ?? []).map((o) => ({
-        name: optionLabel(o),
-        qty: o.quantity ?? 0,
-        addPrice: typeof o.price === 'number' && typeof it.price === 'number' ? Math.max(0, Math.round(o.price - it.price)) : 0,
-      })),
+      options: mapOptions(it),
       description: '',
       sourceUrl: PRODUCT_URL(it.key),
       inventory: totalQty,
@@ -509,13 +525,17 @@ export class OwnerClanAdapter implements SourceAdapter {
     const pageSize = Math.min(SEARCH_MAX_PAGE_SIZE, Math.max(1, filter.pageSize ?? 20));
     const page = filter.page ?? 1;
     if (page > 1) return { items: [], totalCount: 0, page, pageSize };
+    const vars = { s: filter.keyword ?? '', n: pageSize, min: filter.minPrice ?? null, max: filter.maxPrice ?? null };
+    const cacheKey = JSON.stringify(vars);
+    const hit = searchCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < SEARCH_CACHE_TTL_MS) return hit.result;
     const data = await fetchGraphQL<{ allItems: { edges: Array<{ node: OwnerClanItem | null } | null> } | null }>(
       ALL_ITEMS_SEARCH_QUERY,
-      { s: filter.keyword ?? '', n: pageSize, min: filter.minPrice ?? null, max: filter.maxPrice ?? null },
+      vars,
       { timeoutMs: SEARCH_TIMEOUT_MS },
     );
     const nodes = (data.allItems?.edges ?? []).map((e) => e?.node).filter((n): n is OwnerClanItem => !!n && !!n.key);
-    return {
+    const result: ItemListResult = {
       items: nodes.map((n) => ({
         productNo: n.key,
         name: n.name ?? '',
@@ -530,6 +550,9 @@ export class OwnerClanAdapter implements SourceAdapter {
       page,
       pageSize,
     };
+    if (searchCache.size >= SEARCH_CACHE_MAX) searchCache.delete(searchCache.keys().next().value as string);
+    searchCache.set(cacheKey, { at: Date.now(), result });
+    return result;
   }
 
   /**
@@ -539,7 +562,9 @@ export class OwnerClanAdapter implements SourceAdapter {
    */
   async getInventory(productNos: string[]): Promise<InventorySnapshot[]> {
     if (productNos.length === 0) return [];
-    const query = `query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key price status production metadata options { price quantity } } }`;
+    // Z: optionAttributes (names) ride along, so the same call also gives the
+    // option-stock badge its data (the daily getItemDetail per item is skipped).
+    const query = `query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key price status production metadata options { price quantity optionAttributes { name value } } } }`;
     const polledAt = new Date();
     // N (2026-12-12): authenticate first. An auth/network failure here fails
     // every key the same way, so it is thrown to the caller (the poller then
@@ -556,7 +581,11 @@ export class OwnerClanAdapter implements SourceAdapter {
       // back to one call per key so a single bad key only affects itself.
       if (productNos.length === 1) throw err;
       // Throttled or auth lost mid-run: retrying each key would only repeat it.
-      if (err instanceof SourceAdapterError && (err.kind === 'AuthFailed' || err.kind === 'RateLimited')) throw err;
+      // Z (2026-12-12): same for a network error / timeout — that is OwnerClan
+      // being slow, not one poisoned key, and N sequential single calls (up to
+      // 15s each) only add load past the poller's 20s OwnerClan budget. Only a
+      // BadResponse (GraphQL error = the poison-key case) fans out per key.
+      if (err instanceof SourceAdapterError && (err.kind === 'AuthFailed' || err.kind === 'RateLimited' || err.kind === 'Network')) throw err;
       // Sequential on purpose: parallel single calls were measured to fail
       // (one of three returned nothing), most likely provider throttling.
       const parts: InventorySnapshot[] = [];
@@ -599,6 +628,7 @@ export class OwnerClanAdapter implements SourceAdapter {
         // No vendorKey on a found item -> the single "OwnerClan" supplier (spec §H-3).
         sellerId: it ? (owcSellerId(it.metadata) ?? OWC_FALLBACK_SELLER) : null,
         sellerName: it ? (owcSellerId(it.metadata) ? vendorName(it.production) : OWC_FALLBACK_NAME) : null,
+        options: it && Array.isArray(it.options) ? mapOptions(it) : null,
         polledAt,
       };
     });

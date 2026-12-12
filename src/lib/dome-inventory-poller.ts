@@ -46,6 +46,8 @@ import { chainKey, chainOf, pickTrackedEntry, type ChainEntry, type ChainReading
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
 import { describeSourceError, INV_STATUS_ERROR, storableErrorReason } from '@/lib/sources/source-adapter';
+import { summarizeOptionStock } from '@/lib/sources/option-stock';
+import type { StoredOptionStock } from '@/lib/option-stock-sync';
 
 // ----------------------------------------------------------------------------
 // Constants
@@ -247,6 +249,12 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
         supplierPrice: s.supplierPrice ?? null, // Sprint 6-B: captured on same poll
         isDraft: meta.isDraft,
         errorReason: storableErrorReason(meta.platformCode, s.error),
+        // Z (2026-12-12): OwnerClan's bulk call already carries per-option
+        // stock — store it here so the 18:30 option-stock read finds a fresh
+        // value and skips this product (one item() call saved per product/day).
+        ...(Array.isArray(s.options) && !s.error
+          ? { optionStock: { ...summarizeOptionStock(s.options), checkedAt: s.polledAt.toISOString(), platform: meta.platformCode, productNo: s.productNo, error: null } satisfies StoredOptionStock as unknown as object }
+          : {}),
         polledAt: s.polledAt,
       };
     });
