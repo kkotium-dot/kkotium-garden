@@ -2,6 +2,7 @@
 // Called after product save to detect honey score drops ≥20 pts
 // Sends to Discord #📉꼬띠-점수급락
 
+import { productShipping } from '@/lib/products/product-margin';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { calcHoneyScore } from '@/lib/honey-score';
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
         salePrice: true, supplierPrice: true,
         naverCategoryCode: true, mainImage: true,
         keywords: true, tags: true,
+        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true,
         aiScore: true,  // previously stored score
       },
     });
@@ -46,6 +48,7 @@ export async function POST(req: Request) {
     const currentScore = calcHoneyScore({
       salePrice:     product.salePrice,
       supplierPrice: product.supplierPrice ?? 0,
+      shipping:      productShipping(product),
       categoryId:    product.naverCategoryCode ?? '',
       productName:   product.name,
       keywords:      Array.isArray(product.keywords) ? product.keywords as string[] : [],
@@ -78,6 +81,7 @@ export async function POST(req: Request) {
     const prevScoreObj = calcHoneyScore({
       salePrice:     product.salePrice * 1.05,  // rough reversal approximation
       supplierPrice: product.supplierPrice ?? 0,
+      shipping:      productShipping(product),
       categoryId:    product.naverCategoryCode ?? '',
       productName:   product.name,
     });

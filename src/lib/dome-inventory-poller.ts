@@ -41,7 +41,7 @@ import { evaluatePriceMovement } from '@/lib/dome-price-analyzer';
 import { evaluateCompetitor } from '@/lib/dome-competitor-tracker';
 import { autoAssignSuppliers } from '@/lib/suppliers/auto-assign';
 import { storedMarginPct } from '@/lib/products/product-margin';
-import { getStoredMarginFeeRate } from '@/lib/seller-grade.server';
+import { getStoredMarginRates } from '@/lib/seller-grade.server';
 import { chainKey, chainOf, pickTrackedEntry, type ChainEntry, type ChainReading } from '@/lib/products/supplier-chain';
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
@@ -289,8 +289,8 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
   // same poll returned, ONLY where it is 0/NULL (imported products). A value
   // the operator entered is never overwritten: the update is guarded by
   // supplierPrice = 0 in the WHERE clause, so a concurrent edit also wins.
-  // margin uses the single stored-margin rule (product-margin.ts, calculateMargin:
-  // seller-grade fee (AB) + the product's shippingFee, rounded). Best-effort.
+  // margin uses the single stored-margin rule (product-margin.ts: seller-grade
+  // fee (AB) + net shipping by who pays it (MARGIN-FIX), rounded). Best-effort.
   try {
     result.supplierPricesFilled = await fillEmptySupplierPrices(allSnapshots, productByNo);
   } catch (err) {
@@ -532,15 +532,15 @@ async function fillEmptySupplierPrices(
   // supplierPrice is a non-null Int (default 0), so "empty" means 0.
   const empty = await prisma.product.findMany({
     where: { id: { in: Array.from(priceById.keys()) }, supplierPrice: 0 },
-    select: { id: true, salePrice: true, shippingFee: true },
+    select: { id: true, salePrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true },
   });
   let filled = 0;
-  const feeRate = empty.length > 0 ? await getStoredMarginFeeRate() : undefined;
+  const rates = empty.length > 0 ? await getStoredMarginRates() : undefined;
   for (const p of empty) {
     const supplierPrice = priceById.get(p.id)!;
     const data: { supplierPrice: number; margin?: number } = { supplierPrice };
     if (p.salePrice > 0) {
-      data.margin = storedMarginPct(supplierPrice, p.salePrice, p.shippingFee, feeRate);
+      data.margin = storedMarginPct(supplierPrice, p.salePrice, { shippingFeeType: p.shipping_fee_type ?? 'paid', shippingFee: p.shippingFee, supplierShippingFee: p.supplierShippingFee }, rates);
     }
     const r = await prisma.product.updateMany({ where: { id: p.id, supplierPrice: 0 }, data });
     filled += r.count;

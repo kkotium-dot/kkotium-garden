@@ -22,6 +22,7 @@
 // 변경 없는 항목(no-op)은 미리보기 단계에서 제외해 헛쓰기를 만들지 않는다(#277).
 // ============================================================================
 
+import { productShipping } from '@/lib/products/product-margin';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import {
@@ -223,6 +224,7 @@ export default function DispositionQueuePage() {
         honeyScore: calcHoneyScore({
           salePrice: p.salePrice ?? 0,
           supplierPrice: p.supplierPrice ?? 0,
+          shipping: productShipping(p),
           categoryId: p.naverCategoryCode ?? '',
           productName: p.name ?? '',
           keywords: Array.isArray(p.keywords) ? p.keywords : [],

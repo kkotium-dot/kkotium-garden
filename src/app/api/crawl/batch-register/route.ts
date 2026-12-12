@@ -8,6 +8,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sourceRefFromUrl, standardSellerCode } from '@/lib/sources/url-resolver';
 import { prisma } from '@/lib/prisma';
+import { storedMarginPct } from '@/lib/products/product-margin';
+import { getStoredMarginRates } from '@/lib/seller-grade.server';
 import { mapCrawlOptions } from '@/lib/sources/crawl-option-mapper';
 
 export const dynamic = 'force-dynamic';
@@ -54,6 +56,7 @@ export async function POST(req: NextRequest) {
     const skipped: string[] = [];
     const errors:  Array<{ id: string; error: string }> = [];
 
+    let marginRates: Awaited<ReturnType<typeof getStoredMarginRates>> | undefined;
     for (let i = 0; i < crawlItems.length; i++) {
       const item = crawlItems[i];
       try {
@@ -64,10 +67,14 @@ export async function POST(req: NextRequest) {
         if (supplierPrice <= 0) { skipped.push(item.id); continue; }
 
         const salePrice   = Math.ceil(supplierPrice * markupRate / 100) * 100; // round up to nearest 100
-        const margin      = parseFloat(((salePrice - supplierPrice) / salePrice * 100).toFixed(2));
         const imgs        = Array.isArray(item.images) ? item.images as string[] : [];
         const mainImage   = imgs[0] || null;
         const shippingFee = Number(item.shipFee ?? item.ship_fee ?? 3000);
+        // MARGIN-FIX: the stored margin follows the single rule (was gross, no
+        // fee or shipping). The crawled fee is both what the supplier charges and
+        // what the buyer is charged here (shippingFee), shipping_fee_type 'paid'.
+        marginRates ??= await getStoredMarginRates();
+        const margin      = storedMarginPct(supplierPrice, salePrice, { shippingFeeType: 'paid', shippingFee, supplierShippingFee: shippingFee }, marginRates);
         const sku         = generateSku(name, i);
 
         // Map crawled options onto BOTH stores (root-cause fix: the promotion
@@ -101,6 +108,7 @@ export async function POST(req: NextRequest) {
               manufacturer:      ref?.platform === 'OWC' ? '\uC624\uB108\uD074\uB79C \uACF5\uAE09\uC0AC' : '도매매 공급사',
               originCode:        '0200037',
               shippingFee,
+              supplierShippingFee: shippingFee,
               images:            imgs,
               mainImage,
               aiScore:           0,

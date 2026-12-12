@@ -5,6 +5,7 @@
 // byte-identical embeds — the whole point of the test trigger is to see the
 // REAL content, not a re-derived approximation of it.
 
+import { productShipping } from '@/lib/products/product-margin';
 import { calcHoneyScore } from '@/lib/honey-score';
 import { calcUploadReadiness } from '@/lib/upload-readiness';
 import { computeRevivalScore, revivalSignalsFromProduct } from '@/lib/products/revival-score';
@@ -29,10 +30,14 @@ export function scoreProduct(p: {
   keywords?: unknown;
   tags?: unknown;
   mainImage?: string | null;
+  shipping_fee_type?: string | null;
+  shippingFee?: number | null;
+  supplierShippingFee?: number | null;
 }) {
   return calcHoneyScore({
     salePrice:     p.salePrice,
     supplierPrice: p.supplierPrice,
+    shipping:      productShipping(p),
     categoryId:    p.naverCategoryCode ?? '',
     productName:   p.name,
     keywords:      Array.isArray(p.keywords) ? (p.keywords as string[]) : [],

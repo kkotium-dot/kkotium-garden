@@ -2,6 +2,7 @@
 // /products — Garden Warehouse v6
 // P2-1: supplier grouping, shipping badge, margin warning, bulk float menu, upload readiness filter
 
+import { productShipping } from '@/lib/products/product-margin';
 import { Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -77,6 +78,7 @@ interface Product {
   shippingTemplateName?: string;
   shippingType?: number | null; // 1=paid 2=free 3=conditional
   shipping_fee_type?: string;
+  supplierShippingFee?: number;
   naverTemplateNo?: string | null;
   naver_status_type?: string | null;
   origin_kind?: string | null; // present only after Desktop applies the migration
@@ -111,7 +113,7 @@ const isZombieProduct = (p: Product): boolean => p.tuningScore?.isZombie === tru
 // band (< 10%); drift = drift-scan found app↔Naver out-of-sync fields.
 const netMarginOf = (p: Product): number =>
   calcHoneyScore({
-    salePrice: p.salePrice, supplierPrice: p.supplierPrice,
+    salePrice: p.salePrice, supplierPrice: p.supplierPrice, shipping: productShipping(p),
     categoryId: p.naverCategoryCode ?? '', productName: p.name,
     keywords: p.keywords ?? [], tags: p.tags ?? [], hasMainImage: !!p.mainImage,
   }).netMarginRate;
@@ -2498,7 +2500,7 @@ function ProductsPageInner() {
   const scored = useMemo<ScoredProduct[]>(() => raw.map(p => ({
     ...p,
     _hs: calcHoneyScore({
-      salePrice: p.salePrice, supplierPrice: p.supplierPrice,
+      salePrice: p.salePrice, supplierPrice: p.supplierPrice, shipping: productShipping(p),
       categoryId: p.naverCategoryCode ?? '', productName: p.name,
       keywords: p.keywords ?? [], tags: p.tags ?? [],
       hasMainImage: !!p.mainImage,

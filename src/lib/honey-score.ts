@@ -7,11 +7,17 @@
 
 import { buildHoneyScoreWarnings } from '@/lib/honey-name-rules';
 import { NAVER_DEFAULT_FEE_RATE } from '@/lib/naver-fee-rates-2026';
+import { sellerShippingCost, DEFAULT_MARGIN_RATES, type MarginShipping } from '@/lib/products/product-margin';
 
 export interface HoneyScoreInput {
   salePrice: number;
   supplierPrice: number;
+  /** Seller's shipping cost (legacy: charged in full). Ignored when `shipping` is given. */
   shippingFee?: number;
+  /** MARGIN-FIX: the product's shipping (who pays it) — net cost from the single rule. */
+  shipping?: MarginShipping;
+  /** Order-management fee for the buyer-paid shipping fee (default '영세'). */
+  orderMgmtFeeRate?: number;
   naverFeeRate?: number;
   productName?: string;
   categoryId?: string;
@@ -94,9 +100,17 @@ function resolveCompetitionLevel(
   return 'medium'; // default fallback
 }
 
+// MARGIN-FIX: seller's shipping cost — the single rule when the product's
+// shipping is known, else the legacy full charge (default 3000).
+function shippingCostOf(input: HoneyScoreInput): number {
+  if (input.shipping) return sellerShippingCost(input.shipping, input.orderMgmtFeeRate ?? DEFAULT_MARGIN_RATES.orderMgmtFeeRate).net;
+  return input.shippingFee ?? 3000;
+}
+
 // ── Margin score (40%) ────────────────────────────────────────────────────────
 function calcMarginScore(input: HoneyScoreInput) {
-  const { salePrice, supplierPrice, shippingFee = 3000, naverFeeRate = NAVER_DEFAULT_FEE_RATE } = input;
+  const { salePrice, supplierPrice, naverFeeRate = NAVER_DEFAULT_FEE_RATE } = input;
+  const shippingFee = shippingCostOf(input);
   if (!salePrice || !supplierPrice || salePrice <= 0 || supplierPrice <= 0) {
     return { score: 0, marginRate: 0, netMarginRate: 0 };
   }
@@ -466,7 +480,8 @@ export interface SourcingScoreResult {
 }
 
 export function calcSourcingScore(input: HoneyScoreInput): SourcingScoreResult {
-  const { salePrice, supplierPrice, shippingFee = 3000, naverFeeRate = NAVER_DEFAULT_FEE_RATE } = input;
+  const { salePrice, supplierPrice, naverFeeRate = NAVER_DEFAULT_FEE_RATE } = input;
+  const shippingFee = shippingCostOf(input);
   const badges: Array<{ label: string; type: 'good' | 'warn' | 'danger' }> = [];
   const warnings: string[] = [];
 

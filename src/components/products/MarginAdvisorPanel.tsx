@@ -15,7 +15,8 @@ import {
   getSeasonContext,
 } from '@/lib/naver-margin-advisor';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
-import { formatFeeRate } from '@/lib/naver-fee-rates-2026';
+import { formatFeeRate, getOrderMgmtFeeRateByGrade } from '@/lib/naver-fee-rates-2026';
+import { sellerShippingCost } from '@/lib/products/product-margin';
 
 interface MarginAdvisorPanelProps {
   d1: string;
@@ -24,6 +25,9 @@ interface MarginAdvisorPanelProps {
   supplierPrice: number;
   salePrice: number;
   shippingFee?: number;
+  // MARGIN-FIX: who pays the shipping; the advisor math takes the seller's net
+  // shipping cost from the single rule. Omitted -> seller pays (old behaviour).
+  shippingFeeType?: string;
   // Callbacks to apply recommended price
   onApplySalePrice?: (price: number) => void;
 }
@@ -35,6 +39,7 @@ export default function MarginAdvisorPanel({
   supplierPrice,
   salePrice,
   shippingFee = 3000,
+  shippingFeeType,
   onApplySalePrice,
 }: MarginAdvisorPanelProps) {
   const sellerGrade = useSellerGrade();
@@ -53,16 +58,17 @@ export default function MarginAdvisorPanel({
     if (!advice || supplierPrice <= 0) return null;
     const fee = advice.naverFeeRate;
     const returnRate = advice.returnRateTypical;
-    const breakeven = calcBreakevenPrice(supplierPrice, shippingFee, fee, returnRate);
-    const recMin = calcRecommendedPrice(supplierPrice, shippingFee, fee, returnRate, advice.marginMin);
-    const recRecommended = calcRecommendedPrice(supplierPrice, shippingFee, fee, returnRate, advice.marginRecommended);
-    const recGood = calcRecommendedPrice(supplierPrice, shippingFee, fee, returnRate, advice.marginGood);
+    const shipNet = sellerShippingCost({ shippingFeeType, shippingFee }, getOrderMgmtFeeRateByGrade(sellerGrade)).net;
+    const breakeven = calcBreakevenPrice(supplierPrice, shipNet, fee, returnRate);
+    const recMin = calcRecommendedPrice(supplierPrice, shipNet, fee, returnRate, advice.marginMin);
+    const recRecommended = calcRecommendedPrice(supplierPrice, shipNet, fee, returnRate, advice.marginRecommended);
+    const recGood = calcRecommendedPrice(supplierPrice, shipNet, fee, returnRate, advice.marginGood);
     const currentNetMargin = salePrice > 0
-      ? calcNetMargin(supplierPrice, salePrice, shippingFee, fee, returnRate)
+      ? calcNetMargin(supplierPrice, salePrice, shipNet, fee, returnRate)
       : null;
 
     return { breakeven, recMin, recRecommended, recGood, currentNetMargin, fee, returnRate };
-  }, [advice, supplierPrice, salePrice, shippingFee]);
+  }, [advice, supplierPrice, salePrice, shippingFee, shippingFeeType, sellerGrade]);
 
   if (!advice) return null;
 
