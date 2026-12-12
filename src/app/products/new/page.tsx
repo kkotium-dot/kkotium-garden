@@ -123,7 +123,7 @@ import {
 import studioStrings from '@/lib/i18n/studio-strings.ko.json';
 import productsNewStrings from '@/lib/i18n/products-new-strings.ko.json';
 import { calcPrefillSalePrice, calcNetMargin } from '@/lib/naver-margin-advisor';
-import { getMarginProfileByCode, getNaverFeeRate, getNaverFeeRateByD1 } from '@/lib/naver-fee-rates-2026';
+import { getMarginProfileByCode, getNaverFeeRate, getNaverFeeRateByD1, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 import { translateGateMessages } from '@/lib/naver/gate-message-i18n';
 
@@ -3011,7 +3011,7 @@ const handleGenerate = async () => {
               <span>크롤 시점 재고 <strong>{crawlInventory.toLocaleString()}개</strong> 참고</span>
             )}
             {crawlNaverFeeRate != null && (
-              <span>예상 네이버 수수료 <strong>{(crawlNaverFeeRate * 100).toFixed(2)}%</strong></span>
+              <span>예상 네이버 수수료 <strong>{formatFeeRate(crawlNaverFeeRate)}</strong></span>
             )}
           </div>
         )}

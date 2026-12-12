@@ -11,7 +11,7 @@ import {
   Search, TrendingUp, TrendingDown, Target, Calculator,
   ChevronDown, ChevronUp, RotateCcw, RefreshCw,
 } from 'lucide-react';
-import { getNaverFeeRate, getNaverFeeRateByD1, getNaverFeeBreakdown, getMarginProfile, type SalesChannel } from '@/lib/naver-fee-rates-2026';
+import { getNaverFeeRate, getNaverFeeRateByD1, getNaverFeeBreakdown, getMarginProfile, type SalesChannel, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 import { getReturnCareFee } from '@/lib/return-care-fees';
 import ElevatedDropdown from '@/components/common/ElevatedDropdown';
@@ -553,7 +553,7 @@ export function MarginCalculator({
 
   const displayFeeRate = local.feeRateOverride !== null
     ? local.feeRateOverride
-    : Math.round(effectiveFeeRate * 1000) / 10;
+    : Math.round(effectiveFeeRate * 10000) / 100;
 
   return (
     <div className="space-y-3">
@@ -598,7 +598,7 @@ export function MarginCalculator({
       <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg">
         <span className="text-xs text-gray-500">네이버 수수료 (2026):</span>
         <span className="text-xs font-bold text-pink-600">
-          {(effectiveFeeRate * 100).toFixed(1)}%
+          {formatFeeRate(effectiveFeeRate)}
         </span>
         {selectedD1 && (
           <span className="text-xs text-gray-400">({selectedD1})</span>
@@ -627,7 +627,7 @@ export function MarginCalculator({
                   : 'text-gray-500 hover:text-gray-700'
               }`}
             >
-              일반 노출 {(getNaverFeeRate(selectedCategoryCode || undefined, 'normal', sellerGrade) * 100).toFixed(1)}%
+              일반 노출 {formatFeeRate(getNaverFeeRate(selectedCategoryCode || undefined, 'normal', sellerGrade))}
             </button>
             <button
               type="button"
@@ -646,15 +646,15 @@ export function MarginCalculator({
             >
               자체마케팅 {feeBreakdown.isExceptionCategory
                 ? '적용안됨'
-                : `${(getNaverFeeRate(selectedCategoryCode || undefined, 'marketing', sellerGrade) * 100).toFixed(1)}%`}
+                : formatFeeRate(getNaverFeeRate(selectedCategoryCode || undefined, 'marketing', sellerGrade))}
             </button>
           </div>
           <p className="mt-1 text-[10px] text-gray-400 leading-relaxed px-1">
             {local.salesChannel === 'marketing' && !feeBreakdown.isExceptionCategory
-              ? '자체 경로: 블로그·SNS·검색광고 등 셀러 자체 유입 가정 — 판매수수료 0.91%(부가세 포함 1.0%)'
+              ? '자체 경로: 블로그·SNS·검색광고 등 셀러 자체 유입 가정 — 판매수수료 0.91%(부가세 포함 1.00%)'
               : feeBreakdown.isExceptionCategory
                 ? '예외 카테고리 — 마케팅 링크 인하 미적용 (네이버 정책)'
-                : '일반 경로: 네이버 쇼핑검색·플러스스토어 등 일반 노출 기준 — 판매수수료 2.73%(부가세 포함 3.0%)'}
+                : '일반 경로: 네이버 쇼핑검색·플러스스토어 등 일반 노출 기준 — 판매수수료 2.73%(부가세 포함 3.00%)'}
           </p>
         </div>
       )}
@@ -662,7 +662,7 @@ export function MarginCalculator({
       {/* Fee breakdown tooltip */}
       {!local.feeRateOverride && (
         <div className="text-[10px] text-gray-400 px-1 leading-relaxed">
-          주문관리 {(feeBreakdown.orderManagementRate * 100).toFixed(2)}% + 판매수수료 {(feeBreakdown.salesFeeRate * 100).toFixed(2)}%({feeBreakdown.channelLabel}) = {(effectiveFeeRate * 100).toFixed(1)}%
+          주문관리 {formatFeeRate(feeBreakdown.orderManagementRate)} + 판매수수료 {formatFeeRate(feeBreakdown.salesFeeRate)}({feeBreakdown.channelLabel}) = {formatFeeRate(effectiveFeeRate)}
           <span className="ml-1 text-gray-300">| {feeBreakdown.gradeLabel} · 2025.6.2 개편</span>
         </div>
       )}
@@ -766,7 +766,7 @@ export function MarginCalculator({
 
           {/* Quick summary */}
           <div className="flex items-center gap-2 text-xs text-gray-600 mb-2 flex-wrap">
-            <span>수수료 {(breakdown.naverFeeRate * 100).toFixed(1)}%</span>
+            <span>수수료 {formatFeeRate(breakdown.naverFeeRate)}</span>
             <span className="text-gray-300">|</span>
             <span>{breakdown.naverFee.toLocaleString()}원</span>
             <span className="text-gray-300">|</span>
@@ -838,7 +838,7 @@ export function MarginCalculator({
                   onChange={(v) => updateLocal({ feeRateOverride: v })}
                   suffix="%"
                   small
-                  step={0.1}
+                  step={0.01}
                 />
                 {local.feeRateOverride !== null && (
                   <div className="flex items-end pb-1">
@@ -861,16 +861,16 @@ export function MarginCalculator({
                 </div>
                 <div className="flex justify-between">
                   <span>
-                    네이버 수수료 ({(breakdown.naverFeeRate * 100).toFixed(1)}%)
+                    네이버 수수료 ({formatFeeRate(breakdown.naverFeeRate)})
                   </span>
                   <span>{breakdown.naverFee.toLocaleString()}원</span>
                 </div>
                 <div className="flex justify-between text-gray-400 pl-2">
-                  <span>└ 주문관리 ({(feeBreakdown.orderManagementRate * 100).toFixed(2)}%)</span>
+                  <span>└ 주문관리 ({formatFeeRate(feeBreakdown.orderManagementRate)})</span>
                   <span>{breakdown.orderMgmtFee.toLocaleString()}원</span>
                 </div>
                 <div className="flex justify-between text-gray-400 pl-2">
-                  <span>└ 판매수수료 ({(feeBreakdown.salesFeeRate * 100).toFixed(2)}%)</span>
+                  <span>└ 판매수수료 ({formatFeeRate(feeBreakdown.salesFeeRate)})</span>
                   <span>{breakdown.salesFee.toLocaleString()}원</span>
                 </div>
                 <div className="flex justify-between">
