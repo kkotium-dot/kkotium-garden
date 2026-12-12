@@ -66,6 +66,8 @@ const UNTRUSTWORTHY_REMINDER_INTERVAL_DAYS = 30;
 const EVAL_CONCURRENCY = 8;
 const CHUNK_CONCURRENCY = 4;
 const COMPETITOR_MAX_PER_RUN = 40;
+/** Z-COMP: platforms whose products skip competitor tracking (slow keyword search). */
+const COMPETITOR_SKIP_PLATFORMS: ReadonlySet<string> = new Set(['OWC']);
 const TIME_BUDGET_MS = 48_000; // cron maxDuration is 60s
 const DISCORD_INDIVIDUAL_MAX = 5;
 const DISCORD_DIGEST_LIST_MAX = 15;
@@ -371,7 +373,12 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
   // Step 7: Sprint 6-C competitor tracking — rotated subset, budget-guarded.
   // MULTI_PLATFORM_SUPPLIER_CODE_2026-09-09 — adapter must match this
   // product's own platform (meta.platformCode).
-  const readable = activeSnapshots.filter((s) => s.qty >= 0);
+  // Z-COMP (2026-12-12, decided A): OwnerClan products are left out. Their
+  // competitor search is an allItems keyword query (10-45s, throttled) run
+  // inside the cron's time budget; the rotation slot goes to another product.
+  const readable = activeSnapshots.filter(
+    (s) => s.qty >= 0 && !COMPETITOR_SKIP_PLATFORMS.has(productByNo.get(s.productNo)?.platformCode ?? ''),
+  );
   for (const snap of pickRotation(readable, COMPETITOR_MAX_PER_RUN)) {
     if (Date.now() - startedAt > TIME_BUDGET_MS) {
       result.errors.push('Competitor tracking stopped: time budget reached');
