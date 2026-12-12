@@ -285,6 +285,11 @@
 ### AC. 핑퐁 중간 질문 블록 — 완료(Desktop, CLAUDE.md)
 - 작업 중 Desktop 판단이 필요하면 [중간 질문] 블록 출력 후 다른 작업 계속. 이미 병합된 브랜치는 Code가 정리.
 
+## 1-I. 12-12 21시 (PR #3 병합 후) — 창별 배정 (Code 창 2개 운영 중)
+- **창 A (claude/kkottteum-code-tasks-442f7e)**: D-CLEAN-2 — 옛 부품 35개 + ProductTable.tsx·ProductForm.tsx·api/products/new 삭제. 증명표(import·동적 import·문자열 경로 0건) + tsc + **next build** 통과 → 별도 PR.
+- **창 B (claude/kkottteum-margin-consolidation-7dcaf1)**: ① Z-COMP A — 재고 점검 경쟁 추적에서 OWC 제외 ② **AD — 저장 마진 재계산 미리보기 스크립트**(scripts/recalc-stored-margin.ts, 기본 dry-run): 대상 수, 마진 변화 분포(−2%p 이하/−2~0/0/0~+2/+2 이상), 변화 큰 상위 10개(이름·판매가·이전→이후), --go --confirm은 백업 JSON 저장 후 실행. 실행은 Desktop이 대표님 GO 후.
+- 공통: 같은 파일을 두 창이 고치지 않도록 창 A는 삭제만, 창 B는 poller·scripts만.
+
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
 |---|---|---|
