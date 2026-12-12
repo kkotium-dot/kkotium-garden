@@ -93,6 +93,14 @@ cd /Users/jyekkot/Desktop/kkotium-garden && \
 결정 필요: <ID — 질문 / 없음>
 다음 Code 작업: <ID / Desktop 지시 대기>
 ```
+- **작업 도중 Desktop 판단이 필요하면 멈춰서 기다리지 말고** 아래 중간 블록을 출력한 뒤, 그 결정에 기대지 않는 다른 작업을 계속한다(결정에 기대는 부분은 기본값·보류로 표시).
+```
+[Claude Code → 꽃틔움 Desktop · 중간 질문]
+기준 main: <해시>   진행 중: <작업ID>
+질문: <ID — 선택지 A/B와 Code 권장안 1줄>
+기다리는 동안: <계속하는 작업 / 보류한 부분>
+```
+- 자기 브랜치가 이미 main에 병합된 것으로 보이면(git cherry main <브랜치>가 비어 있음) 그 브랜치·워크트리는 지워도 된다. 병합 안 된 커밋이 있으면 지우지 말고 회신에 적는다.
 - 시작할 때: `git pull` → docs/handoff/CURRENT.md·CODE_HANDOFF 최신 절 확인(다른 창이 이미 처리했는지). 병합·배포·운영 DB 쓰기는 Desktop 몫(Code는 PR까지).
 
 ## 절대 금지 · 원칙 인덱스 (참조)
