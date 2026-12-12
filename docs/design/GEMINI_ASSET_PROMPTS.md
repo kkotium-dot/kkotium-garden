@@ -21,6 +21,21 @@ Using the attached garden illustration as the style reference, draw ONE [object]
 | 5 | 꼬띠+꼬끄 합체 컷 | 꽃나들이·주문·로딩 | (KKOTTI_DESIGN_PLAN A-4 프롬프트 + 아래 보정) | 대기 |
 | 6 | 자수 Welcome 패치 | 좀비 부활소 옆 레이스 라벨 | (컬러 심볼 PNG 올리고) Turn this logo into a realistic embroidered patch on ivory cotton with a scalloped white lace border, red and green satin-stitch thread, the word "Welcome" embroidered in red script beside it, top-down studio photo, soft natural shadow, plain white background | 대기 |
 - 꼬띠·꼬끄 보정 문장(4·5번 끝에 추가): "Keep the Kakao-emoticon flat style but place the character on a plain white background with a thin white sticker outline so it can sit on a paper-collage garden."
+## 대표님 업로드 소재 목록 (파일명 그대로, PNG·흰 배경 또는 투명, 긴 변 1500px 이상)
+| 파일명 | 무엇 | 쓰는 곳 | 우선 |
+|---|---|---|---|
+| ground_grass.jpg | 위에서 본 잔디(가장자리 풀결 보이면 더 좋음) | 정원 섬 윗면 | 1 |
+| ground_soil.jpg | 흙·뿌리 단면 | 정원 섬 옆면 | 1 |
+| ground_path.jpg | 돌길·자갈 | 십자 길·분수 광장 | 2 |
+| obj_gate_wall.png | 대문+벽+등나무+우편함 | Garden Gate·Post Box | 교체 시 |
+| obj_willow.png / obj_hive.png / obj_greenhouse.png / obj_cottage.png / obj_cart.png / obj_bathtub.png / obj_fountain.png / obj_sprout_bed.png / obj_revival_bed.png | 정원 오브젝트(지금은 대표님 일러스트 추출본 사용 중) | 정원 섬 | 교체 시 |
+| char_kkotti_garden.png | 꼬띠 정원 모드(모자 X) | 빈 화면·안내 말풍선 | 2 |
+| char_kkotti_hunt.png | 꼬띠 사냥 모드(카우걸 모자) | 꽃나들이 | 3 |
+| char_kkokk.png | 꼬끄 단독 | 로딩·주문 | 3 |
+| char_kkotti_riding_kkokk.png | 꼬띠가 꼬끄 탄 장면 | 로딩·완료·배송 | 2 |
+| ana_lace_label.png | 빈 레이스 라벨 | Kkotium Garden 라벨 | 2 |
+| ana_paperclip.png / ana_doily.png / ana_stamp_paper.png / ana_polaroid.png / ana_index_card.png | 아날로그 소품 | 작업대 카드 장식 | 3 |
+
 ## 끝난 것
 - 정원 오브젝트 11종: 대표님 일러스트에서 추출(12-13, v7) — 버드나무·벌통·오두막·온실·우체통·꿀단지 수레·꽃잎 욕조·분수·새싹 화단·링거 화단·등나무 문
 - 종이 오림 콜라주 프롬프트(12-12 판): 안 씀 — 대표님 일러스트 추출로 대체
