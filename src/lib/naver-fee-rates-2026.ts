@@ -18,9 +18,13 @@
 // │   normal   = 일반노출:        2.73% (네이버 검색/플러스스토어 유입)     │
 // │   marketing = 자체마케팅 링크: 0.91% (셀러 SNS/외부광고/직접 유입)      │
 // │                                                                       │
-// │ 스마트스토어 실질 마진 계산 기본값 (중소3 + 일반노출):                   │
-// │   3.003% + 2.73% = 5.733% ≈ 5.8% (VAT 별도 고려 시 실질 적용치)       │
-// │   3.003% + 0.91% = 3.913% (자체마케팅 유입 시 단가별 약 1.82% 절감)    │
+// │ AB (2026-12-12) 부가세: 주문관리수수료는 VAT 포함 값, 판매수수료      │
+// │   2.73%/0.91%는 VAT 별도 값 → 정산 실제 = ×1.1 (3.003% / 1.001%).     │
+// │   예전 표는 2.73%를 그대로 더해 0.27%p 적게 잡았음 — 이제 ×1.1 합산.  │
+// │ 등급은 StoreSettings.sellerGrade 하나로 결정(기본 '영세'):             │
+// │   영세 일반노출 = 1.947% + 3.003% = 4.950%                            │
+// │   영세 자체마케팅 = 1.947% + 1.001% = 2.948%                          │
+// │ (예전 저장 마진의 5.8% 고정 = 중소3 등급 + VAT 누락 값 — 제거됨)      │
 // │                                                                       │
 // │ 카테고리별 수수료 편차 없음 (2026 기준) — 등급 기준만 적용              │
 // │ 예외: 디지털/가전·도서는 별도 정책 (마케팅 인하 미적용 보수 추정)       │
@@ -32,12 +36,20 @@
 // 참고: 네이버는 카테고리별 수수료 차등 없음 (2025-06-02 개편 이후)
 // 단, 디지털/가전 일부 대형가전 품목은 별도 정책 존재
 // ──────────────────────────────────────────────────────────────────────────────
+// AB (2026-12-12): sales fee is published VAT-exclusive; settlement charges it
+// x1.1. Order-management rates below are already VAT-inclusive.
+export const NAVER_VAT_MULTIPLIER = 1.1;
+export const NAVER_SALES_FEE_NORMAL_EX_VAT = 0.0273;    // published 2.73% (VAT excl.)
+export const NAVER_SALES_FEE_MARKETING_EX_VAT = 0.0091; // published 0.91% (VAT excl.)
+export const NAVER_SALES_FEE_NORMAL = NAVER_SALES_FEE_NORMAL_EX_VAT * NAVER_VAT_MULTIPLIER;       // 3.003%
+export const NAVER_SALES_FEE_MARKETING = NAVER_SALES_FEE_MARKETING_EX_VAT * NAVER_VAT_MULTIPLIER; // 1.001%
+
 const NAVER_FEE_BY_GRADE = {
-  영세:  0.01947 + 0.0273, // 4.677%
-  중소1: 0.02563 + 0.0273, // 5.293%
-  중소2: 0.02728 + 0.0273, // 5.458%
-  중소3: 0.03003 + 0.0273, // 5.733%
-  일반:  0.03630 + 0.0273, // 6.360%
+  영세:  0.01947 + NAVER_SALES_FEE_NORMAL, // 4.950%
+  중소1: 0.02563 + NAVER_SALES_FEE_NORMAL, // 5.566%
+  중소2: 0.02728 + NAVER_SALES_FEE_NORMAL, // 5.731%
+  중소3: 0.03003 + NAVER_SALES_FEE_NORMAL, // 6.006%
+  일반:  0.03630 + NAVER_SALES_FEE_NORMAL, // 6.633%
 } as const;
 
 export type SellerGrade = keyof typeof NAVER_FEE_BY_GRADE;
@@ -47,7 +59,7 @@ export const SELLER_GRADES: SellerGrade[] = ['영세', '중소1', '중소2', '�
 // StoreSettings.sellerGrade가 설정되어 있으면 그 값을 우선 사용할 것 —
 // 이 상수는 등급 미설정/조회 실패 시의 폴백이다. 이 값을 다른 파일에 다시
 // 하드코딩하지 말 것 (P0-1: 수수료 상수 3중화 정리).
-export const NAVER_DEFAULT_FEE_RATE = NAVER_FEE_BY_GRADE['영세']; // 0.04677
+export const NAVER_DEFAULT_FEE_RATE = NAVER_FEE_BY_GRADE['영세']; // 0.04950 (VAT incl.)
 
 export function isSellerGrade(v: unknown): v is SellerGrade {
   return typeof v === 'string' && (SELLER_GRADES as string[]).includes(v);
@@ -59,7 +71,7 @@ export function getFeeRateByGrade(grade?: string): number {
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Channel-based sales fee (2025-06-02 reform)
-// All non-exception categories share the same channel-level reduction (1.82pp).
+// All non-exception categories share the same channel-level reduction (2.002pp incl. VAT).
 // Exception categories (digital/electronics, books) bypass the marketing reduction
 // because their effective rates already include category-specific policy adjustments.
 // ──────────────────────────────────────────────────────────────────────────────
@@ -67,13 +79,12 @@ export type FeeChannel = 'normal' | 'marketing';
 // Semantic alias for callers that read better as "sales channel"
 export type SalesChannel = FeeChannel;
 
-export const NAVER_SALES_FEE_NORMAL = 0.0273;     // 2.73% standard exposure (search/Plus Store)
-export const NAVER_SALES_FEE_MARKETING = 0.0091;  // 0.91% seller marketing link (SNS/ads/direct)
+// NAVER_SALES_FEE_NORMAL / _MARKETING (VAT incl.) are defined above the grade table.
 export const NAVER_MARKETING_FEE_REDUCTION =
-  NAVER_SALES_FEE_NORMAL - NAVER_SALES_FEE_MARKETING; // 0.0182 (1.82pp)
+  NAVER_SALES_FEE_NORMAL - NAVER_SALES_FEE_MARKETING; // 0.02002 (2.002pp, VAT incl.)
 export const NAVER_FEE_REFORM_DATE = '2025-06-02';
 export const NAVER_FEE_REFORM_NOTE =
-  '2025.6.2 개편: 유입수수료 2% 폐지 → 매출연동 판매수수료 통합 (일반 2.73% / 자체마케팅 0.91%)';
+  '2025.6.2 개편: 유입수수료 2% 폐지 → 매출연동 판매수수료 통합 (일반 2.73% / 자체마케팅 0.91%, 부가세 별도 → 정산 시 ×1.1)';
 
 // Exception D1 categories — marketing-link reduction does NOT apply
 const EXCEPTION_D1S: ReadonlySet<string> = new Set(['디지털/가전', '도서']);

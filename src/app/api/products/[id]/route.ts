@@ -7,6 +7,7 @@ import { captureDeletionSnapshots, recordProductDeletedEvents } from '@/lib/prod
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { resolveEffectiveStock } from '@/lib/products/effective-stock';
 import { storedMarginPct } from '@/lib/products/product-margin';
+import { getStoredMarginFeeRate } from '@/lib/seller-grade.server';
 
 
 export const dynamic = 'force-dynamic';
@@ -276,7 +277,7 @@ export async function PUT(
     let computedMargin: number | undefined;
     if (supplierPrice && salePrice) {
       // S (2026-12-12): single stored-margin rule (product-margin.ts).
-      computedMargin = storedMarginPct(parseInt(supplierPrice), parseInt(salePrice), parseInt(shippingFee || 0));
+      computedMargin = storedMarginPct(parseInt(supplierPrice), parseInt(salePrice), parseInt(shippingFee || 0), await getStoredMarginFeeRate());
     }
 
     const product = await prisma.product.update({

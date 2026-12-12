@@ -41,6 +41,7 @@ import { evaluatePriceMovement } from '@/lib/dome-price-analyzer';
 import { evaluateCompetitor } from '@/lib/dome-competitor-tracker';
 import { autoAssignSuppliers } from '@/lib/suppliers/auto-assign';
 import { storedMarginPct } from '@/lib/products/product-margin';
+import { getStoredMarginFeeRate } from '@/lib/seller-grade.server';
 import { chainKey, chainOf, pickTrackedEntry, type ChainEntry, type ChainReading } from '@/lib/products/supplier-chain';
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
@@ -279,7 +280,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
   // the operator entered is never overwritten: the update is guarded by
   // supplierPrice = 0 in the WHERE clause, so a concurrent edit also wins.
   // margin uses the single stored-margin rule (product-margin.ts, calculateMargin:
-  // 5.8% fee + the product's shippingFee, rounded). Best-effort.
+  // seller-grade fee (AB) + the product's shippingFee, rounded). Best-effort.
   try {
     result.supplierPricesFilled = await fillEmptySupplierPrices(allSnapshots, productByNo);
   } catch (err) {
@@ -519,11 +520,12 @@ async function fillEmptySupplierPrices(
     select: { id: true, salePrice: true, shippingFee: true },
   });
   let filled = 0;
+  const feeRate = empty.length > 0 ? await getStoredMarginFeeRate() : undefined;
   for (const p of empty) {
     const supplierPrice = priceById.get(p.id)!;
     const data: { supplierPrice: number; margin?: number } = { supplierPrice };
     if (p.salePrice > 0) {
-      data.margin = storedMarginPct(supplierPrice, p.salePrice, p.shippingFee);
+      data.margin = storedMarginPct(supplierPrice, p.salePrice, p.shippingFee, feeRate);
     }
     const r = await prisma.product.updateMany({ where: { id: p.id, supplierPrice: 0 }, data });
     filled += r.count;

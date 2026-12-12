@@ -17,7 +17,7 @@ import { StageBadge } from '@/components/products/StageBadge';
 import { OverflowMenu } from '@/components/common';
 import { calcHoneyScore, calcSourcingScore } from '@/lib/honey-score';
 import { NAVER_CATEGORIES_FULL } from '@/lib/naver/naver-categories-full';
-import { getNaverFeeRateByD1, NAVER_DEFAULT_FEE_RATE } from '@/lib/naver-fee-rates-2026';
+import { getNaverFeeRateByD1, getFeeRateByGrade, NAVER_DEFAULT_FEE_RATE } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 import { calcPrefillSalePrice, calcMarketSalePrice, calcNetMargin } from '@/lib/naver-margin-advisor';
 import { encodePrefill, type CrawlPrefillInput, type RawPrefillOption } from '@/lib/crawl/prefill-schema';
@@ -1463,7 +1463,7 @@ function CrawlPageInner() {
                     <div style={{ flex:1 }}/>
                     {/* 꿀통순 정렬 */}
                     <button onClick={() => {
-                      const calcM = (sup:number) => { const s=bulkSalePrice(sup); return s>0?((s-sup-3000-s*NAVER_DEFAULT_FEE_RATE)/s):-1; };
+                      const feeR = getFeeRateByGrade(sellerGrade); const calcM = (sup:number) => { const s=bulkSalePrice(sup); return s>0?((s-sup-3000-s*feeR)/s):-1; };
                       setBRows(prev => [...prev].sort((a,b) => calcM(b.editedPrice??b.supplierPrice??0) - calcM(a.editedPrice??a.supplierPrice??0)));
                     }} style={{ display:'flex', alignItems:'center', gap:5, padding:'7px 12px', background:'#FFF5F8', border:'1.5px solid #FFB3CE', borderRadius:10, fontSize:12, fontWeight:700, color:'#F63B28', cursor:'pointer', whiteSpace:'nowrap' }}>
                       <TrendingUp size={12}/> 꿀통순 정렬

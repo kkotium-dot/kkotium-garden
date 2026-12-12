@@ -1,3 +1,7 @@
+// AB (2026-12-12): fee default = single source (naver-fee-rates-2026, '영세', VAT incl.),
+// not the old fixed 5.8%. Callers that know the seller grade pass it in.
+import { NAVER_DEFAULT_FEE_RATE } from '@/lib/naver-fee-rates-2026';
+
 // 금액을 한국 원화 형식으로 변환
 export function formatKRW(amount: number | null | undefined): string {
   if (amount === null || amount === undefined || isNaN(amount)) {
@@ -27,7 +31,7 @@ export function calculateMargin(
   supplierPrice: number,
   salePrice: number,
   shippingCost: number = 3000,
-  naverFeeRate: number = 0.058
+  naverFeeRate: number = NAVER_DEFAULT_FEE_RATE
 ): {
   cost: number;
   fee: number;
@@ -47,7 +51,7 @@ export function calculateRecommendedPrice(
   supplierPrice: number,
   targetMargin: number = 30,
   shippingCost: number = 3000,
-  naverFeeRate: number = 0.058
+  naverFeeRate: number = NAVER_DEFAULT_FEE_RATE
 ): number {
   // 목표 마진율을 기준으로 역산
   const cost = supplierPrice + shippingCost;

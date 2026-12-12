@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { Check, Store, Truck, Phone, RotateCcw, Key, Eye, EyeOff, Sprout, X, Plus } from 'lucide-react';
 import { COURIER_CODES } from '@/lib/naver/codes';
-import { SELLER_GRADES, type SellerGrade } from '@/lib/naver-fee-rates-2026';
+import { SELLER_GRADES, getNaverFeeRate, type SellerGrade } from '@/lib/naver-fee-rates-2026';
 
 interface StoreSettings {
   freeShippingThreshold: number;
@@ -238,6 +238,12 @@ export default function StoreSettingsPage() {
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
+            {/* AB (2026-12-12): show the fee this grade applies everywhere (VAT incl.) */}
+            <p className="mt-1.5 text-xs text-gray-500">
+              이 등급의 네이버 수수료(부가세 포함): 일반 노출 {(getNaverFeeRate(undefined, 'normal', settings.sellerGrade) * 100).toFixed(2)}%
+              {' · '}자체 마케팅 링크 {(getNaverFeeRate(undefined, 'marketing', settings.sellerGrade) * 100).toFixed(2)}%
+              {' — '}판매가 계산기·저장 마진·재고 점검이 모두 이 값을 씁니다.
+            </p>
           </Field>
         </SettingSection>
 

@@ -651,10 +651,10 @@ export function MarginCalculator({
           </div>
           <p className="mt-1 text-[10px] text-gray-400 leading-relaxed px-1">
             {local.salesChannel === 'marketing' && !feeBreakdown.isExceptionCategory
-              ? '자체 경로: 블로그·SNS·검색광고 등 셀러 자체 유입 가정 — 판매수수료 0.91%'
+              ? '자체 경로: 블로그·SNS·검색광고 등 셀러 자체 유입 가정 — 판매수수료 0.91%(부가세 포함 1.0%)'
               : feeBreakdown.isExceptionCategory
                 ? '예외 카테고리 — 마케팅 링크 인하 미적용 (네이버 정책)'
-                : '일반 경로: 네이버 쇼핑검색·플러스스토어 등 일반 노출 기준 — 판매수수료 2.73%'}
+                : '일반 경로: 네이버 쇼핑검색·플러스스토어 등 일반 노출 기준 — 판매수수료 2.73%(부가세 포함 3.0%)'}
           </p>
         </div>
       )}

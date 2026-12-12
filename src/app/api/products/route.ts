@@ -17,6 +17,7 @@ import { sanitizeProductWrite } from '@/lib/product-write-fields';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { loadTuningScores } from '@/lib/products/tuning-signals';
 import { storedMarginPct } from '@/lib/products/product-margin';
+import { getStoredMarginFeeRate } from '@/lib/seller-grade.server';
 
 // Fire-and-forget: check honey score drop after product update
 
@@ -291,7 +292,7 @@ export async function POST(request: NextRequest) {
     const supplierPrice = Math.round(parseFloat(String(data.supplierPrice)) || 0);
     const shippingFeeValue = Math.round(parseFloat(String(data.shippingFee)) || 3000);
     // S (2026-12-12): same margin rule as both edit paths (fee + shipping), not gross.
-    const margin = storedMarginPct(supplierPrice, salePrice, shippingFeeValue);
+    const margin = storedMarginPct(supplierPrice, salePrice, shippingFeeValue, await getStoredMarginFeeRate());
 
     // P (2026-12-12): supplier platform + D-CODE-1 seller code for crawled items.
     // Platform comes from the prefill (crawlPlatform -> supplier_platform_code)
@@ -554,7 +555,7 @@ export async function PUT(request: NextRequest) {
     if ('salePrice' in updateData || 'supplierPrice' in updateData || 'shippingFee' in updateData) {
       const pick = (k: 'salePrice' | 'supplierPrice' | 'shippingFee') =>
         typeof updateData[k] === 'number' ? (updateData[k] as number) : (prevData?.[k] ?? 0);
-      updateData.margin = storedMarginPct(pick('supplierPrice'), pick('salePrice'), pick('shippingFee'));
+      updateData.margin = storedMarginPct(pick('supplierPrice'), pick('salePrice'), pick('shippingFee'), await getStoredMarginFeeRate());
     } else if ('margin' in updateData) {
       delete updateData.margin;
     }

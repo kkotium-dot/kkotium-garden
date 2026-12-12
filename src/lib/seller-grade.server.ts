@@ -5,7 +5,7 @@
 // '영세'). Import only from server code (route handlers, server-side libs) —
 // this pulls in prisma and must never be imported by client components.
 import { prisma } from '@/lib/prisma';
-import { isSellerGrade, type SellerGrade } from '@/lib/naver-fee-rates-2026';
+import { isSellerGrade, getFeeRateByGrade, type SellerGrade } from '@/lib/naver-fee-rates-2026';
 
 export async function getSellerGrade(): Promise<SellerGrade> {
   try {
@@ -17,4 +17,11 @@ export async function getSellerGrade(): Promise<SellerGrade> {
   } catch {
     return '영세';
   }
+}
+
+// AB (2026-12-12): fee rate for the stored Product.margin (storedMarginPct) —
+// the seller's grade, standard exposure, VAT incl. One DB read per call; batch
+// callers should call once and reuse.
+export async function getStoredMarginFeeRate(): Promise<number> {
+  return getFeeRateByGrade(await getSellerGrade());
 }
