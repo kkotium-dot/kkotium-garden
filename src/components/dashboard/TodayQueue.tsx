@@ -28,7 +28,7 @@
 import Link from 'next/link';
 import useSWR from 'swr';
 import {
-  ListChecks, Truck, RotateCcw, PackageX, Wrench, ArrowRight, Sparkles, ChevronRight, X,
+  ListChecks, Truck, RotateCcw, PackageX, Wrench, ArrowRight, Sparkles, ChevronRight, X, BadgePercent,
 } from 'lucide-react';
 import strings from './TodayQueue.strings.ko.json';
 import { useDashboardStats } from '@/lib/hooks/useDashboardData';
@@ -44,8 +44,14 @@ interface MatrixCountsResponse {
 const matrixFetcher = (url: string): Promise<MatrixCountsResponse> =>
   fetch(url).then((r) => r.json());
 
+// PRICE-REVIEW (2026-12-13): '가격 다시 보기' counts (app DB read only).
+interface PriceReviewSummary {
+  success?: boolean;
+  counts?: { total?: number; warn?: number; suggest?: number; supplyUp?: number };
+}
+
 interface QueueItem {
-  key: 'ship' | 'claim' | 'oos' | 'intervention';
+  key: 'ship' | 'claim' | 'oos' | 'intervention' | 'priceReview';
   icon: typeof Truck;
   label: string;
   hint: string;
@@ -66,6 +72,11 @@ export default function TodayQueue() {
   );
   // 꼬띠 appears on the calm empty state only (spec §5 1st placement · #228).
   // Dismissible + never returns once dismissed for this context.
+  const { data: priceReview } = useSWR<PriceReviewSummary>(
+    '/api/products/price-review?summary=1',
+    matrixFetcher as (url: string) => Promise<PriceReviewSummary>,
+    { refreshInterval: 300_000, revalidateOnFocus: false, dedupingInterval: 60_000, keepPreviousData: true },
+  );
   const kkotti = useKkottiAppearance('today-queue-empty');
 
   const shipCount   = stats?.ordersToShip ?? 0;
@@ -77,6 +88,10 @@ export default function TodayQueue() {
   const oosCount    = stats?.dispositionPending ?? stats?.outOfStockProducts ?? 0;
   // Intervention = products blocked and waiting on the operator (risk tier).
   const riskCount   = matrix?.success ? (matrix.counts?.risk ?? 0) : 0;
+  // PRICE-REVIEW: products under the margin target. Red when any is a warning
+  // (margin < floor or profit per order < minimum), pink otherwise.
+  const prTotal     = priceReview?.success ? (priceReview.counts?.total ?? 0) : 0;
+  const prWarn      = priceReview?.success ? (priceReview.counts?.warn ?? 0) : 0;
 
   // Priority order — most time-critical first.
   const allItems: QueueItem[] = [
@@ -105,6 +120,17 @@ export default function TodayQueue() {
       label: strings.items.intervention.label, hint: strings.items.intervention.hint,
       count: riskCount, href: '/studio',
       color: 'var(--info)', bg: 'var(--info-bg)', border: 'var(--info)',
+    },
+    {
+      key: 'priceReview', icon: BadgePercent,
+      label: strings.items.priceReview.label,
+      hint: prWarn > 0
+        ? strings.items.priceReview.hintWarn.replace('{warn}', String(prWarn))
+        : strings.items.priceReview.hint,
+      count: prTotal, href: '/products/price-review',
+      color: prWarn > 0 ? 'var(--danger)' : '#E0457B',
+      bg: prWarn > 0 ? 'var(--danger-bg)' : '#FFF0F5',
+      border: prWarn > 0 ? 'var(--danger)' : '#F7B6CC',
     },
   ];
   const items = allItems.filter((i) => i.count > 0);
