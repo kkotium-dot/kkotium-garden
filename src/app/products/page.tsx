@@ -39,6 +39,7 @@ import { kkottiZombieLine } from '@/lib/products/kkotti-zombie-voice';
 import PanelTabs, { type PanelTabDef } from '@/components/ui/PanelTabs';
 import NaverPushPanel from '@/components/products/NaverPushPanel';
 import SubstituteEditor from '@/components/products/SubstituteEditor';
+import SubstituteSourcePanel from '@/components/products/SubstituteSourcePanel';
 import { computeRevivalScore, type RevivalGrade } from '@/lib/products/revival-score';
 import { getReactivationReason } from '@/lib/daily-slots';
 import { deriveShippingFeeKind } from '@/lib/shipping/shipping-fee-kind';
@@ -1055,6 +1056,8 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
     ] : []),
   ];
   const [tab, setTab] = useState<'info' | 'sync' | 'push' | 'substitute'>('info');
+  // T (2026-12-12): substitute finder opened from the option sold-out pill.
+  const [substituteOpen, setSubstituteOpen] = useState(false);
   // Confirm-gated (#46) status mutation with optimistic update + rollback (handled
   // by onMutate). 부활소 이동 = INACTIVE (재활성화 대기열로).
   const STATUS_LABEL: Record<string, string> = {
@@ -1244,6 +1247,7 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
                   <span className="text-xs" style={{ color: '#888' }}>재고</span>
                   <InventoryBadge
                     inv={inventory}
+                    onFindSubstitute={() => setSubstituteOpen(true)}
                     product={{
                       salesCount: product.salesCount,
                       lastSaleDate: product.lastSaleDate,
@@ -1416,6 +1420,14 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
           </div>
         </div>
       </div>
+      {/* T (2026-12-12): the option sold-out pill opens the substitute finder. */}
+      {substituteOpen && (
+        <SubstituteSourcePanel
+          product={{ id: product.id, name: product.name, salePrice: product.salePrice ?? 0, mainImage: product.mainImage ?? null }}
+          onClose={() => setSubstituteOpen(false)}
+          onApplied={onStatusApplied}
+        />
+      )}
     </div>
   );
 }

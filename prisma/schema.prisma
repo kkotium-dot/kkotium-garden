@@ -638,6 +638,10 @@ model InventorySnapshot {
   minq          Int      @default(1)        // minimum order quantity (>1 means warning for solo seller)
   supplierPrice Int?     @map("supplier_price") // Sprint 6-B: domeggook price.supply captured on same poll. null when not parsed yet.
   isDraft       Boolean  @default(false) @map("is_draft")
+  // T (2026-12-12): per-option supplier stock for the tracked code, written
+  // onto the day's latest snapshot by /api/cron/option-stock-sync. Shape:
+  // StoredOptionStock in src/lib/option-stock-sync.ts. NULL = not read.
+  optionStock   Json?    @map("option_stock")
   polledAt      DateTime @default(now()) @map("polled_at")
   createdAt     DateTime @default(now()) @map("created_at")
   product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
