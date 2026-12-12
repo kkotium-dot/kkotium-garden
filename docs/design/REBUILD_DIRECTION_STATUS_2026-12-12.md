@@ -91,3 +91,15 @@
   | 라벨 위 글자·숫자 | 코드 텍스트(이미지 위에 겹침) | 수정·검색·가독성 |
 - 사이트 적용: 캔버스 = 설계도. D1 토큰·앱 셸·정원 히어로(이미지 자리 표시) → D2 목록·대기함 → D3 씨앗심기·꽃단장 → D4 실물 이미지 교체·마이크로 인터랙션. 기능은 기존 라우트·API 그대로.
 - 캔버스 version 1797078031-a492, 보드 'Main3.dc.html'. 1440 폭 렌더 확인 완료(오류 0).
+
+## 8. D-DESIGN-5 v4 (12-12 22:37 피드백 반영)
+- 로고: 상단 중앙을 대표님 로고(public/kkotium-symbol-white.png 원본 — 웃는 데이지·튤립 + 물결 리본)로 교체, 빨강 단색 처리. 주의: 앱 헤더가 쓰는 kkotium-symbol-white.svg는 '작은 크기용 단순화' 재현본이라 원본과 다름 → D1에서 원본 기반 SVG/PNG로 교체.
+- 정원: 한 장의 SVG 장면(viewBox 1200×700)으로 재구성 → 화면 폭에 맞춰 통째로 확대·축소(1440·834·390 모두 같은 구도). 1440 기준 첫 화면 대부분을 정원이 채움.
+- 콜라주 질감: 오브젝트마다 흰 오림 테두리(불규칙 가위 자국 필터) + 종이 입자 + 들뜬 그림자. 버드나무(늘어진 가지 결)·온실(빅토리아 아치)·분수(3단)·꽃잎 욕조(발 달린 욕조)·벌통(짚 벌집) 다시 그림.
+- 연핑크 버전: 배경 #FFCCEA(브랜드 핑크) / 진한 버전 #FFA2D7. 둘 다 보드에 나란히.
+- 검색 글자: 회색 → 진한 와인색 #7A1F2E, 밑줄 1.5px.
+- 반응형: 1024 이하 작업대 1열, 760 이하 메뉴 줄 숨김 → 햄버거·검색 아이콘·하단 5탭, 오늘 할 일 버튼 숨기고 행 전체 터치, 서랍 3열. 터치 기기는 첫 탭 = 이름표 + '열기', 두 번째 탭 = 이동(D1 구현 규칙).
+- 작업대 정리 규칙: 표면 3종만(종이 카드 / 잉크 카드 / 맥 창), 섹션 머리 = 영문 모노 eyebrow + 한글 제목, 카드마다 주 행동 1개, 장식은 가장자리에만(데이터 영역 무장식).
+- 캔버스 version 1797083076-6d8d, 보드 Main4 / Main4Light / Main4Tablet / Main4Mobile. 4개 모두 렌더 확인(오류 0).
+- 이미지 소재(대표님 결정): 대표님 제공 사진 + Gemini 생성. Gemini 프롬프트 기본형:
+  "Paper-cut collage illustration of a single [object] for a garden map, cut out from textured matte paper with a visible white paper border and soft drop shadow, flat graphic shapes with subtle paper grain, palette: tomato red #E62310, candy pink #FFA2D7, soft pink #FFCCEA, leaf green #86B95E, warm brown #A8744E, cream #FBF7F1, isolated on plain white background, no text, no people, square, high resolution"

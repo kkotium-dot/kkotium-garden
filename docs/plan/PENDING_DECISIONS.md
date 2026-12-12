@@ -32,3 +32,8 @@
 | D-STEP2 | 상세 캔버스 설계 승인 | 2026-12-09 |
 | D-BENEFIT | 할인·리뷰포인트 저장(customer_benefit) 진행 | 2026-12-09 |
 | D-FIRSTCUT | 대표 썸네일 자동 덮어쓰기 금지, "첫 컷으로 쓰기" 버튼만 | 2026-12-09 |
+
+## 2026-12-12 22:37 처리
+- D-MARGIN-1 ✅ 실행: 176건 갱신·건너뜀 0, 재실행 dry-run 바뀔 상품 0, 운영 화면 트렁크정리 마진 44.4% 확인. 백업 backups/recalc-stored-margin-2026-12-12T13-38-05-547Z.json.backup (git 제외)
+- D-CLEAN-4 진행(기존 승인 기준) — Code에 page.rtf 삭제 지시
+- D-DESIGN-5 v4 시안 공개 — 대표님 확정 대기(진한/연한 핑크 선택)
