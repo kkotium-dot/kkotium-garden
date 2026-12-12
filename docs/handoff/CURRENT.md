@@ -60,6 +60,10 @@
 - 재고 점검 50.6초(위험) → U(P1). 실패 문구 → V. T(옵션 품절 배지)·P URL 지원은 Code에 아직 미전달분 포함해 재전달.
 - Code의 실수로 미발행 2개가 자동 저장된 건(CODE_RESULT_N3 §6): 핵심 값 유지, 도어벨은 product_options 행이 기존 options와 같은 내용으로 생김 → 유지(무해, 버그는 2e05ddf로 수정).
 
+## 12-12 19:30 (Desktop 두 창 병행 주의)
+- 같은 시간대에 다른 Desktop 창이 T·P보강 병합(37f07da·435bb8c)과 1-G 문서(9dc0111)를 처리함 → 이 창은 그 결과를 읽고 이어감. **Desktop 창을 여러 개 쓸 때는 매 턴 시작에 git pull + CURRENT 확인**(같은 작업 중복 방지).
+- D-CLEAN-1 승인 → Y. D-TIDY-2 처리(가습기 초안 수정일 원복). D-MARGIN-1 설명 후 재질문.
+
 ## 진행 중 / 다음
 - **내일 09시 이후**: 재고 점검이 도매꾹 삭제 184건을 not_found로 기록 → 처분 결정 대기함 '대체상품 찾기'에 합류하는지 확인(WORK_SCHEDULE_BOARD 1순위).
 - **Code 레인**: C(대체상품 찾기 화면, API 완료) 최우선 권장 · A(#74) → B / D 병렬 — `docs/handoff/CODE_HANDOFF_2026-12-09.md`.
