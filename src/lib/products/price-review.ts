@@ -1,0 +1,157 @@
+// src/lib/products/price-review.ts
+// ============================================================================
+// PRICE-REVIEW (2026-12-13) — '가격 다시 보기'. Collects published products
+// whose margin is under the target and proposes a fit price, so the operator
+// stops re-doing the same arithmetic. Read only: it NEVER changes a store price
+// (#409) and makes no external call — the button only opens the seed editor.
+//
+// Hybrid thresholds (대표 확정 12-12, StoreSettings, defaults 15 / 30 / 1,500):
+//   warn (red)     margin < marginFloorPct  OR  profit per order < minProfitPerOrder
+//   suggest (pink) margin < marginTargetPct
+//   fit price      lowest price (100원 up) meeting marginTargetPct AND minProfitPerOrder
+// Margin/profit come from the single rule (product-margin.ts productMargin —
+// seller-grade fee + net shipping by who pays it).
+// Order: supply-price-up signal (open PriceMovementAlert 'up') first, then
+// warn before suggest, then lowest margin.
+// ============================================================================
+import {
+  productMargin, priceForTargetMargin, productShipping,
+  type MarginRates, type MarginShipping,
+} from '@/lib/products/product-margin';
+
+export interface PriceReviewSettings {
+  marginFloorPct: number;
+  marginTargetPct: number;
+  minProfitPerOrder: number;
+}
+
+export const DEFAULT_PRICE_REVIEW_SETTINGS: PriceReviewSettings = {
+  marginFloorPct: 15,
+  marginTargetPct: 30,
+  minProfitPerOrder: 1500,
+};
+
+export type PriceReviewLevel = 'warn' | 'suggest';
+
+export interface PriceReviewInput {
+  id: string;
+  name: string;
+  salePrice: number;
+  supplierPrice: number;
+  shipping_fee_type?: string | null;
+  shippingFee?: number | null;
+  supplierShippingFee?: number | null;
+  mainImage?: string | null;
+  /** Lowest competitor price from the latest competitor snapshot, if any. */
+  competitorMin?: number | null;
+  /** Open supply-price-up alert (PriceMovementAlert direction 'up', unresolved). */
+  supplyUp?: { deltaPct: number; currentPrice: number } | null;
+}
+
+export interface PriceReviewItem {
+  id: string;
+  name: string;
+  mainImage: string | null;
+  salePrice: number;
+  supplierPrice: number;
+  level: PriceReviewLevel;
+  /** Why: margin under floor / profit under minimum / margin under target. */
+  reasons: Array<'marginFloor' | 'minProfit' | 'marginTarget'>;
+  marginPct: number;   // 1 decimal
+  profit: number;      // won, rounded
+  fitPrice: number;    // 0 = unreachable
+  fitMarginPct: number;
+  fitProfit: number;
+  competitorMin: number | null;
+  /** fitPrice above the lowest competitor price. null = no competitor data. */
+  fitAboveCompetitor: boolean | null;
+  supplyUp: { deltaPct: number; currentPrice: number } | null;
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Lowest sale price (100원 steps) that meets the target margin AND the minimum
+ * profit per order under the single rule. 0 when unreachable / no supplier price.
+ */
+export function fitPrice(
+  supplierPrice: number,
+  shipping: MarginShipping,
+  s: PriceReviewSettings,
+  rates?: MarginRates,
+): number {
+  const byMargin = priceForTargetMargin(supplierPrice, shipping, s.marginTargetPct, rates);
+  if (byMargin <= 0) return 0;
+  let price = byMargin;
+  // Profit grows with price (1 - fee > 0), so stepping up terminates; the cap
+  // guards against pathological inputs.
+  for (let i = 0; i < 100000 && productMargin(supplierPrice, price, shipping, rates).profit < s.minProfitPerOrder; i++) {
+    price += 100;
+  }
+  return price;
+}
+
+/** Review one product. null = no review needed (or not computable). */
+export function reviewProduct(
+  p: PriceReviewInput,
+  s: PriceReviewSettings = DEFAULT_PRICE_REVIEW_SETTINGS,
+  rates?: MarginRates,
+): PriceReviewItem | null {
+  if (!(p.supplierPrice > 0) || !(p.salePrice > 0)) return null;
+  const shipping = productShipping(p);
+  const now = productMargin(p.supplierPrice, p.salePrice, shipping, rates);
+  const reasons: PriceReviewItem['reasons'] = [];
+  if (now.margin < s.marginFloorPct) reasons.push('marginFloor');
+  if (now.profit < s.minProfitPerOrder) reasons.push('minProfit');
+  const warn = reasons.length > 0;
+  if (!warn && now.margin < s.marginTargetPct) reasons.push('marginTarget');
+  if (reasons.length === 0) return null;
+
+  const fit = fitPrice(p.supplierPrice, shipping, s, rates);
+  const fitM = fit > 0 ? productMargin(p.supplierPrice, fit, shipping, rates) : null;
+  const competitorMin = typeof p.competitorMin === 'number' && p.competitorMin > 0 ? p.competitorMin : null;
+  return {
+    id: p.id,
+    name: p.name,
+    mainImage: p.mainImage ?? null,
+    salePrice: p.salePrice,
+    supplierPrice: p.supplierPrice,
+    level: warn ? 'warn' : 'suggest',
+    reasons,
+    marginPct: round1(now.margin),
+    profit: Math.round(now.profit),
+    fitPrice: fit,
+    fitMarginPct: fitM ? round1(fitM.margin) : 0,
+    fitProfit: fitM ? Math.round(fitM.profit) : 0,
+    competitorMin,
+    fitAboveCompetitor: competitorMin == null || fit <= 0 ? null : fit > competitorMin,
+    supplyUp: p.supplyUp ?? null,
+  };
+}
+
+/** Review a list and sort: supply-up first, warn before suggest, lowest margin. */
+export function buildPriceReview(
+  products: PriceReviewInput[],
+  s: PriceReviewSettings = DEFAULT_PRICE_REVIEW_SETTINGS,
+  rates?: MarginRates,
+): PriceReviewItem[] {
+  const items: PriceReviewItem[] = [];
+  for (const p of products) {
+    const r = reviewProduct(p, s, rates);
+    if (r) items.push(r);
+  }
+  return items.sort((a, b) =>
+    Number(!!b.supplyUp) - Number(!!a.supplyUp)
+    || Number(b.level === 'warn') - Number(a.level === 'warn')
+    || a.marginPct - b.marginPct
+    || a.name.localeCompare(b.name));
+}
+
+export function countPriceReview(items: PriceReviewItem[]): { total: number; warn: number; suggest: number; supplyUp: number } {
+  return {
+    total: items.length,
+    warn: items.filter((i) => i.level === 'warn').length,
+    suggest: items.filter((i) => i.level === 'suggest').length,
+    supplyUp: items.filter((i) => i.supplyUp).length,
+  };
+}

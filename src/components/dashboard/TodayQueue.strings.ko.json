@@ -20,6 +20,11 @@
     "intervention": {
       "label": "상품 작업 개입",
       "hint": "이미지 · 발행 대기"
+    },
+    "priceReview": {
+      "label": "가격 다시 보기",
+      "hint": "마진이 목표보다 낮은 발행 상품 · 맞춤가 제안",
+      "hintWarn": "그중 {warn}건은 마진·건당 이익이 기준 미만이에요"
     }
   },
   "unit": "건",

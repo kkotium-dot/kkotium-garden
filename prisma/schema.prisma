@@ -529,6 +529,13 @@ model StoreSettings {
   // P0-1 (2026-08-20): 셀러 네이버 등급 — 수수료율 계산의 단일 근거.
   // 미설정 시 '영세' (1인 영세 셀러 기본값, naver-fee-rates-2026.ts와 동기)
   sellerGrade           String   @default("영세") @map("seller_grade")
+  // PRICE-REVIEW (2026-12-13): '가격 다시 보기' thresholds (hybrid, 대표 확정 12-12).
+  // warn = margin < marginFloorPct OR profit per order < minProfitPerOrder;
+  // suggest = margin < marginTargetPct; fit price meets target % AND min profit.
+  // Migration: supabase/migrations/20261213090000_price_review_settings.sql (ADD only).
+  marginFloorPct        Float    @default(15) @map("margin_floor_pct")
+  marginTargetPct       Float    @default(30) @map("margin_target_pct")
+  minProfitPerOrder     Int      @default(1500) @map("min_profit_per_order")
   // P0-4 (2026-08-20): 운영자가 직접 추가하는 소싱 씨앗 키워드(string[]) — 아직
   // 취급 상품이 없는 신규 취급군도 포함할 수 있게. 기본값은 빈 배열이며, 비어
   // 있으면 Product 테이블에서 파생한 씨앗으로 폴백한다(seed-keywords.ts).

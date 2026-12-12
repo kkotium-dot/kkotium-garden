@@ -1,0 +1,23 @@
+{
+  "back": "← 목록",
+  "title": "가격 다시 보기",
+  "subtitle": "마진이 목표보다 낮은 발행 상품이에요. 맞춤가는 제안일 뿐, 스토어 가격은 자동으로 바뀌지 않아요.",
+  "rule": "경고: 마진 {floor}% 미만 또는 건당 이익 {minProfit}원 미만 · 제안: 마진 {target}% 미만 · 맞춤가 = 마진 {target}%와 건당 이익 {minProfit}원을 함께 맞추는 최소가(100원 올림)",
+  "refresh": "새로고침",
+  "loading": "불러오는 중…",
+  "error": "불러오지 못했어요",
+  "empty": "다시 볼 가격이 없어요. 모든 발행 상품이 목표 마진을 넘었어요.",
+  "counts": { "total": "전체 {n}", "warn": "경고 {n}", "suggest": "제안 {n}", "supplyUp": "공급가 인상 {n}" },
+  "col": { "product": "상품", "now": "지금가", "margin": "마진", "fit": "맞춤가", "competitor": "경쟁 최저가", "action": "" },
+  "level": { "warn": "경고", "suggest": "제안" },
+  "reason": { "marginFloor": "마진 기준 미만", "minProfit": "건당 이익 부족", "marginTarget": "목표 마진 미만" },
+  "profit": "건당 {n}원",
+  "fitDetail": "마진 {m}% · 건당 {p}원",
+  "unreachable": "계산 불가",
+  "noCompetitor": "—",
+  "aboveCompetitor": "맞춤가가 경쟁 최저가보다 높아요",
+  "belowCompetitor": "경쟁 최저가 이하",
+  "supplyUp": "공급가 +{pct}%",
+  "edit": "씨앗심기에서 수정",
+  "shippingNote": "마진은 등급 수수료와 배송비 부담 주체를 반영한 값이에요(구매자 부담 배송비는 순비용만)."
+}

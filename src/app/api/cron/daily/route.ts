@@ -21,6 +21,7 @@ import { scoreProduct, computeOpsDigestSignals, computeRecommendation } from '@/
 import { withCronLogging } from '@/lib/cron/with-logging';
 import { runStockOutAlertCheck } from '@/lib/cron/stock-alert-check';
 import { runDailyNaverImport } from '@/lib/products/import-naver';
+import { loadPriceReview } from '@/lib/products/price-review.server';
 
 export const dynamic = 'force-dynamic';
 // #333 후속 — 8단계 순차 실행(외부 API 다수)이 Hobby 기본 10초를 초과해
@@ -192,6 +193,15 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
       results.opsDigest = opsDigest;
     } catch (e) {
       results.opsDigest = { error: e instanceof Error ? e.message.slice(0, 100) : String(e) };
+    }
+
+    // PRICE-REVIEW (2026-12-13): '가격 다시 보기' counts only — app DB reads,
+    // no Discord send, no external call, no price change (#409).
+    try {
+      const { counts } = await loadPriceReview();
+      results.priceReview = counts;
+    } catch (e) {
+      results.priceReview = { error: e instanceof Error ? e.message.slice(0, 100) : String(e) };
     }
 
     // ── 3. Daily recommendation 데이터 산출 (KKOTTI_RECOMMEND 채널 발송 제거) ──
