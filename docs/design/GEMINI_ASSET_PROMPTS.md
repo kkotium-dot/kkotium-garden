@@ -26,9 +26,9 @@ Using the attached garden illustration as the style reference, draw ONE [object]
 |---|---|---|---|
 | ground_grass.jpg | 위에서 본 잔디(가장자리 풀결 보이면 더 좋음) | 정원 섬 윗면 | 1 |
 | ground_soil.jpg | 흙·뿌리 단면 | 정원 섬 옆면 | 1 |
-| ground_path.jpg | 돌길·자갈 | 십자 길·분수 광장 | 2 |
-| obj_gate_wall.png | 대문+벽+등나무+우편함 | Garden Gate·Post Box | 교체 시 |
-| obj_willow.png / obj_hive.png / obj_greenhouse.png / obj_cottage.png / obj_cart.png / obj_bathtub.png / obj_fountain.png / obj_sprout_bed.png / obj_revival_bed.png | 정원 오브젝트(지금은 대표님 일러스트 추출본 사용 중) | 정원 섬 | 교체 시 |
+| ground_path.jpg | 돌길·자갈 | 곡선 길·분수 광장 | 2 |
+| obj_gatekeeper_wall.png | 대문+벽+등나무+하트 우편함 | Gatekeeper·Love Letters | 교체 시 |
+| obj_wishing_willow.png / obj_honey_pantry.png / obj_seed_atelier.png / obj_neighbor_cottage.png / obj_picnic_cart.png / obj_petal_spa.png / obj_trend_fountain.png / obj_bloom_bed.png / obj_flower_clinic.png | 정원 오브젝트 9종(지금은 대표님 일러스트 추출본 사용 중) | 정원 | 교체 시 |
 | char_kkotti_garden.png | 꼬띠 정원 모드(모자 X) | 빈 화면·안내 말풍선 | 2 |
 | char_kkotti_hunt.png | 꼬띠 사냥 모드(카우걸 모자) | 꽃나들이 | 3 |
 | char_kkokk.png | 꼬끄 단독 | 로딩·주문 | 3 |

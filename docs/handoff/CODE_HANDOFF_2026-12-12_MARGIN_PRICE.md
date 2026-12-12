@@ -25,3 +25,13 @@
   - 제안(분홍): 마진 < 30%
   - 맞춤가 = 마진 30%와 건당 이익 1,500원을 동시에 만족하는 최소가(100원 올림)
 - StoreSettings: marginFloorPct=15, marginTargetPct=30, minProfitPerOrder=1500 (추가만)
+
+## 5. MARGIN-FIX-2 (2026-12-13 02:20, 긴급) — 즉시할인 반영
+- 실측: 계산 대상 201건 중 191건이 instant_discount(원) 보유. 실결제액은 할인 후 금액(getOrderDetails totalPaymentAmount = 할인 후 상품 결제액, Code 실측 12-13).
+- 그런데 storedMarginPct·price-review·recalc는 salePrice(할인 전)로 계산 → 저장 마진 평균 52.4% vs 할인 반영 추정 37.3%. 할인 반영 시 15% 미만 7건·30% 미만 33건·건당 1,500원 미만 32건·적자 1건(현재 화면은 1·7·?).
+- 같은 상품이 화면마다 다름(접이식 트렁크정리): 목록 54.0% / 꿀통지수 44.4% / 마진 어드바이저 48.6% / 계산기 41.9%.
+- 할 일: product-margin.ts 단일 규칙의 판매가 = salePrice − instant_discount(원, import-naver.ts:144 주석 #4와 동일 기준). 호출처 전부(저장·poller·크롤 일괄·계산기·꿀통지수·마진 어드바이저·price-review·recalc) 같은 함수로. 마진 어드바이저의 '반품5% 포함'이 왜 계산기보다 높은지 확인해 한 숫자로 정리.
+- recalc dry-run 결과를 CODE_RESULT에 첨부 → Desktop이 대표님 GO 후 실행.
+## 6. SFS-1 / SFS-2 (Desktop 결정)
+- SFS-1 = A: 새 상품 폼 state 초기값만 '유료 3,000'(KKOTIUM_DEFAULTS는 엑셀용이라 그대로). 근거: 스토어 상품 201건 전부 paid.
+- SFS-2 = 예: 폼에서 바꾼 배송비 유형을 shipping_fee_type으로 저장.
