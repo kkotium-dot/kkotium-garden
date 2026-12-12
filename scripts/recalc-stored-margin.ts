@@ -1,0 +1,178 @@
+// scripts/recalc-stored-margin.ts
+// ============================================================================
+// AD (2026-12-12, D-MARGIN-1) — recompute the stored Product.margin (%) with
+// the single rule after AB: storedMarginPct(supplierPrice, salePrice,
+// shippingFee, seller-grade fee incl. VAT). Before AB the stored margin used a
+// fixed 5.8% fee; AB applies the new rule only to rows edited since, so older
+// rows still carry the old value.
+//
+// Scope: rows with supplierPrice > 0 and salePrice > 0 (the rule returns 0
+// otherwise; rows with no supplier price are listed as a count only, never
+// changed here). App DB only — nothing is sent to any store (#409).
+//
+// MODES:
+//   (default)                 dry-run: counts, change distribution, top 10, NO writes
+//   --go --confirm            write a backup JSON first, then update changed rows
+//                             (each update is guarded by the old margin value, so
+//                             a row edited meanwhile is skipped, not overwritten)
+//   --restore <file> --confirm  put the margins from a backup JSON back (same guard)
+//
+// Run from the repo root (reads .env / .env.local there):
+//   npx tsx scripts/recalc-stored-margin.ts
+//   npx tsx scripts/recalc-stored-margin.ts --go --confirm
+//   npx tsx scripts/recalc-stored-margin.ts --restore backups/recalc-stored-margin-<ts>.json.backup --confirm
+// Backups go to ./backups/ (*.backup is gitignored).
+// ============================================================================
+
+import { loadEnvConfig } from '@next/env';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { join } from 'path';
+
+loadEnvConfig(process.cwd(), true);
+
+interface Row {
+  id: string;
+  name: string;
+  status: string;
+  published: boolean;
+  salePrice: number;
+  supplierPrice: number;
+  shippingFee: number;
+  before: number;
+  after: number;
+  delta: number;
+}
+
+interface BackupFile {
+  script: 'recalc-stored-margin';
+  createdAt: string;
+  feeRate: number;
+  sellerGrade: string;
+  rows: Array<{ id: string; name: string; before: number; after: number }>;
+}
+
+const BUCKETS: Array<{ label: string; test: (d: number) => boolean }> = [
+  { label: '-2%p 이하', test: (d) => d <= -2 },
+  { label: '-2~0%p', test: (d) => d > -2 && d < 0 },
+  { label: '0 (변화 없음)', test: (d) => d === 0 },
+  { label: '0~+2%p', test: (d) => d > 0 && d < 2 },
+  { label: '+2%p 이상', test: (d) => d >= 2 },
+];
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const krw = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+
+async function main() {
+  const args = process.argv.slice(2);
+  const confirm = args.includes('--confirm');
+  const apply = args.includes('--go') && confirm;
+  const restoreIdx = args.indexOf('--restore');
+  const restoreFile = restoreIdx >= 0 ? args[restoreIdx + 1] : null;
+
+  const { prisma } = await import('../src/lib/prisma');
+
+  if (restoreFile) {
+    if (!confirm) throw new Error('--restore needs --confirm');
+    const backup = JSON.parse(readFileSync(restoreFile, 'utf-8')) as BackupFile;
+    if (backup.script !== 'recalc-stored-margin') throw new Error('not a recalc-stored-margin backup');
+    let restored = 0;
+    let skipped = 0;
+    for (const r of backup.rows) {
+      const res = await prisma.product.updateMany({ where: { id: r.id, margin: r.after }, data: { margin: r.before } });
+      if (res.count > 0) restored += res.count; else skipped += 1;
+    }
+    console.log(`[recalc-stored-margin] RESTORE ${restoreFile}: restored ${restored}, skipped ${skipped} (edited since)`);
+    await prisma.$disconnect();
+    return;
+  }
+
+  const { storedMarginPct } = await import('../src/lib/products/product-margin');
+  const { getSellerGrade } = await import('../src/lib/seller-grade.server');
+  const { getFeeRateByGrade } = await import('../src/lib/naver-fee-rates-2026');
+
+  const grade = await getSellerGrade();
+  const feeRate = getFeeRateByGrade(grade);
+  console.log(`[recalc-stored-margin] mode = ${apply ? 'APPLY' : 'dry-run'} · 등급 ${grade} · 수수료 ${(feeRate * 100).toFixed(3)}% (부가세 포함)`);
+
+  const all = await prisma.product.findMany({
+    select: { id: true, name: true, status: true, naverProductId: true, salePrice: true, supplierPrice: true, shippingFee: true, margin: true },
+  });
+  const noSupply = all.filter((p) => !(p.supplierPrice > 0) || !(p.salePrice > 0));
+  const noSupplyNonZero = noSupply.filter((p) => (p.margin ?? 0) !== 0).length;
+
+  const rows: Row[] = all
+    .filter((p) => p.supplierPrice > 0 && p.salePrice > 0)
+    .map((p) => {
+      const before = Number(p.margin) || 0;
+      const after = storedMarginPct(p.supplierPrice, p.salePrice, p.shippingFee, feeRate);
+      return {
+        id: p.id,
+        name: p.name,
+        status: p.status,
+        published: !!p.naverProductId,
+        salePrice: p.salePrice,
+        supplierPrice: p.supplierPrice,
+        shippingFee: p.shippingFee,
+        before,
+        after,
+        delta: round1(after - before),
+      };
+    });
+  const changed = rows.filter((r) => r.before !== r.after);
+
+  console.log(`\n전체 상품 ${all.length} · 계산 대상(공급가·판매가 있음) ${rows.length} · 바뀔 상품 ${changed.length} (발행 ${changed.filter((r) => r.published).length} / 미발행 ${changed.filter((r) => !r.published).length})`);
+  console.log(`공급가 또는 판매가 없음 ${noSupply.length} (그중 저장 마진이 0이 아닌 것 ${noSupplyNonZero} — 이 스크립트는 건드리지 않음)`);
+
+  console.log('\n마진 변화 분포 (이후 − 이전, 계산 대상 전체)');
+  for (const b of BUCKETS) {
+    const n = rows.filter((r) => b.test(r.delta)).length;
+    console.log(`  ${b.label.padEnd(12)} ${String(n).padStart(4)}`);
+  }
+  if (rows.length > 0) {
+    const avg = rows.reduce((s, r) => s + r.delta, 0) / rows.length;
+    console.log(`  평균 변화 ${round1(avg)}%p`);
+  }
+
+  console.log('\n변화 큰 상위 10개');
+  const top = [...changed].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.name.localeCompare(b.name)).slice(0, 10);
+  for (const r of top) {
+    console.log(`  ${r.delta > 0 ? '+' : ''}${r.delta}%p  ${round1(r.before)}% → ${r.after}%  판매가 ${krw(r.salePrice)} · 공급가 ${krw(r.supplierPrice)} · 배송 ${krw(r.shippingFee)}  ${r.published ? '[발행]' : '[미발행]'} ${r.name.slice(0, 40)}`);
+  }
+
+  if (!apply) {
+    console.log('\ndry-run: 아무것도 바꾸지 않았습니다. 적용은 --go --confirm (대표님 GO 후).');
+    await prisma.$disconnect();
+    return;
+  }
+
+  // Backup first: nothing is written until the file is on disk.
+  const dir = join(process.cwd(), 'backups');
+  mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const file = join(dir, `recalc-stored-margin-${stamp}.json.backup`);
+  const backup: BackupFile = {
+    script: 'recalc-stored-margin',
+    createdAt: new Date().toISOString(),
+    feeRate,
+    sellerGrade: grade,
+    rows: changed.map((r) => ({ id: r.id, name: r.name, before: r.before, after: r.after })),
+  };
+  writeFileSync(file, JSON.stringify(backup, null, 2), 'utf-8');
+  console.log(`\n백업 저장: ${file} (${backup.rows.length}행)`);
+
+  let updated = 0;
+  let skipped = 0;
+  for (const r of changed) {
+    // Guard on the value we read: a row edited since the read keeps its edit.
+    const res = await prisma.product.updateMany({ where: { id: r.id, margin: r.before }, data: { margin: r.after } });
+    if (res.count > 0) updated += res.count; else skipped += 1;
+  }
+  console.log(`APPLY 완료: 갱신 ${updated} · 건너뜀 ${skipped} (읽은 뒤 수정된 상품)`);
+  console.log(`되돌리기: npx tsx scripts/recalc-stored-margin.ts --restore ${file} --confirm`);
+  await prisma.$disconnect();
+}
+
+main().catch((e) => {
+  console.error('[recalc-stored-margin] failed:', e instanceof Error ? e.message : e);
+  process.exit(1);
+});
