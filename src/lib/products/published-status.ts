@@ -3,8 +3,10 @@
 // X (2026-12-12): one rule for the app status (Product.status) of a published
 // product: it follows the store status (naver_status_type).
 //   SALE -> ACTIVE · OUTOFSTOCK -> OUT_OF_STOCK · SUSPENSION -> INACTIVE
-// Other store states (CLOSE, PROHIBITION, WAIT, DELETED orphan mark, ...) do
-// not decide an app status here: the row is left as it is.
+//   PROHIBITION -> INACTIVE (AA 2026-12-12, D-STATUS-1: 판매금지 is not on sale;
+//   the '판매금지' chip still reads naver_status_type)
+// Other store states (CLOSE, WAIT, DELETED orphan mark, ...) do not decide an
+// app status here: the row is left as it is.
 //
 // Why: a published listing could keep status DRAFT (12-12: LED 차량용가습기,
 // 11431754363) and showed up as "작성중" in 꽃밭 돌보기. Writers used three
@@ -21,6 +23,7 @@ const APP_STATUS_BY_NAVER: Record<string, string> = {
   SALE: 'ACTIVE',
   OUTOFSTOCK: 'OUT_OF_STOCK',
   SUSPENSION: 'INACTIVE',
+  PROHIBITION: 'INACTIVE',
 };
 
 /** App status a published product should have for this store status; null = no rule. */
