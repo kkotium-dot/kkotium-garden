@@ -2,6 +2,7 @@
 // B-3: Fetch real-time status of Naver-registered products and detect mismatches
 // Returns: { products: [{ id, naverProductId, naverStatus, localStatus, mismatch }] }
 
+import { appStatusFromNaver } from '@/lib/products/published-status';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { naverRequest } from '@/lib/naver/api-client';
@@ -66,11 +67,14 @@ export async function GET() {
             : null,
         });
 
-        // Auto-fix: if naver says SUSPENSION/OUTOFSTOCK but local is ACTIVE → update local
-        if (mismatch && !naverIsActive && localIsActive) {
-          await (prisma as any).product.update({
+        // X (2026-12-12): align the app status (and stored store status) to
+        // the store with the shared rule, in both directions (a published
+        // DRAFT on SALE becomes ACTIVE too). App DB only (#409).
+        const target = appStatusFromNaver(naverStatusType);
+        if (target && target !== p.status) {
+          await prisma.product.update({
             where: { id: p.id },
-            data:  { status: naverStatusType === 'OUTOFSTOCK' ? 'OUT_OF_STOCK' : 'INACTIVE' },
+            data:  { status: target, naver_status_type: naverStatusType },
           }).catch(() => null);
         }
 

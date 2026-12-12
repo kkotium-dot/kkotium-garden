@@ -27,6 +27,7 @@
 // prefer = 'app' (default): the original behaviour described above.
 // ============================================================================
 
+import { appStatusFromNaver } from '@/lib/products/published-status';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -81,8 +82,11 @@ export async function POST(request: NextRequest) {
       const parsedDraftCode = parseSellerManagementCode(draft.sku);
       const draftCode = draft.supplier_product_code ?? parsedDraftCode.supplierProductCode;
       const draftPlatform = draft.supplier_platform_code ?? (draftCode ? parsedDraftCode.platform : null);
+      const shellStatus = appStatusFromNaver(shell.naver_status_type);
       const shellUpdate: Prisma.ProductUpdateInput = {
         origin_kind: ORIGIN_KIND_HYBRID,
+        // X (2026-12-12): keep the kept listing's app status in step with the store.
+        ...(shellStatus && shellStatus !== shell.status ? { status: shellStatus } : {}),
         // The draft records where the operator actually sourced the item, so it
         // wins over the import-time guess for supplier fields.
         ...(draftHasRealSupplier ? { supplier: { connect: { id: draft.supplierId } } } : {}),
@@ -113,7 +117,8 @@ export async function POST(request: NextRequest) {
     const draftUpdate: Prisma.ProductUpdateInput = {
       naverProductId: shell.naverProductId,
       naver_status_type: shell.naver_status_type,
-      status: shell.status,
+      // X (2026-12-12): app status follows the store status (published-status.ts).
+      status: appStatusFromNaver(shell.naver_status_type) ?? shell.status,
       origin_kind: ORIGIN_KIND_HYBRID,
       ...(draft.customer_benefit == null && shell.customer_benefit != null
         ? { customer_benefit: shell.customer_benefit as Prisma.InputJsonValue }

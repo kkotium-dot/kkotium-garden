@@ -59,7 +59,7 @@ interface BulkRow {
   id: string; url: string;
   status: 'pending' | 'success' | 'error';
   name?: string; supplierPrice?: number;
-  images?: string[]; options?: CrawledOption[]; description?: string; error?: string;
+  images?: string[]; options?: CrawledOption[]; description?: string; error?: string; errorDetail?: string;
   editedPrice?: number; editedName?: string; excluded?: boolean;
   // Extended fields from OpenAPI
   productNo?: string;
@@ -247,6 +247,10 @@ function CrawlPageInner() {
   const [sSaving, setSSaving]     = useState(false);
   const [sResult, setSResult]     = useState<SingleResult | null>(null);
   const [sError, setSError]       = useState('');
+  // V (2026-12-12): supplier failure detail (folded) and whether a retry makes sense.
+  const [sErrorDetail, setSErrorDetail] = useState('');
+  const [sErrorRetry, setSErrorRetry]   = useState(false);
+  const [sRetrying, setSRetrying]       = useState(false);
   const [sSuccess, setSSuccess]   = useState('');
   const [sessionWarning, setSessionWarning] = useState<string | null>(null);
   // SEED-SAVE C-3 Step 4 — re-crawl duplicate guard (non-blocking notice).
@@ -320,13 +324,24 @@ function CrawlPageInner() {
       ? `https://domeme.domeggook.com/s/${sUrl.trim()}`
       : sUrl.trim();
     if (!resolvedUrl) { setSError('URL 또는 상품번호를 입력해주세요'); return; }
-    setSLoading(true); setSError(''); setSResult(null); setSSuccess(''); setDupWarn(null);
+    setSLoading(true); setSError(''); setSErrorDetail(''); setSErrorRetry(false); setSResult(null); setSSuccess(''); setDupWarn(null);
     try {
-      const res  = await fetch('/api/crawler/domemae', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: resolvedUrl }),
-      });
-      const data = await res.json();
+      const callCrawl = async () => {
+        const res = await fetch('/api/crawler/domemae', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: resolvedUrl }),
+        });
+        return res.json();
+      };
+      let data = await callCrawl();
+      // V (2026-12-12): OwnerClan answers slowly and unevenly; one automatic
+      // retry after 3s before telling the operator.
+      if (!data.success && data.platform === 'OWC' && data.retriable) {
+        setSRetrying(true);
+        await new Promise((r) => setTimeout(r, 3000));
+        data = await callCrawl();
+        setSRetrying(false);
+      }
       if (data.success && data.data) {
         setSResult(data.data);
         setSessionWarning(data.sessionWarning || null);
@@ -355,9 +370,13 @@ function CrawlPageInner() {
         }
         // Trigger category suggestion in background
         fetchCatSuggestions(data.data.name);
-      } else { setSError(data.error || '크롤링 실패'); }
+      } else {
+        setSError(data.error || '크롤링 실패');
+        setSErrorDetail(typeof data.errorDetail === 'string' ? data.errorDetail : '');
+        setSErrorRetry(!!data.retriable);
+      }
     } catch (e: unknown) { setSError(e instanceof Error ? e.message : '오류 발생'); }
-    finally { setSLoading(false); }
+    finally { setSLoading(false); setSRetrying(false); }
   };
 
   const handleGoToRegister = async () => {
@@ -508,6 +527,7 @@ function CrawlPageInner() {
             name: msg.name, supplierPrice: msg.supplierPrice,
             images: msg.images, options: msg.options, description: msg.description,
             error: msg.error,
+            errorDetail: msg.errorDetail,
             editedPrice: msg.supplierPrice ?? 0,
             editedName: msg.name ?? '',
             excluded: false,
@@ -792,7 +812,7 @@ function CrawlPageInner() {
                   />
                 </div>
                 <button onClick={handleSingleCrawl} disabled={sLoading} style={{ display:'flex', alignItems:'center', gap:6, padding:'13px 22px', background: sLoading ? '#F8DCE5' : '#F63B28', color: sLoading ? '#B0A0A8' : '#fff', fontSize:14, fontWeight:900, borderRadius:12, border:'none', cursor: sLoading ? 'not-allowed':'pointer', whiteSpace:'nowrap' }}>
-                  {sLoading ? <><RefreshCw size={14} className="animate-spin" /> 불러오는 중...</> : <><Search size={14} /> 불러오기</>}
+                  {sLoading ? <><RefreshCw size={14} className="animate-spin" /> {sRetrying ? '한 번 더 불러오는 중...' : '불러오는 중...'}</> : <><Search size={14} /> 불러오기</>}
                 </button>
               </div>
               {sessionWarning && (
@@ -809,7 +829,25 @@ function CrawlPageInner() {
               <a href={`/products/new?edit=${dupWarn.productId}`} style={{ marginLeft:'auto', fontSize:12, fontWeight:700, color:'#F63B28', textDecoration:'none', whiteSpace:'nowrap' }}>창고에서 열기 →</a>
             </div>
           )}
-          {sError && <div style={{ marginTop: 10, padding:'9px 12px', background:'#fff0ef', border:'1px solid #ffd6d3', borderRadius:10, fontSize:13, color:'#b91c1c' }}>{sError}</div>}
+          {sError && (
+            <div style={{ marginTop: 10, padding:'9px 12px', background:'#fff0ef', border:'1px solid #ffd6d3', borderRadius:10, fontSize:13, color:'#b91c1c' }}>
+              <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+                <span style={{ flex:1, minWidth:0 }}>{sError}</span>
+                {sErrorRetry && (
+                  <button onClick={handleSingleCrawl} disabled={sLoading}
+                    style={{ display:'inline-flex', alignItems:'center', gap:4, padding:'5px 10px', fontSize:12, fontWeight:800, color:'#fff', background: sLoading ? '#F8DCE5' : '#b91c1c', border:'none', borderRadius:8, cursor: sLoading ? 'not-allowed' : 'pointer', whiteSpace:'nowrap' }}>
+                    <RefreshCw size={12} /> 다시 불러오기
+                  </button>
+                )}
+              </div>
+              {sErrorDetail && (
+                <details style={{ marginTop:6 }}>
+                  <summary style={{ fontSize:11, color:'#9f1239', cursor:'pointer' }}>기술 사유 보기</summary>
+                  <div style={{ marginTop:4, fontSize:11, color:'#6b7280', wordBreak:'break-all', fontFamily:'monospace' }}>{sErrorDetail}</div>
+                </details>
+              )}
+            </div>
+          )}
               {sSuccess && <div style={{ marginTop: 10, padding:'9px 12px', background:'#f0fdf4', border:'1px solid #86efac', borderRadius:10, fontSize:13, color:'#15803d', display:'flex', alignItems:'center', gap:6 }}><CheckCircle size={13}/>{sSuccess}</div>}
             </div>
 
@@ -1456,7 +1494,7 @@ function CrawlPageInner() {
                     if (r.status === 'error') return (
                       <div key={r.id} style={{ background:'#FFF8F8', border:'1.5px solid #fecaca', borderRadius:14, padding:'12px 16px', display:'flex', alignItems:'center', gap:10, opacity:0.7 }}>
                         <AlertCircle size={14} color="#b91c1c" style={{ flexShrink:0 }}/>
-                        <span style={{ fontSize:12, color:'#b91c1c', flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.error || r.url}</span>
+                        <span title={r.errorDetail || undefined} style={{ fontSize:12, color:'#b91c1c', flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.error || r.url}</span>
                         <span style={{ fontSize:10, color:'#ccc', flexShrink:0 }}>{r.url.slice(-20)}</span>
                       </div>
                     );

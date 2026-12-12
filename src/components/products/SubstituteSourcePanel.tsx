@@ -21,6 +21,7 @@ import {
   X, Loader2, ExternalLink, AlertTriangle, CheckCircle, Search, ArrowRight,
   Package, ShieldAlert, RefreshCw, ListChecks,
 } from 'lucide-react';
+import { sourceErrorCopy } from '@/lib/sources/source-error-copy';
 
 interface Candidate {
   platform: string;
@@ -279,15 +280,27 @@ export default function SubstituteSourcePanel({ product, onClose, onApplied }: {
                           <Loader2 size={11} className="animate-spin" />{name}에서{code === 'OWC' ? '도' : ''} 찾는 중이에요{code === 'OWC' ? ' (최대 35초)' : ''}
                         </p>
                       );
-                      if (r.error) return (
-                        <p key={code} className="text-[11px] text-amber-700 flex items-center gap-1.5" title={r.error}>
-                          <AlertTriangle size={11} />{name} 응답 지연 · 그쪽 후보는 빠졌어요
-                          <button onClick={() => void loadPlatform(code)} disabled={busy}
-                            className="font-extrabold underline inline-flex items-center gap-0.5">
-                            <RefreshCw size={10} />다시 찾기
-                          </button>
-                        </p>
-                      );
+                      // V (2026-12-12): plain copy + retry; the raw reason stays folded.
+                      if (r.error) {
+                        const copy = sourceErrorCopy(code, r.error);
+                        return (
+                          <div key={code} className="text-[11px] text-amber-700">
+                            <p className="flex items-center gap-1.5 flex-wrap">
+                              <AlertTriangle size={11} className="shrink-0" />{copy.message} 그쪽 후보는 빠졌어요.
+                              <button onClick={() => void loadPlatform(code)} disabled={busy}
+                                className="font-extrabold underline inline-flex items-center gap-0.5">
+                                <RefreshCw size={10} />다시 불러오기
+                              </button>
+                            </p>
+                            {copy.detail && (
+                              <details className="mt-0.5 ml-4">
+                                <summary className="cursor-pointer text-gray-400">기술 사유 보기</summary>
+                                <p className="mt-0.5 font-mono text-[10px] text-gray-500 break-all">{copy.detail}</p>
+                              </details>
+                            )}
+                          </div>
+                        );
+                      }
                       return null;
                     })}
                   </div>

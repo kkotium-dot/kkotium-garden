@@ -330,6 +330,22 @@ export function redactSecrets(text: string): string {
 }
 
 /**
+ * U (2026-12-12): failure reason as stored on inventory_snapshots.error_reason.
+ * Prefixed with the platform, secrets and token fingerprints removed
+ * (`tok=<fp>(fresh)` from the OwnerClan instrumentation), capped short.
+ * Returns null when there is no reason.
+ */
+export function storableErrorReason(platformCode: string, reason: string | null | undefined, max = 200): string | null {
+  if (!reason) return null;
+  const clean = redactSecrets(reason)
+    .replace(/\/?tok=[^\s\]]*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return null;
+  return `[${platformCode}] ${clean}`.slice(0, max);
+}
+
+/**
  * Helper for stub adapters: throws a NotImplementedError.
  * Use this in adapter methods that are scaffolded but not yet wired up.
  */

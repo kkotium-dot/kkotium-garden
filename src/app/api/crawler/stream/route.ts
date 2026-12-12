@@ -8,6 +8,7 @@ import { parseOptions } from '@/lib/sources/domemae-adapter';
 import { ownerClanAdapter } from '@/lib/sources/ownerclan-adapter';
 import { describeSourceError } from '@/lib/sources/source-adapter';
 import { resolveSourceInput, resolveFailureMessage } from '@/lib/sources/url-resolver';
+import { sourceErrorCopy } from '@/lib/sources/source-error-copy';
 
 // Bulk batch crawler using Domeggook OpenAPI (getItemView ver=4.5)
 // Replaces the old HTML/cheerio scraper entirely
@@ -194,7 +195,14 @@ export async function GET(request: NextRequest): Promise<Response> {
                 )
               `.catch((e) => console.error('[crawl-log-insert]', e));
             } catch (e: unknown) {
-              send({ type: 'result', url, status: 'error', error: e instanceof Error ? describeSourceError(e, 300) : '오류' });
+              const raw = e instanceof Error ? describeSourceError(e, 300) : '오류';
+              // V (2026-12-12): OwnerClan failures get plain copy; raw reason kept as errorDetail.
+              if (resolved.platform === 'OWC') {
+                const copy = sourceErrorCopy('OWC', raw);
+                send({ type: 'result', url, status: 'error', error: copy.message, errorDetail: copy.detail });
+              } else {
+                send({ type: 'result', url, status: 'error', error: raw });
+              }
               await prisma.$executeRaw`INSERT INTO crawl_logs (id, url, name, supplier_price, images, options, status, source, error_msg) VALUES (gen_random_uuid(), ${url}, '', 0, '[]'::jsonb, '[]'::jsonb, 'error', 'bulk', ${String(e)})`.catch((er) => console.error('[crawl-log-insert-err]', er));
             }
             done++;

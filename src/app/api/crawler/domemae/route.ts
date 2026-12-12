@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { getAdapter } from '@/lib/sources';
 import { UNASSIGNED_SUPPLIER } from '@/lib/products/seller-code-parse';
 import { resolveSourceInput, resolveFailureMessage } from '@/lib/sources/url-resolver';
-import { SourceAdapterError } from '@/lib/sources/source-adapter';
+import { SourceAdapterError, describeSourceError } from '@/lib/sources/source-adapter';
+import { sourceErrorCopy } from '@/lib/sources/source-error-copy';
 import { evaluateIntegrity, aggregateLevel } from '@/lib/option-integrity';
 
 // Domeggook OpenAPI-based crawler.
@@ -60,9 +61,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         if (platform === 'OWC') {
           // P: OwnerClan failures (auth / timeout / throttling / bad response)
           // surface the adapter reason; the caller can retry.
+          // V (2026-12-12): plain copy on screen, the technical reason folded.
           console.error('[crawler-api] ownerclan error:', e.message);
+          const copy = sourceErrorCopy('OWC', describeSourceError(e, 300), e.kind);
           return NextResponse.json(
-            { success: false, error: `\uC624\uB108\uD074\uB79C \uC870\uD68C \uC2E4\uD328 (${e.kind}): ${e.message.slice(0, 300)}` },
+            { success: false, error: copy.message, errorDetail: copy.detail, retriable: copy.retriable, platform: 'OWC' },
             { status: e.kind === 'AuthFailed' ? 400 : 502 },
           );
         }

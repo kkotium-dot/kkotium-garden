@@ -11,6 +11,7 @@
 // Naver write 0.
 // ============================================================================
 
+import { appStatusFromNaver, reconcilePublishedStatus } from './published-status';
 import { prisma } from '@/lib/prisma';
 import { getProduct, getChannelProduct, searchProducts } from '@/lib/naver/api-client';
 import { writeLinkFields } from '@/lib/product-link';
@@ -36,14 +37,10 @@ export interface ImportItem {
   channelProductNo?: string | number;
 }
 
-// Map a Naver statusType to the app's Product.status.
+// Map a Naver statusType to the app's Product.status. X (2026-12-12): the
+// rule lives in published-status.ts; unknown store states import as ACTIVE.
 function mapStatus(statusType: string | null | undefined): string {
-  switch (statusType) {
-    case 'SALE':       return 'ACTIVE';
-    case 'OUTOFSTOCK': return 'OUT_OF_STOCK';
-    case 'SUSPENSION': return 'INACTIVE';
-    default:           return 'ACTIVE';
-  }
+  return appStatusFromNaver(statusType) ?? 'ACTIVE';
 }
 
 function pickImageUrl(op: any): string | null {
@@ -422,6 +419,10 @@ export interface DailyImportResult {
   importRemaining: number;
   markedDeleted: number;
   restored: number;
+  /** X: linked products whose store status changed since the last import. */
+  storeStatusUpdated: number;
+  /** X: published products whose app status was aligned to the store status. */
+  appStatusFixed: number;
   orphanSkippedReason: string | null;
   dryRun: boolean;
   /** dryRun only: what would change. */
@@ -441,7 +442,7 @@ export async function runDailyNaverImport(opts: { deadline?: number; dryRun?: bo
     listComplete: listing.complete,
     listReason: listing.reason,
     newFound: 0, imported: 0, linked: 0, failed: [], importRemaining: 0,
-    markedDeleted: 0, restored: 0, orphanSkippedReason: null, dryRun,
+    markedDeleted: 0, restored: 0, storeStatusUpdated: 0, appStatusFixed: 0, orphanSkippedReason: null, dryRun,
   };
   if (listing.statusByOrigin.size === 0) {
     res.orphanSkippedReason = 'store list empty or unreadable';
@@ -463,6 +464,12 @@ export async function runDailyNaverImport(opts: { deadline?: number; dryRun?: bo
     ? appLinked.filter((p) => !listing.statusByOrigin.has(p.naverProductId as string) && p.naver_status_type !== ORPHAN_STATUS)
     : [];
   const toRestore = appLinked.filter((p) => p.naver_status_type === ORPHAN_STATUS && listing.statusByOrigin.has(p.naverProductId as string));
+  // X: store status moved (e.g. SALE -> OUTOFSTOCK) on a linked, non-orphan row.
+  const toRefresh = appLinked.filter((p) => {
+    if (p.naver_status_type === ORPHAN_STATUS) return false;
+    const now = listing.statusByOrigin.get(p.naverProductId as string);
+    return !!now && now !== p.naver_status_type;
+  });
   const orphanCap = Math.max(ORPHAN_MIN_ALLOWED, Math.floor(appLinked.length * ORPHAN_MAX_SHARE));
   if (!listing.complete) res.orphanSkippedReason = `store list incomplete (${listing.reason})`;
   else if (toMark.length > orphanCap) res.orphanSkippedReason = `${toMark.length} orphans exceeds safety cap ${orphanCap}`;
@@ -473,6 +480,8 @@ export async function runDailyNaverImport(opts: { deadline?: number; dryRun?: bo
       toMark: res.orphanSkippedReason ? [] : toMark.map((p) => p.naverProductId as string),
       toRestore: toRestore.map((p) => p.naverProductId as string),
     };
+    res.storeStatusUpdated = toRefresh.length;
+    res.appStatusFixed = (await reconcilePublishedStatus({ dryRun: true })).fixed;
     return res;
   }
 
@@ -506,6 +515,23 @@ export async function runDailyNaverImport(opts: { deadline?: number; dryRun?: bo
     } catch {
       // Per-row best effort; reported via the count.
     }
+  }
+  // X: refresh moved store statuses, then align every published app status
+  // (published-status.ts). App DB only; the store is never written (#409).
+  for (const p of toRefresh) {
+    const status = listing.statusByOrigin.get(p.naverProductId as string);
+    if (!status) continue;
+    try {
+      await prisma.product.update({ where: { id: p.id }, data: { naver_status_type: status } });
+      res.storeStatusUpdated += 1;
+    } catch {
+      // Per-row best effort; reported via the count.
+    }
+  }
+  try {
+    res.appStatusFixed = (await reconcilePublishedStatus()).fixed;
+  } catch (e) {
+    res.failed.push({ no: 'status-align', error: e instanceof Error ? e.message.slice(0, 120) : String(e) });
   }
   return res;
 }
