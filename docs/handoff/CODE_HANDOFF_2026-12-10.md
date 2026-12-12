@@ -255,6 +255,25 @@
 - R에서 '손대지 않음'으로 남긴 33개. 파일마다 import/동적 import/문자열 경로 참조 0건을 grep으로 증명한 목록을 CODE_RESULT에 첨부 → 별도 PR(되돌리기 쉬움). tsc 0 + next build 통과 확인.
 - write set: 해당 33개 파일(삭제만)
 
+## 1-H. 12-12 20시 PR #2 병합(ae5c2ba) + 결정 + 오너클랜 개선 조사
+
+### 병합
+- error_reason 칸 Supabase 적용 → PR #2(U·U+·V·X·W) merge commit ae5c2ba, tsc 0, 스토어 쓰기 추가 없음 → 배포.
+
+### 결정 (Desktop, 대표님 위임 범위)
+- **D-STATUS-1**: 스토어 판매금지(PROHIBITION) → 앱 status INACTIVE로 규칙에 포함(앱 내부 상태만, 스토어 쓰기 없음). 화면의 '판매금지' 칩은 naver_status_type 기준 그대로. → Code AA.
+- **D-OWC-BUDGET**: 다음 2회 재고 점검의 error_reason 분포를 Desktop이 보고 결정(timeout이 매번이면 오너클랜만 stock-alert-pm(오후)으로 분리). 지금은 20초 유지.
+
+### Z. 오너클랜 호출량 자체를 줄이는 구조 — P2 (Desktop 조사 12-12)
+- 오너클랜 공개 문서에 호출 한도 명시 없음(웹 검색), 프로젝트 문서에도 없음 → 한도를 '맞추기'보다 **호출 수를 줄이는 쪽**이 근본책.
+- 근거: 실측 스키마(docs/research/OWNERCLAN_LIVE_SCHEMA_2026-09-09.md:130-132)에 `itemHistories(dateFrom, dateTo, kind, itemKey)`와 `allItems(dateFrom, dateTo, category, vendor, minPrice, maxPrice, sortBy…)`가 있음.
+- 할 일: ① introspection(읽기)으로 ItemHistoryKind·ItemHistory 필드 확인 ② `itemHistories(dateFrom=지난 점검 시각)` 한 번(페이지네이션)으로 '바뀐 상품만' 받아 재고·상태를 갱신하는 변경 피드 방식 시험 — 6개를 매번 각각 조회하는 대신 변경분만 ③ 대체상품 검색은 키워드에 `category`(원 상품 카테고리)·가격 범위를 함께 걸고 first를 20 이하로, 결과는 상품별 24시간 캐시.
+- 결과 문서에 '호출 수 before/after'를 숫자로.
+- write set: src/lib/sources/ownerclan-adapter.ts, src/lib/dome-inventory-poller.ts(오너클랜 분기만)
+
+### AA. PROHIBITION → INACTIVE — P3
+- X의 공용 규칙 함수에 한 줄 추가 + 단위 테스트. 운영 대상 2건은 다음 매일 가져오기에서 자동 보정.
+
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
 |---|---|---|

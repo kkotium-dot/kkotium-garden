@@ -68,6 +68,12 @@
 미진행/막힘: <내용>  |  다음 Code 작업: <ID>
 ```
 
+### 3-A-3. 회신 양식 정착 (12-12 개정)
+- 문제: Code가 진행 보고만 길게 하고 '[Claude Code → 꽃틔움 Desktop]' 블록을 빠뜨림 → 대표님이 무엇을 옮겨야 할지 모름.
+- 해결: 양식을 **CLAUDE.md에 상주**(Code가 매 세션 자동으로 읽음) + Desktop→Code 메시지 끝에 '끝나면 CLAUDE.md 회신 블록 출력' 한 줄을 항상 붙인다.
+- Code는 이제 PR로 올린다(#1·#2). Desktop 병합 절차: SQL 먼저 → PR merge(FF 불가면 merge commit) → tsc → push → 배포 READY → 운영 실측 → 다음 메시지에 'main <해시> 기준'.
+- Desktop 창이 여러 개면 매 턴 시작에 git pull + CURRENT 확인(12-12 중복 처리 사례).
+
 ### 3-B. 인계문서 (트랙 단위, `docs/handoff/`)
 - 지시: `CODE_<트랙>_HANDOFF_<date>.md` (Desktop→Code 배분)
 - 결과: `CODE_<트랙>_RESULT_<date>.md` 또는 `_<date>.md` (Code→Desktop 보고)
