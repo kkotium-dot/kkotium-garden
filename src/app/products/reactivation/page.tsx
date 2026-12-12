@@ -63,10 +63,10 @@ const REASON_META: Record<ReactivationReason, {
 // 디스코드→웹앱 딥링크(DISCORD_TO_WEBAPP_EXPANSION_2026-09-06 §개선1) — 점수급락·
 // 좀비감지·부활후보 알림 모두 이 페이지로 온다. from 값별 배너 문구로 디스코드
 // 요약을 재현(#62 전 알림 공통, products/page.tsx와 동일 패턴).
-const HIGHLIGHT_FROM_BANNER: Record<string, { emoji: string; text: string }> = {
-  score:   { emoji: '📉', text: '점수 급락 알림에서 왔어요 — 사유를 확인하고 SEO를 손봐주세요' },
-  zombie:  { emoji: '🥀', text: '좀비 감지 알림에서 왔어요 — 30일+ 무판매 상품이에요' },
-  revival: { emoji: '🌱', text: '부활 후보 알림에서 왔어요 — 등급 S/A, 되살릴 가치가 있어요' },
+const HIGHLIGHT_FROM_BANNER: Record<string, { text: string }> = {
+  score:   { text: '점수 급락 알림에서 왔어요 — 사유를 확인하고 SEO를 손봐주세요' },
+  zombie:  { text: '좀비 감지 알림에서 왔어요 — 30일+ 무판매 상품이에요' },
+  revival: { text: '부활 후보 알림에서 왔어요 — 등급 S/A, 되살릴 가치가 있어요' },
 };
 
 const GRADE_COLOR: Record<string, { bg: string; color: string }> = {
@@ -333,7 +333,7 @@ function ReactivationPageInner() {
             background: '#FFF1F1', border: '1.5px solid #FFB3CE',
           }}>
             <p style={{ fontSize: 12, fontWeight: 700, color: '#9a3412', margin: 0 }}>
-              {HIGHLIGHT_FROM_BANNER[highlightFrom].emoji} {HIGHLIGHT_FROM_BANNER[highlightFrom].text}
+              {HIGHLIGHT_FROM_BANNER[highlightFrom].text}
             </p>
             <button onClick={() => setHighlightBannerDismissed(true)} aria-label="배너 닫기"
               style={{ padding: 4, borderRadius: 8, border: 'none', background: 'transparent', cursor: 'pointer', flexShrink: 0 }}>

@@ -78,15 +78,15 @@ export default function ProductEditModal({
       const data = await response.json();
 
       if (data.success) {
-        alert('✅ 상품 & Naver SEO 수정 완료!');
+        alert('상품 & Naver SEO 수정 완료!');
         onSuccess();
         onClose();
       } else {
-        alert(`❌ 수정 실패: ${data.error}`);
+        alert(`수정 실패: ${data.error}`);
       }
     } catch (error) {
       console.error('수정 오류:', error);
-      alert('❌ 수정 중 오류 발생');
+      alert('수정 중 오류 발생');
     } finally {
       setIsLoading(false);
     }
@@ -180,7 +180,7 @@ export default function ProductEditModal({
         {/* Naver SEO 섹션 */}
         <div className="mt-6 p-4 border-2 border-blue-200 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-lg text-blue-800">🌟 Naver SEO 최적화</h3>
+            <h3 className="font-bold text-lg text-blue-800">Naver SEO 최적화</h3>
             <button
               type="button"
               onClick={async () => {
@@ -197,7 +197,7 @@ export default function ProductEditModal({
                   if (data.keywords) setFormData(prev => ({ ...prev, naver_keywords: data.keywords.join(', ') }));
                   if (data.titles?.length) setFormData(prev => ({ ...prev, naver_title: data.titles[0].slice(0, 60) }));
                   if (data.description) setFormData(prev => ({ ...prev, seo_description: data.description.slice(0, 150) }));
-                  alert('✨ AI 생성 완료!');
+                  alert('AI 생성 완료!');
                 } catch (e: any) {
                   alert(e.message || 'AI 생성 실패');
                 } finally {
@@ -216,7 +216,7 @@ export default function ProductEditModal({
                   <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   생성 중...
                 </span>
-              ) : '🤖 AI 자동 완성'}
+              ) : 'AI 자동 완성'}
             </button>
           </div>
 
@@ -274,7 +274,7 @@ export default function ProductEditModal({
             className="px-6 py-2 text-white bg-gradient-to-r from-pink-500 to-pink-600 rounded-lg hover:from-pink-600 hover:to-pink-700 disabled:opacity-50"
             disabled={isLoading}
           >
-            {isLoading ? '저장 중...' : '💾 저장하기'}
+            {isLoading ? '저장 중...' : '저장하기'}
           </button>
         </div>
       </form>

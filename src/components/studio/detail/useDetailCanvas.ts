@@ -15,8 +15,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { broadcastProductMutated } from '@/lib/events/product-mutated';
 import { buildDetailPreview, type DetailPreviewSeed } from '@/app/studio/detail-preview-action';
+import { loadStoreDescription, preserveStoreDescription } from '@/app/studio/store-description-action';
 import s from './DetailCanvas.strings.ko.json';
-import { draftFromProduct, draftKey, savePayload, type DetailDraft } from './detail-draft';
+import { descriptionMarkup, draftFromProduct, draftKey, savePayload, type DetailDraft } from './detail-draft';
 
 const PREVIEW_DEBOUNCE_MS = 450;
 
@@ -64,6 +65,9 @@ export interface DetailCanvasState {
   previewLoading: boolean;
   previewError: boolean;
   seed: DetailPreviewSeed | null;
+  /** Q: imported store detail HTML this product had — loaded description if it is
+   *  store HTML, else the copy kept in product_events. null when there is none. */
+  storeHtml: string | null;
 }
 
 export function useDetailCanvas(productId: string | null): DetailCanvasState {
@@ -79,6 +83,7 @@ export function useDetailCanvas(productId: string | null): DetailCanvasState {
   const [previewError, setPreviewError] = useState(false);
   const [seed, setSeed] = useState<DetailPreviewSeed | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [keptStoreHtml, setKeptStoreHtml] = useState<string | null>(null);
   const previewSeq = useRef(0);
 
   useEffect(() => {
@@ -104,6 +109,8 @@ export function useDetailCanvas(productId: string | null): DetailCanvasState {
         setOriginal(d);
         setOriginalAeo(p?.aeo_content ?? null);
         setDraftState(d);
+        const kept = await loadStoreDescription(productId);
+        if (!cancelled) setKeptStoreHtml(kept);
       } catch {
         if (!cancelled) setLoadError(true);
       } finally {
@@ -156,6 +163,13 @@ export function useDetailCanvas(productId: string | null): DetailCanvasState {
     setSaving(true);
     setSaveState('idle');
     try {
+      // Q: replacing imported store HTML -> keep the original first; if it
+      // cannot be kept, do not save (never lose the store detail silently).
+      if (original && descriptionMarkup(original.description) !== 'none' && draft.description !== original.description) {
+        const kept = await preserveStoreDescription(productId, original.description);
+        if (!kept) throw new Error('store detail could not be kept');
+        setKeptStoreHtml((k) => k ?? original.description);
+      }
       const body = savePayload(productId, draft, originalAeo);
       const res = await fetch('/api/products', {
         method: 'PUT',
@@ -178,7 +192,7 @@ export function useDetailCanvas(productId: string | null): DetailCanvasState {
     } finally {
       setSaving(false);
     }
-  }, [productId, draft, dirty, originalAeo]);
+  }, [productId, draft, dirty, originalAeo, original]);
 
   const revert = useCallback(() => {
     if (original) setDraftState(original);
@@ -207,5 +221,6 @@ export function useDetailCanvas(productId: string | null): DetailCanvasState {
     previewLoading,
     previewError,
     seed,
+    storeHtml: original && descriptionMarkup(original.description) !== 'none' ? original.description : keptStoreHtml,
   };
 }

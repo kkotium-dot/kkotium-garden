@@ -42,7 +42,7 @@ export default function BulkActionsBar({
               onClick={() => setShowStatusMenu(!showStatusMenu)}
               className="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition-all font-medium"
             >
-              📊 상태 변경
+              상태 변경
             </button>
 
             {showStatusMenu && (
@@ -87,7 +87,7 @@ export default function BulkActionsBar({
             }}
             className="px-4 py-2 bg-red-500/80 hover:bg-red-600 rounded-lg transition-all font-medium"
           >
-            🗑️ 삭제
+            삭제
           </button>
 
           {/* 선택 해제 */}

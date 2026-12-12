@@ -473,13 +473,15 @@ function CrawlPageInner() {
   const parseBulkUrls = () => bUrlText.split(/[\n,\s]+/).map(u => u.trim()).filter(Boolean).map(u => {
     if (u.startsWith('http') && u.includes('domeggook')) return u;
     if (/^\d{7,10}$/.test(u)) return `https://domeme.domeggook.com/s/${u}`;
+    // P (12-12): OwnerClan item code (W + 6) — resolved server-side.
+    if (/^W[A-Z0-9]{6}$/i.test(u)) return u.toUpperCase();
     return null;
   }).filter(Boolean) as string[];
   const validBulkUrls = parseBulkUrls();
 
   const handleBulkCrawl = useCallback(() => {
     const urls = parseBulkUrls();
-    if (urls.length === 0) { setBError('유효한 도매매 URL이 없습니다'); return; }
+    if (urls.length === 0) { setBError('유효한 도매매 URL이나 오너클랜 상품코드가 없습니다'); return; }
     if (urls.length > 50)  { setBError('최대 50개까지 처리 가능합니다'); return; }
 
     setBError(''); setBRunning(true); setBStep('running');
@@ -778,7 +780,7 @@ function CrawlPageInner() {
                   <input
                     type="text" value={sUrl} onChange={e => setSUrl(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleSingleCrawl()}
-                    placeholder="https://domeme.domeggook.com/s/55884601"
+                    placeholder="도매매 URL·상품번호 또는 오너클랜 상품코드 (예: WFOGZEH)"
                     style={{ width: '100%', paddingLeft: 42, paddingRight: 14, paddingTop: 13, paddingBottom: 13, fontSize: 14, background: '#FFF5F8', border: '1.5px solid #F8DCE5', borderRadius: 12, color: '#1A1A1A', outline: 'none', boxSizing: 'border-box' }}
                     onFocus={e => { e.currentTarget.style.background='#fff'; e.currentTarget.style.borderColor='#FF6B8A'; }}
                     onBlur={e => { e.currentTarget.style.background='#FFF5F8'; e.currentTarget.style.borderColor='#F8DCE5'; }}
@@ -952,7 +954,7 @@ function CrawlPageInner() {
                   )}
                   {!sCatLoading && sCatSuggestions.length > 0 && (
                     sCatNeedsConfirmation ? (
-                      <span style={{ fontSize:10, fontWeight:700, color:'#b91c1c', background:'#fef2f2', border:'1px solid #fca5a5', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>⚠️ 확인 필요(AI 미확신)</span>
+                      <span style={{ fontSize:10, fontWeight:700, color:'#b91c1c', background:'#fef2f2', border:'1px solid #fca5a5', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>확인 필요(AI 미확신)</span>
                     ) : (
                       <span style={{ fontSize:10, color:'#15803d', background:'#f0fdf4', border:'1px solid #86efac', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>자동 선택됨</span>
                     )
@@ -1335,14 +1337,14 @@ function CrawlPageInner() {
                   <span style={{ fontSize:12, color:'#888' }}>— 줄바꿈 구분, 최대 50개</span>
                 </div>
                 <textarea value={bUrlText} onChange={e => setBUrlText(e.target.value)}
-                  placeholder={'https://domeme.domeggook.com/s/12345678\nhttps://domeme.domeggook.com/s/87654321'}
+                  placeholder={'https://domeme.domeggook.com/s/12345678\n87654321\nWFOGZEH (오너클랜 상품코드)'}
                   style={{ width:'100%', height:180, padding:'12px 14px', fontSize:13, lineHeight:1.7, background:'#FFF5F8', border:'1.5px solid #F8DCE5', borderRadius:12, color:'#1A1A1A', resize:'vertical', outline:'none', fontFamily:'monospace', boxSizing:'border-box' }}
                   onFocus={e => { e.currentTarget.style.borderColor='#FF6B8A'; }}
                   onBlur={e => { e.currentTarget.style.borderColor='#F8DCE5'; }}
                 />
                 <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8 }}>
                   <span style={{ fontSize:12, color: validBulkUrls.length>0?'#15803d':'#888' }}>
-                    {validBulkUrls.length > 0 ? `${validBulkUrls.length}개 URL 감지됨` : '도매매 URL을 붙여넣으세요'}
+                    {validBulkUrls.length > 0 ? `${validBulkUrls.length}개 URL 감지됨` : '도매매 URL·상품번호 또는 오너클랜 상품코드를 붙여넣으세요'}
                   </span>
                   {validBulkUrls.length > 50 && <span style={{ fontSize:12, color:'#c2410c', fontWeight:600 }}>초과분 무시됨</span>}
                 </div>
@@ -2288,14 +2290,14 @@ function CrawlPageInner() {
 //     finding. Published products (on the store) cannot be deleted here.
 //   - Orphans = in the app but not on the store:
 //       1) the store deleted the listing (E marks naver_status_type='DELETED')
-//       2) an unpublished draft untouched for ORPHAN_DRAFT_DAYS days
+//       2) O (12-12, D-TIDY-1): an unpublished draft whose supplier code is
+//          gone/ended (now), on sale (45 days) or missing (30 days)
 //     shown as one group with a 'cleanup suggested' badge.
 //   - Delete asks once more (names + reasons, cannot be undone) and goes
 //     through DELETE /api/products/[id] (deletion snapshot + event recorded).
 //   - Link: LinkNaverDialog (draft -> imported store listing, preview first).
 // ════════════════════════════════════════════════════════════════════════════
 
-const ORPHAN_DRAFT_DAYS = 60;
 const NAVER_DELETED = 'DELETED';
 const SHELL_SKU_PREFIX = 'NAVER-';
 
@@ -2311,23 +2313,14 @@ interface TidyProduct {
   mainImage?: string | null;
 }
 
-type TidyKind = 'storeDeleted' | 'staleDraft' | 'draft';
-
-function tidyKindOf(p: TidyProduct, now: number): TidyKind | null {
-  if (p.naverProductId && p.naver_status_type === NAVER_DELETED) return 'storeDeleted';
-  if (p.naverProductId) return null; // on the store — not part of this list
-  const ageDays = (now - new Date(p.updatedAt).getTime()) / 86_400_000;
-  return ageDays >= ORPHAN_DRAFT_DAYS ? 'staleDraft' : 'draft';
-}
-
-const TIDY_REASON: Record<TidyKind, string> = {
-  storeDeleted: '스토어에서 삭제됨',
-  staleDraft: `${ORPHAN_DRAFT_DAYS}일 넘게 손대지 않은 미발행 초안`,
-  draft: '미발행 초안',
-};
+// O (2026-12-12, D-TIDY-1 hybrid): the verdict comes from the server
+// (GET /api/products/tidy -> tidy-suggest.ts): supplier gone/ended -> now,
+// supplier on sale -> 45 days, no supplier code -> 30 days, store-deleted.
+interface TidyVerdictRow { productId: string; kind: string; suggest: boolean; reason: string; ageDays: number; daysLeft: number | null }
 
 function UnpublishedTidyPanel() {
   const [products, setProducts] = useState<TidyProduct[]>([]);
+  const [verdicts, setVerdicts] = useState<Map<string, TidyVerdictRow>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -2339,9 +2332,14 @@ function UnpublishedTidyPanel() {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const d = await fetch('/api/products').then(r => r.json());
+      const [d, t] = await Promise.all([
+        fetch('/api/products').then(r => r.json()),
+        fetch('/api/products/tidy').then(r => r.json()),
+      ]);
       if (!d.success) throw new Error(d.error ?? 'load failed');
+      if (!t.success) throw new Error(t.error ?? 'tidy load failed');
       setProducts(d.products ?? []);
+      setVerdicts(new Map((t.verdicts as TidyVerdictRow[]).map(v => [v.productId, v])));
     } catch (e) {
       setError(e instanceof Error ? e.message : '불러오기 실패');
     } finally {
@@ -2350,12 +2348,12 @@ function UnpublishedTidyPanel() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const now = Date.now();
   const rows = products
-    .map(p => ({ p, kind: tidyKindOf(p, now) }))
-    .filter((r): r is { p: TidyProduct; kind: TidyKind } => r.kind !== null);
-  const orphans = rows.filter(r => r.kind !== 'draft');
-  const drafts = rows.filter(r => r.kind === 'draft');
+    .map(p => ({ p, v: verdicts.get(p.id) }))
+    .filter((r): r is { p: TidyProduct; v: TidyVerdictRow } => !!r.v);
+  const orphans = rows.filter(r => r.v.suggest);
+  // Drafts closest to a suggestion first.
+  const drafts = rows.filter(r => !r.v.suggest).sort((a, b) => (a.v.daysLeft ?? 0) - (b.v.daysLeft ?? 0));
   const shells: LinkShell[] = products
     .filter(p => p.naverProductId && p.sku.startsWith(SHELL_SKU_PREFIX) && p.naver_status_type !== NAVER_DELETED)
     .map(p => ({ id: p.id, name: p.name, sku: p.sku, naverProductId: p.naverProductId as string, naver_status_type: p.naver_status_type }));
@@ -2380,7 +2378,7 @@ function UnpublishedTidyPanel() {
     void load();
   };
 
-  const renderRow = ({ p, kind }: { p: TidyProduct; kind: TidyKind }) => (
+  const renderRow = ({ p, v }: { p: TidyProduct; v: TidyVerdictRow }) => (
     <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: '1px solid #F8DCE5', cursor: 'pointer', background: selected.has(p.id) ? '#FFF5F8' : '#fff' }}>
       <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)} style={{ accentColor: '#F63B28' }} />
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -2390,8 +2388,8 @@ function UnpublishedTidyPanel() {
         </div>
       </div>
       <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, flexShrink: 0,
-        color: kind === 'draft' ? '#6b7280' : '#b45309', background: kind === 'draft' ? '#f3f4f6' : '#fffbeb', border: '1px solid ' + (kind === 'draft' ? '#e5e7eb' : '#fde68a') }}>
-        {TIDY_REASON[kind]}
+        color: !v.suggest ? '#6b7280' : '#b45309', background: !v.suggest ? '#f3f4f6' : '#fffbeb', border: '1px solid ' + (!v.suggest ? '#e5e7eb' : '#fde68a') }}>
+        {v.reason}
       </span>
     </label>
   );
@@ -2399,7 +2397,7 @@ function UnpublishedTidyPanel() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ fontSize: 12, color: '#7A6873', lineHeight: 1.6, background: '#FFF8FA', border: '1px solid #F8DCE5', borderRadius: 12, padding: '10px 14px' }}>
-        스토어에 없는데 앱에만 남은 상품을 정리하는 곳이에요. 스토어에 올라간 상품과 공급사에서 사라진 상품은 여기서 지우지 않아요(대체상품 찾기로).
+        스토어에 없는데 앱에만 남은 상품을 정리하는 곳이에요. 스토어에 올라간 상품은 여기서 지우지 않아요(공급사에서 사라졌으면 대체상품 찾기로). 아직 안 올린 초안은 공급사 상태와 마지막 수정일로 정리를 제안해요.
         스토어에 이미 올린 초안은 [네이버 상품과 연결]로 합칠 수 있어요.
       </div>
 
@@ -2435,7 +2433,7 @@ function UnpublishedTidyPanel() {
               <AlertTriangle size={14} color="#b45309" />
               <span style={{ fontSize: 13, fontWeight: 800, color: '#92400e' }}>미아 상품 {orphans.length}</span>
               <span style={{ fontSize: 10, fontWeight: 800, color: '#fff', background: '#f59e0b', borderRadius: 999, padding: '2px 8px' }}>정리 제안</span>
-              <span style={{ fontSize: 11, color: '#b45309' }}>스토어에서 삭제됐거나 {ORPHAN_DRAFT_DAYS}일 넘게 손대지 않은 초안</span>
+              <span style={{ fontSize: 11, color: '#b45309' }}>스토어에서 삭제됨 · 공급사에서 사라짐/판매종료 · 공급사 판매중 45일 · 공급처 코드 없음 30일</span>
             </div>
             {orphans.length === 0
               ? <div style={{ padding: 14, fontSize: 12, color: '#9ca3af' }}>정리할 미아 상품이 없어요.</div>
@@ -2471,10 +2469,10 @@ function UnpublishedTidyPanel() {
             </div>
             <div style={{ fontSize: 12, color: '#b91c1c', fontWeight: 700, marginBottom: 10 }}>삭제하면 되돌릴 수 없어요.</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 14 }}>
-              {selectedRows.map(({ p, kind }) => (
+              {selectedRows.map(({ p, v }) => (
                 <div key={p.id} style={{ fontSize: 12, color: '#3a2a30', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-                  <span style={{ color: '#9ca3af', flexShrink: 0 }}>{TIDY_REASON[kind]}</span>
+                  <span style={{ color: '#9ca3af', flexShrink: 0 }}>{v.reason}</span>
                 </div>
               ))}
             </div>

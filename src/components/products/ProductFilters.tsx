@@ -100,7 +100,7 @@ export default function ProductFilters({ onFilterChange, categories }: ProductFi
             </select>
           </div>
 
-          {/* 상태 (✅ 실제 DB 값과 일치) */}
+          {/* 상태 (실제 DB 값과 일치) */}
           <div>
             <label className="block text-sm font-medium mb-1 text-gray-700">상태</label>
             <select
@@ -151,7 +151,7 @@ export default function ProductFilters({ onFilterChange, categories }: ProductFi
             />
           </div>
 
-          {/* SEO 점수 필터 (✅ page.tsx와 일치) */}
+          {/* SEO 점수 필터 (page.tsx와 일치) */}
           <div>
             <label className="block text-sm font-medium mb-1 text-gray-700">SEO 점수</label>
             <select
@@ -161,7 +161,7 @@ export default function ProductFilters({ onFilterChange, categories }: ProductFi
             >
               <option value="">전체</option>
               <option value="100">100점 (S급)</option>
-              <option value="80-99">⭐ 80-99점 (A급)</option>
+              <option value="80-99">80-99점 (A급)</option>
               <option value="70-79">70-79점 (B급)</option>
               <option value="0-69">0-69점 (개선필요)</option>
             </select>
@@ -203,7 +203,7 @@ export default function ProductFilters({ onFilterChange, categories }: ProductFi
           >
             <option value="">전체 SEO</option>
             <option value="100">100점</option>
-            <option value="80-99">⭐ 80-99점</option>
+            <option value="80-99">80-99점</option>
             <option value="0-69">0-69점 이하</option>
           </select>
         </div>

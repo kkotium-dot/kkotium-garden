@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Plus, ChevronDown, ChevronRight, Pencil, Trash2, ToggleLeft, ToggleRight, X, Check, Building2, Store } from 'lucide-react';
+import { Plus, ChevronDown, ChevronRight, Pencil, Trash2, ToggleLeft, ToggleRight, X, Check, Building2, Store, Factory, Loader2 } from 'lucide-react';
 
 interface Supplier {
   id: string;
@@ -184,7 +184,7 @@ export default function PlatformsSettingPage() {
                   <button onClick={() => setExpanded(expanded === plat.id ? null : plat.id)} className="flex items-center gap-3 flex-1 text-left">
                     {expanded === plat.id ? <ChevronDown className="w-4 h-4 text-gray-400" /> : <ChevronRight className="w-4 h-4 text-gray-400" />}
                     <div className="w-10 h-10 bg-gradient-to-br from-pink-100 to-purple-100 rounded-xl flex items-center justify-center">
-                      <span className="text-lg">🏪</span>
+                      <Store className="w-5 h-5 text-gray-600" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -224,7 +224,7 @@ export default function PlatformsSettingPage() {
                       </div>
                     ) : plat.suppliers.map(sup => (
                       <div key={sup.id} className={`flex items-center gap-3 px-8 py-3.5 hover:bg-white transition ${!sup.active ? 'opacity-50' : ''}`}>
-                        <div className="w-8 h-8 bg-white border border-gray-200 rounded-lg flex items-center justify-center text-sm">🏭</div>
+                        <div className="w-8 h-8 bg-white border border-gray-200 rounded-lg flex items-center justify-center text-sm"><Factory className="w-4 h-4 text-gray-500" /></div>
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-gray-800 text-sm">{sup.name}</span>
@@ -310,7 +310,7 @@ export default function PlatformsSettingPage() {
               <button onClick={() => setPlatModal(p => ({ ...p, open: false }))} className="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50">취소</button>
               <button onClick={savePlatform} disabled={saving || !platModal.data.name}
                 className="flex-1 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-xl text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2">
-                {saving ? <span className="animate-spin">⏳</span> : <Check className="w-4 h-4" />}
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 {saving ? '저장 중...' : '저장'}
               </button>
             </div>
@@ -399,7 +399,7 @@ export default function PlatformsSettingPage() {
               <button onClick={() => setSupModal(p => ({ ...p, open: false }))} className="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50">취소</button>
               <button onClick={saveSupplier} disabled={saving || !supModal.data.name}
                 className="flex-1 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-xl text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2">
-                {saving ? <span className="animate-spin">⏳</span> : <Check className="w-4 h-4" />}
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 {saving ? '저장 중...' : '저장'}
               </button>
             </div>

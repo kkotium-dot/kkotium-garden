@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { domemaeAdapter, extractProductNo } from '@/lib/sources/domemae-adapter';
+import { getAdapter } from '@/lib/sources';
+import { UNASSIGNED_SUPPLIER } from '@/lib/products/seller-code-parse';
+import { resolveSourceInput, resolveFailureMessage } from '@/lib/sources/url-resolver';
 import { SourceAdapterError } from '@/lib/sources/source-adapter';
 import { evaluateIntegrity, aggregateLevel } from '@/lib/option-integrity';
 
@@ -27,35 +29,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const isValidDomemae =
-      url.includes('domeggook.com') || /^\d{6,10}$/.test(url.trim());
-    if (!isValidDomemae) {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            '\uB3C4\uB9E4\uB9E4(domeggook.com) URL \uB610\uB294 \uC0C1\uD488\uBC88\uD638\uB9CC \uC9C0\uC6D0\uD569\uB2C8\uB2E4',
-        },
-        { status: 400 },
-      );
+    // P (2026-12-12): shared resolver — Domeggook URL/number or OwnerClan code.
+    const resolved = resolveSourceInput(url);
+    if (resolved.ok === false) {
+      return NextResponse.json({ success: false, error: resolveFailureMessage(resolved.reason) }, { status: 400 });
     }
-
-    const productNo = extractProductNo(url);
-    if (!productNo) {
-      return NextResponse.json(
-        { success: false, error: '\uC0C1\uD488\uBC88\uD638\uB97C \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4' },
-        { status: 400 },
-      );
+    const { platform, productNo } = resolved;
+    const adapter = getAdapter(platform);
+    if (!adapter) {
+      return NextResponse.json({ success: false, error: `${platform} adapter not registered` }, { status: 500 });
     }
 
     // Delegate the heavy lifting to the adapter
     let detail;
     try {
-      detail = await domemaeAdapter.getItemDetail(productNo);
+      detail = await adapter.getItemDetail(productNo);
     } catch (e) {
       if (e instanceof SourceAdapterError) {
         // Map adapter errors to user-facing messages, preserving previous behavior
-        if (e.kind === 'AuthFailed') {
+        if (e.kind === 'AuthFailed' && platform === 'DMM') {
           return NextResponse.json(
             {
               success: false,
@@ -63,6 +55,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 '\uB3C4\uB9E4\uAFB9 API Key\uAC00 \uC124\uC815\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB124\uC774\uBC84 \uAE30\uBCF8\uAC12 \uC124\uC815\uC5D0\uC11C API Key\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.',
             },
             { status: 400 },
+          );
+        }
+        if (platform === 'OWC') {
+          // P: OwnerClan failures (auth / timeout / throttling / bad response)
+          // surface the adapter reason; the caller can retry.
+          console.error('[crawler-api] ownerclan error:', e.message);
+          return NextResponse.json(
+            { success: false, error: `\uC624\uB108\uD074\uB79C \uC870\uD68C \uC2E4\uD328 (${e.kind}): ${e.message.slice(0, 300)}` },
+            { status: e.kind === 'AuthFailed' ? 400 : 502 },
           );
         }
         if (e.kind === 'BadResponse') {
@@ -82,6 +83,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { success: false, error: '\uC0C1\uD488\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4' },
         { status: 404 },
       );
+    }
+
+    // P (2026-12-12): OwnerClan vendor -> existing supplier row. Match by the
+    // namespaced seller id, else by name on a supplier without one (then link
+    // the id), the same order as H's auto-assign. Never creates a supplier here
+    // (the poller's auto-assign does that once a product exists), so the
+    // 씨앗심기 prefill lookup by seller id finds the supplier right away.
+    if (platform === 'OWC' && detail.sellerId) {
+      try {
+        const bySeller = await prisma.supplier.findFirst({ where: { domeggookSellerId: detail.sellerId }, select: { id: true } });
+        if (!bySeller && detail.sellerNick) {
+          const byName = await prisma.supplier.findFirst({
+            where: { name: detail.sellerNick, domeggookSellerId: null, NOT: { code: UNASSIGNED_SUPPLIER.code } },
+            select: { id: true },
+          });
+          if (byName) await prisma.supplier.update({ where: { id: byName.id }, data: { domeggookSellerId: detail.sellerId } });
+        }
+      } catch (e) {
+        console.error('[crawler-api] ownerclan supplier link failed:', e);
+      }
     }
 
     console.log(
@@ -145,7 +166,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const integrity = evaluateIntegrity({
       options: detail.options,
       status: detail.status,
-      isOnSupply: detail.isOnSupply,
+      // P: the 도매매 supply-channel check is Domeggook-only (OwnerClan has no such channel).
+      isOnSupply: platform === 'OWC' ? true : detail.isOnSupply,
     });
     const integrityLevel = aggregateLevel(integrity.flags);
 
@@ -172,6 +194,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         status: detail.status,
         isOnSupply: detail.isOnSupply,
         minQuantity: detail.minQuantity,
+        // P: supplier platform of this item ('DMM' | 'OWC') for the prefill.
+        platform,
         // Sprint 7 P0-A additive fields (existing consumers ignore safely)
         optionsHash: integrity.optionsHash,
         integrityFlags: integrity.flags,

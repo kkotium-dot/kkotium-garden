@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, useState, useEffect, useMemo, useRef, useDeferredValue, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { restoreOptions } from '@/lib/products/option-restore';
 import { v4 as uuidv4 } from 'uuid';
 import * as XLSX from 'xlsx';
 import {
@@ -1505,33 +1506,23 @@ function NewProductPageInner() {
         // SEED_ROUNDTRIP_2026-12-09 — options were saved (product_options) but never
         // restored, so a re-opened product looked option-less and a seed-planting
         // Excel download from it had empty option cells.
+        // N3 (12-12): restore via restoreOptions — also fills blank axis names
+        // from Product.optionName and falls back to the older Product.options
+        // store when no product_options row exists.
         {
-          const po = p.product_options;
-          const poRows: any[] = Array.isArray(po?.option_rows) ? po.option_rows : [];
-          const poNames: string[] = Array.isArray(po?.option_names) ? po.option_names.map((n: unknown) => String(n)) : [];
-          if (poRows.length > 0 && poNames.length > 0) {
-            const isSingle = po.option_type === 'SINGLE';
-            const axisValues = poNames.map((_, ai) => {
-              const seen: string[] = [];
-              for (const r of poRows) {
-                const v = String((Array.isArray(r.values) ? r.values[ai] : ai === 0 ? r.value1 : r.value2) ?? '').trim();
-                if (v && !seen.includes(v)) seen.push(v);
-              }
-              return seen;
-            });
-            setOptionType(isSingle ? 'SINGLE' : 'COMBINATION');
-            setOptionNames(poNames);
-            setOptionValueInputs(axisValues.map((vs) => vs.join(',')));
-            setOptionRows(poRows.map((r) => {
-              const vals = Array.isArray(r.values) ? r.values.map((v: unknown) => String(v)) : [String(r.value1 ?? '')];
-              return {
-                id: uuidv4(),
-                value: isSingle ? vals[0] : vals.join('/'),
-                price: String(r.price ?? 0),
-                stock: String(r.stock ?? 0),
-                status: (r.status === 'SOLD_OUT' ? 'OUT' : r.status === 'HIDDEN' ? 'OFF' : 'ON') as 'ON' | 'OUT' | 'OFF',
-              };
-            }));
+          const ro = restoreOptions(p);
+          if (ro) {
+            const isSingle = ro.type === 'SINGLE';
+            setOptionType(ro.type);
+            setOptionNames(ro.names);
+            setOptionValueInputs(ro.valueInputs);
+            setOptionRows(ro.rows.map((r) => ({
+              id: uuidv4(),
+              value: isSingle ? r.values[0] : r.values.join('/'),
+              price: String(r.price),
+              stock: String(r.stock),
+              status: r.status,
+            })));
           }
         }
         // Page-managed fields below (bespoke side-effects beyond a setter):
@@ -2264,12 +2255,37 @@ function NewProductPageInner() {
     optionType, optionRows, directOptionNames,
   ]);
 
+  // N3 (12-12): load-settle window for the autosave baseline (see below).
+  const loadBaselineUntilRef = useRef(0);
+  const userEditedRef = useRef(false);
+  useEffect(() => {
+    if (editLoadDone) loadBaselineUntilRef.current = Date.now() + 2500;
+  }, [editLoadDone]);
+  useEffect(() => {
+    const mark = () => { userEditedRef.current = true; };
+    document.addEventListener('input', mark, true);
+    document.addEventListener('change', mark, true);
+    return () => {
+      document.removeEventListener('input', mark, true);
+      document.removeEventListener('change', mark, true);
+    };
+  }, []);
+
   useEffect(() => {
     // Gate: need a product name; in edit mode wait for the loader so a load never
     // looks like an edit and triggers a redundant save.
     const isEdit = !!searchParams?.get('edit');
     if (isEdit && !editLoadDone) return;
     if (!productName.trim()) return;
+    // N3 (12-12): opening a product used to autosave it 1.5s later (the
+    // snapshot baseline started as '', so the loaded form already looked
+    // "changed"). While the load settles (cascading category / template
+    // setters), absorb the snapshot as the baseline instead of saving —
+    // unless the operator has typed something.
+    if (isEdit && !userEditedRef.current && Date.now() < loadBaselineUntilRef.current) {
+      lastSavedSnapshotRef.current = formSnapshot;
+      return;
+    }
     if (formSnapshot === lastSavedSnapshotRef.current) return;
     if (savingRef.current) return; // re-runs when saveState flips back to saved
     const handle = setTimeout(() => {
@@ -3114,7 +3130,7 @@ const handleGenerate = async () => {
               )}
               {crawlCatStatus.kind === 'unconfirmed' && (
                 <>
-                  <strong>⚠️ AI가 확신하지 못한 추정치입니다:</strong>&nbsp;
+                  <strong>AI가 확신하지 못한 추정치입니다:</strong>&nbsp;
                   {crawlCatStatus.d1} &gt; {crawlCatStatus.d2} &gt; {crawlCatStatus.d3}
                   &nbsp;— 참고용으로만 채웠어요. 반드시 직접 확인·수정해주세요.
                 </>
@@ -3430,7 +3446,7 @@ const handleGenerate = async () => {
                             // 결과는 자동 적용하지 않고 경고 + 카테고리 검색
                             // 모드로 전환해 대표님이 직접 확인하게 한다.
                             if (data.needsConfirmation) {
-                              setError(`⚠️ AI가 이 상품명으로 확신할 수 있는 카테고리를 찾지 못했어요 — 추정치(${top.d1} > ${top.d2} > ${top.d3})는 부정확할 수 있으니 아래 검색으로 직접 확인해주세요.`);
+                              setError(`AI가 이 상품명으로 확신할 수 있는 카테고리를 찾지 못했어요 — 추정치(${top.d1} > ${top.d2} > ${top.d3})는 부정확할 수 있으니 아래 검색으로 직접 확인해주세요.`);
                               setCatTab('search');
                             } else {
                               setD1(top.d1); setD2(top.d2); setD3(top.d3);
@@ -4299,7 +4315,7 @@ const handleGenerate = async () => {
                         background: ocrScanSignal.level === 'good' ? '#F0FDF4' : ocrScanSignal.level === 'partial' ? '#FEFCE8' : '#FEF2F2',
                         color: ocrScanSignal.level === 'good' ? '#15803D' : ocrScanSignal.level === 'partial' ? '#854D0E' : '#991B1B',
                       }}>
-                        <span>{ocrScanSignal.level === 'good' ? '🟢' : ocrScanSignal.level === 'partial' ? '🟡' : '🔴'}</span>
+                        <span style={{ width: 8, height: 8, borderRadius: 99, display: 'inline-block', background: ocrScanSignal.level === 'good' ? '#16A34A' : ocrScanSignal.level === 'partial' ? '#CA8A04' : '#DC2626' }} />
                         <span>{ocrScanSignal.label} — {ocrScanSignal.detail}</span>
                       </div>
                     )}
@@ -4415,7 +4431,7 @@ const handleGenerate = async () => {
                   <div className="flex flex-wrap gap-1.5">
                     {aiKeywords.map((kw, i) => {
                       const trust = aiKeywordTrust.get(kw);
-                      const dot = !trust ? '' : trust.status === 'verified' ? '🟢 ' : trust.status === 'weak' ? '🟡 ' : '🔴 ';
+                      const dotColor = !trust ? null : trust.status === 'verified' ? '#16A34A' : trust.status === 'weak' ? '#CA8A04' : '#DC2626';
                       // Naver_Smart_Store_Product_Identity_Keyword_Extraction 리서치
                       // (SOURCE_DOCS_INDEX 카테고리2) 권고: "검색량 0/극저 후보는
                       // SearchAd 검증 게이트에서 즉시 폐기" — 완전 삭제(hide)까지는
@@ -4436,7 +4452,7 @@ const handleGenerate = async () => {
                           className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 rounded-full text-xs font-medium"
                           style={isMissing ? { opacity: 0.55 } : undefined}
                         >
-                          {dot}{kw}{isMissing ? ' (검색량 없음)' : ''}
+                          {dotColor && <span style={{ width: 7, height: 7, borderRadius: 99, display: 'inline-block', background: dotColor, marginRight: 4, verticalAlign: 'middle' }} />}{kw}{isMissing ? ' (검색량 없음)' : ''}
                         </span>
                       );
                     })}
@@ -4555,9 +4571,9 @@ const handleGenerate = async () => {
                             : tagLivePreview?.status === 'weak' ? '#854D0E'
                             : tagLivePreview?.status === 'missing' ? '#991B1B' : '#737373',
                         }}>
-                          {tagStatsBusy ? '⏳ 확인 중…' : (
+                          {tagStatsBusy ? '확인 중…' : (
                             <>
-                              {tagLivePreview?.status === 'verified' ? '🟢' : tagLivePreview?.status === 'weak' ? '🟡' : '🔴'}
+                              <span style={{ width: 8, height: 8, borderRadius: 99, display: 'inline-block', verticalAlign: 'middle', background: tagLivePreview?.status === 'verified' ? '#16A34A' : tagLivePreview?.status === 'weak' ? '#CA8A04' : '#DC2626' }} />
                               {' '}#{tagLivePreview?.tag} — {tagLivePreview?.hint}
                               {typeof tagLivePreview?.monthlyVolume === 'number' && ` · 월 검색 ${tagLivePreview.monthlyVolume.toLocaleString('ko-KR')}회`}
                             </>

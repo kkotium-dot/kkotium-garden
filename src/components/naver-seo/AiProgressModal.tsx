@@ -1,5 +1,7 @@
 'use client';
 
+import { Bot } from 'lucide-react';
+
 interface AiProgressModalProps {
   isOpen: boolean;
   current: number;
@@ -21,7 +23,7 @@ export default function AiProgressModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
       <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4">
         <div className="text-center mb-6">
-          <div className="text-5xl mb-4 animate-bounce">🤖</div>
+          <div className="flex justify-center mb-4 animate-bounce"><Bot className="w-12 h-12 text-purple-500" /></div>
           <h3 className="text-2xl font-bold text-gray-900 mb-2">
             AI 최적화 진행 중
           </h3>
@@ -54,7 +56,7 @@ export default function AiProgressModal({
 
         <div className="mt-6 text-center">
           <p className="text-xs text-gray-500">
-            ⚡ Perplexity AI가 각 상품을 최적화하고 있습니다
+            Perplexity AI가 각 상품을 최적화하고 있습니다
           </p>
         </div>
       </div>

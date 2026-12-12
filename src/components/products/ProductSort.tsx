@@ -13,14 +13,14 @@ interface ProductSortProps {
 
 export default function ProductSort({ currentSort, onSortChange }: ProductSortProps) {
   const sortOptions: SortOption[] = [
-    { label: '최신순', value: 'date_desc', icon: '🆕' },
+    { label: '최신순', value: 'date_desc' },
     { label: '오래된순', value: 'date_asc' },
     { label: '이름 (가→하)', value: 'name_asc' },
     { label: '이름 (하→가)', value: 'name_desc' },
-    { label: '가격 낮은순', value: 'price_asc', icon: '💰' },
+    { label: '가격 낮은순', value: 'price_asc' },
     { label: '가격 높은순', value: 'price_desc' },
     { label: '마진 높은순', value: 'margin_desc' },
-    { label: '마진 낮은순', value: 'margin_asc', icon: '📉' },
+    { label: '마진 낮은순', value: 'margin_asc' },
   ];
 
   return (
@@ -33,7 +33,7 @@ export default function ProductSort({ currentSort, onSortChange }: ProductSortPr
       >
         {sortOptions.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.icon} {option.label}
+            {option.label}
           </option>
         ))}
       </select>

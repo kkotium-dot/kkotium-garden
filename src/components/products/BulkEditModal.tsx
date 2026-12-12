@@ -262,7 +262,7 @@ export function BulkEditModal({
           {/* Preview */}
           {hasChanges && (
             <div className="border-t border-gray-200 pt-4 space-y-3">
-              <p className="text-sm font-medium text-gray-700">📋 변경 미리보기:</p>
+              <p className="text-sm font-medium text-gray-700">변경 미리보기:</p>
               <div className="max-h-48 overflow-y-auto space-y-2">
                 {preview.map((item, i) => (
                   <div key={i} className="bg-gray-50 rounded-lg p-3 space-y-1">
