@@ -202,6 +202,25 @@
 - 등록 POST와 수정 PUT 모두 calculateMargin(수수료·배송 포함) 하나로.
 - write set: src/app/api/products/route.ts(POST 부분)
 
+## 1-F. 12-12 19시 Desktop 검증(PR #1 병합 7b2da3e) → U·V
+
+### 실측
+- 병합: PR #1(N3·P·O·Q·R·S) main에 merge(문서 커밋 42f9b34 이후라 FF 불가 → merge commit), tsc 0, 스키마·vercel.json 변경 없음, 네이버 쓰기 추가 없음.
+- O: /crawl?tab=tidy 미아 17, 사유 배지('공급처 코드 없음 · 79일 손대지 않음(30일 기준)', '공급사에서 사라짐·판매종료') OK.
+- Q: 연동 상품(쿨토시) ③칸 스토어 상세 미리보기(iframe) + [앱 형식으로 새로 만들기] → 확인창 → 빈 칸·'원본 보관' 안내 → [스토어 상세로 되돌리기] → 원상, 저장 안 함 OK.
+- 오너클랜(운영 doctor): 인증 0.13초 정상 / 키 조회 7.7초에 빈 결과 1회, 11.3초에 정상 1회 / 키워드 검색: 직접 30초 타임아웃, 어댑터 경유 20건(23.5초). → **401은 사라짐, 대신 오너클랜 응답 자체가 매우 느리고 들쭉날쭉.**
+- P(운영 꿀통 단건 WFOGZEH): `오너클랜 조회 실패 (Network): Network error contacting OwnerClan GraphQL [op=item url=305 a1=ERR/30002ms/tok=…(fresh)] timeout 30000ms` → 30초 타임아웃. 화면에 개발자 문구 그대로 노출. crawl_logs 변화 0.
+- 재고 점검 12-12 00:51 UTC: **50.6초**(60초 한도 근접, 12-11은 41.6초). 오너클랜 6개 status 'error' — 사유는 크론 응답에만 있고 저장 안 돼 사후 확인 불가.
+
+### U. 재고 점검 시간 예산 보호 + 오너클랜 분리 — P1
+- 오너클랜 조회를 도매꾹과 **병렬**로 돌리고 오너클랜 전체 예산(예: 20초)을 따로 둬서, 오너클랜이 느려도 도매꾹 판정·마진·공급가 단계가 60초 안에 끝나게. 예산 초과분은 이번 회차 status 'error'(사유 'timeout')로 남기고 다음 점검 또는 stock-alert-pm에서 재시도.
+- 실패 사유 보존: `inventory_snapshots.error_reason TEXT NULL`(추가만, SQL → Desktop 먼저 적용)에 '[OWC] timeout 30s op=itemsByKeys' 같은 짧은 사유. 비밀값·토큰 지문 저장 금지.
+- write set: src/lib/dome-inventory-poller.ts, prisma/schema.prisma(+SQL)
+
+### V. 오너클랜 조회 실패 화면 문구·재시도 — P2
+- 꿀통 담기·대체상품 패널: 개발자 문구 대신 '오너클랜 응답이 늦어요(30초 초과). 잠시 뒤 [다시 불러오기]' + 접기 영역에 기술 사유. 담기는 1회 자동 재시도(간격 3초) 후 안내.
+- write set: src/app/crawl/page.tsx(꽃 한 송이 담기 영역), src/components/products/SubstituteSourcePanel.tsx
+
 ## 2. 의존성
 | 작업 | 선행 | 병렬 가능 |
 |---|---|---|
