@@ -22,6 +22,7 @@ import { withCronLogging } from '@/lib/cron/with-logging';
 import { runStockOutAlertCheck } from '@/lib/cron/stock-alert-check';
 import { runDailyNaverImport } from '@/lib/products/import-naver';
 import { loadPriceReview } from '@/lib/products/price-review.server';
+import { runShippingDriftCheck } from '@/lib/shipping/shipping-drift.server';
 
 export const dynamic = 'force-dynamic';
 // #333 후속 — 8단계 순차 실행(외부 API 다수)이 Hobby 기본 10초를 초과해
@@ -32,6 +33,8 @@ export const maxDuration = 60;
 // Time budget for the store-import step (E): leaves the later steps (order
 // sync, recommendations) room inside maxDuration.
 const NAVER_IMPORT_BUDGET_MS = 15_000;
+// PAR-1: store sample for the shipping drift check (about 16 GETs at 2 RPS).
+const SHIPPING_DRIFT_BUDGET_MS = 8_000;
 
 // ── Auth guard ──────────────────────────────────────────────────────────────
 function isAuthorized(req: NextRequest): boolean {
@@ -344,6 +347,16 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // 앞 단계 누적 지연으로 Hobby maxDuration을 초과해 아예 발송되지 않던
     // 문제의 근본원인이었다. 로직은 src/app/api/cron/sourcing-daily/route.ts
     // 참조. 이 파일에서는 완전히 제거(중복 발송 방지).
+
+    // ── S: shipping drift check (PAR-1, #409) ───────────────────────────
+    // Counts recipe <-> DB <-> store disagreements for the control tower badge.
+    // Read only toward the store; no automatic fix. Bounded time budget.
+    try {
+      const d = await runShippingDriftCheck(SHIPPING_DRIFT_BUDGET_MS);
+      results.shippingDrift = { recipeDb: d.recipeDb, storeMismatch: d.store.mismatch, storeChecked: d.store.checked, storeFailed: d.store.failed };
+    } catch (e) {
+      results.shippingDriftError = String(e).slice(0, 200);
+    }
 
     // Sprint 7 P0-B enhancement: refresh DataLab category trend cache.
     // Powers the golden-window-tracker market context. Failure is non-fatal.
