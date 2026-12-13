@@ -766,11 +766,30 @@ function NewProductPageInner() {
   // SFS-2: the 배송비 유형 is saved to Product.shipping_fee_type (paid/free/
   // conditional) so the stored margin follows what the form shows. 수량별/구간별
   // have no margin meaning and are not sent (the row keeps its value).
-  const shippingFeeTypeField = (): { shipping_fee_type?: string; freeShippingThreshold?: number | null } => {
+  // SHIP-SUP-EDIT (2026-12-14): what the supplier charges us to ship
+  // (Product.supplierShippingFee). Sources, strongest first: typed by the
+  // operator > crawl (data.crawlShipFee) > linked recipe fee > value already on
+  // the row. A row value alone is not evidence (the column defaults to 3000),
+  // so the calculator keeps '공급사 배송비 확인 필요' until a real source fills it.
+  const [supplierShipFee, setSupplierShipFee] = useState('');
+  const supplierShipSrcRef = useRef<'none' | 'saved' | 'recipe' | 'crawl' | 'manual'>('none');
+  const [supplierShipSrc, setSupplierShipSrc] = useState<'none' | 'saved' | 'recipe' | 'crawl' | 'manual'>('none');
+  const SUP_RANK = { none: 0, saved: 1, recipe: 2, crawl: 3, manual: 4 } as const;
+  const fillSupplierShipFee = (src: 'saved' | 'recipe' | 'crawl' | 'manual', v: unknown) => {
+    const n = Number(v);
+    if (v === null || v === undefined || v === '' || !Number.isFinite(n) || n < 0) return;
+    if (SUP_RANK[src] < SUP_RANK[supplierShipSrcRef.current]) return;
+    supplierShipSrcRef.current = src;
+    setSupplierShipSrc(src);
+    setSupplierShipFee(String(Math.round(n)));
+  };
+  const supplierShipFeeKnown = supplierShipSrc === 'manual' || supplierShipSrc === 'crawl' || supplierShipSrc === 'recipe';
+  const shippingFeeTypeField = (): { shipping_fee_type?: string; freeShippingThreshold?: number | null; supplierShippingFee?: number } => {
+    const sup = supplierShipFee !== '' && Number.isFinite(Number(supplierShipFee)) ? { supplierShippingFee: Math.round(Number(supplierShipFee)) } : {};
     const t = normalizeShippingFeeType(deliveryFeeType);
-    if (!t) return {};
+    if (!t) return sup;
     // PAR-2: the threshold goes with the type (null when not conditional).
-    return { shipping_fee_type: t, freeShippingThreshold: t === 'conditional' ? (Number(conditionalFreeAmount) || null) : null };
+    return { shipping_fee_type: t, freeShippingThreshold: t === 'conditional' ? (Number(conditionalFreeAmount) || null) : null, ...sup };
   };
   const [conditionalFreeAmount, setConditionalFreeAmount] = useState(String(KKOTIUM_DEFAULTS.freeShippingMin));
   const [returnFee, setReturnFee]     = useState(String(KKOTIUM_DEFAULTS.returnShippingFee));
@@ -806,6 +825,8 @@ function NewProductPageInner() {
     });
     setSelectedTemplateId(t.id);
     setBasicDeliveryFee(String(t.shippingFee ?? 0));
+    // SHIP-SUP-EDIT: a paid/conditional recipe's fee is the supplier's charge.
+    if (Number(t.shippingFee) > 0) fillSupplierShipFee('recipe', t.shippingFee);
     setReturnFee(String(t.returnFee ?? 0));
     setExchangeFee(String(t.exchangeFee ?? 0));
     setCourierCode(t.courierCode ?? 'CJGLS');
@@ -1275,6 +1296,7 @@ function NewProductPageInner() {
             // After commitSupplier sets the primary template, check if it fits
             // crawl data (shipFee/canMerge). If no template exists, offer auto-create.
             const shipFee   = data.crawlShipFee  ?? 3000;
+            if (typeof data.crawlShipFee === 'number') fillSupplierShipFee('crawl', data.crawlShipFee);
             const canMerge  = data.crawlCanMerge ?? true;
             const saleNum   = Number(data.salePrice) || 0;
 
@@ -1348,6 +1370,7 @@ function NewProductPageInner() {
             // rule the matched-template branch uses (free at 25k+, conditional
             // at 10k+, paid otherwise).
             const fee = Number(data.crawlShipFee) || 0;
+            if (typeof data.crawlShipFee === 'number') fillSupplierShipFee('crawl', data.crawlShipFee);
             const sale = Number(data.salePrice) || 0;
             if (fee === 0) {
               setDeliveryFeeType('무료');
@@ -1527,6 +1550,7 @@ function NewProductPageInner() {
           if (feeLabel) setDeliveryFeeType(feeLabel);
           if (!p.shipping_templates?.id && p.shippingFee != null) setBasicDeliveryFee(String(p.shippingFee));
           if (feeLabel === '조건부 무료' && Number(p.freeShippingThreshold) > 0) setConditionalFreeAmount(String(p.freeShippingThreshold));
+          fillSupplierShipFee('saved', p.supplierShippingFee);
         }
         // SEED_ROUNDTRIP_2026-12-09 — options were saved (product_options) but never
         // restored, so a re-opened product looked option-less and a seed-planting
@@ -4922,6 +4946,23 @@ const handleGenerate = async () => {
                   <Field label="기본배송비 (원)">
                     <input className={inp} type="number" value={basicDeliveryFee} onChange={e => setBasicDeliveryFee(e.target.value)} />
                   </Field>
+                  <Field label="공급사 배송비 (원)">
+                    <input
+                      className={inp}
+                      type="number"
+                      min={0}
+                      value={supplierShipFee}
+                      placeholder="공급사가 받는 배송비"
+                      onChange={e => {
+                        supplierShipSrcRef.current = e.target.value === '' ? 'none' : 'manual';
+                        setSupplierShipSrc(supplierShipSrcRef.current);
+                        setSupplierShipFee(e.target.value);
+                      }}
+                    />
+                    <p className={`mt-1 text-[11px] ${supplierShipFeeKnown ? 'text-gray-400' : 'text-orange-600'}`}>
+                      {supplierShipSrc === 'manual' ? '직접 입력' : supplierShipSrc === 'crawl' ? '공급사 상품 정보에서 가져옴' : supplierShipSrc === 'recipe' ? '배송 레시피 배송비로 채움' : supplierShipSrc === 'saved' ? '저장된 값 · 근거 확인 필요' : '공급사 배송비 확인 필요'}
+                    </p>
+                  </Field>
                   <Field label="택배사코드">
                     <select className={sel} value={courierCode} onChange={e => setCourierCode(e.target.value)}>
                       {COURIER_CODES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
@@ -5583,6 +5624,8 @@ const handleGenerate = async () => {
               shippingFee={Number(basicDeliveryFee) || 3000}
               shippingFeeType={deliveryFeeType}
               freeShippingThreshold={deliveryFeeType === '조건부 무료' ? Number(conditionalFreeAmount) || undefined : undefined}
+              supplierShippingFee={supplierShipFee !== '' && Number.isFinite(Number(supplierShipFee)) ? Number(supplierShipFee) : undefined}
+              supplierShippingFeeKnown={supplierShipFeeKnown}
               categoryPath={
                 [d1, d2, d3, d4].filter(Boolean).join(' > ') || undefined
               }
