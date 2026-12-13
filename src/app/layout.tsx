@@ -18,6 +18,17 @@ const cafe24Ssurround = localFont({
   variable: "--font-brand",
   fallback: ["Pretendard", "-apple-system", "sans-serif"],
 });
+// D1 Phase 1 (2026-12-13) — Olivia Hand (personal use, design board v15).
+// Latin letters and ! . : ? only: Korean/digits fall back, so never use it
+// for those. Exposes --font-hand (consumed by --gd-font-hand / font-hand).
+const oliviaHand = localFont({
+  src: "./fonts/olivia-hand.woff2",
+  weight: "400",
+  style: "normal",
+  display: "swap",
+  variable: "--font-hand",
+  fallback: ["Sacramento", "cursive"],
+});
 import Header from "@/components/layout/Header";
 import Sidebar from "@/components/layout/Sidebar";
 import MobileTabBar from "@/components/layout/MobileTabBar";
@@ -46,7 +57,7 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: the pre-paint script sets data-decor / data-palette
     // on <html> before hydration (from localStorage) — intended theme-flash pattern.
-    <html lang="ko" className={cafe24Ssurround.variable} suppressHydrationWarning>
+    <html lang="ko" className={`${cafe24Ssurround.variable} ${oliviaHand.variable}`} suppressHydrationWarning>
       <head>
         <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -58,6 +69,9 @@ export default function RootLayout({
             = body (가독). Loaded via the same Google Fonts <link> pattern the
             shell already uses; consumed through --font-pop-display / --font-read. */}
         <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Black+Han+Sans&family=Gowun+Dodum&display=swap" rel="stylesheet" />
+        {/* D1 Phase 1 — Plex Mono (menu/numbers), Pinyon Script, Playfair italic,
+            Sacramento (hand fallback). Consumed via --gd-font-* in globals.css. */}
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Pinyon+Script&family=Playfair+Display:ital,wght@1,500&family=Sacramento&display=swap" rel="stylesheet" />
         {/* Phase 3 (#217): apply saved view prefs (장식강도 / 팔레트) BEFORE first
             paint so a non-default choice does not flash. Defaults (calm / brand)
             leave the attributes unset = CSS default. See ShellControls.tsx. */}

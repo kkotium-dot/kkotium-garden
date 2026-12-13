@@ -677,3 +677,97 @@ table, input, textarea, select, .kk-readable {
 .kk-alert-warning  { color: #8a5a00;         background: var(--warning-bg); border: 1px solid var(--warning); }
 .kk-alert-info     { color: #0b6bb3;         background: var(--info-bg);    border: 1px solid var(--info); }
 .kk-alert-success  { color: #0a6b4f;         background: var(--success-bg); border: 1px solid var(--success); }
+
+/* ═══════════════════════════════════════════════════════════════
+   D1 Phase 1 (2026-12-13) — garden design tokens + shared classes.
+   Source: docs/handoff/CODE_HANDOFF_2026-12-13_D1.md · design board v15
+   (docs/design/d1-reference/*.dc.html). OPT-IN ONLY: every name is
+   prefixed gd- so nothing existing changes until Phase 2+ uses them.
+   Rules: boxes square · 1px ink line · no shadow · only the Mac window
+   is rounded (12px, border drawn on top via ::after).
+   Hand font (Olivia Hand) has Latin letters and ! . : ? only — never use
+   it for digits, Korean, commas or apostrophes (use Plex Mono for digits).
+═══════════════════════════════════════════════════════════════ */
+:root {
+  --gd-red:        #E62310;  /* logo · search · key numbers · menu */
+  --gd-pink:       #FFA2D7;  /* dashboard canvas · accents */
+  --gd-pink-mid:   #FFC2E3;  /* bands · tags · work page canvas */
+  --gd-blush:      #FFF3F9;  /* work surface · hover */
+  --gd-ink:        #201010;  /* text · 1px lines */
+  --gd-ink-62:     rgba(32,16,16,.62); /* secondary text */
+  --gd-paper:      #FFFFFF;
+  --gd-line:       1px solid var(--gd-ink);
+  /* Mac window inner tints (from the board's price-check window) */
+  --gd-win-bar:    linear-gradient(#FFF7FB, #FFE6F2);
+  --gd-win-rule:   #FFE0EF;
+  --gd-win-stripe: #FFF7FB;
+  --gd-font-hand:  var(--font-hand), 'Sacramento', cursive;
+  --gd-font-mono:  'IBM Plex Mono', ui-monospace, monospace;
+  --gd-font-script:'Pinyon Script', cursive;
+  --gd-font-serif: 'Playfair Display', serif; /* italic only */
+}
+
+.gd-hw     { font-family: var(--gd-font-hand); font-weight: 400; }
+.gd-mono   { font-family: var(--gd-font-mono); }
+.gd-script { font-family: var(--gd-font-script); font-weight: 400; }
+.gd-serif-i{ font-family: var(--gd-font-serif); font-style: italic; font-weight: 500; }
+.gd-eyebrow{ font-family: var(--gd-font-mono); font-size: 11px; letter-spacing: .18em; color: var(--gd-ink); }
+.gd-sub    { font-size: 13px; color: var(--gd-ink-62); }
+
+/* Surfaces: data = white sheet · nav/summary = line only · feature = scissor paper */
+.gd-sheet  { background: var(--gd-paper); border: var(--gd-line); border-radius: 0; box-shadow: none; overflow: hidden; }
+.gd-line   { border: var(--gd-line); border-radius: 0; box-shadow: none; }
+.gd-scissor{
+  background: var(--gd-paper);
+  clip-path: polygon(0% .2%,10% .8%,20% 0%,30% .5%,40% .7%,50% .5%,60% .4%,70% .4%,80% .2%,90% .7%,99.4% 0%,
+    99% 10%,99.6% 20%,99.3% 30%,99.5% 40%,99.3% 50%,99.5% 60%,98.9% 70%,99.5% 80%,99.2% 90%,100% 99.8%,
+    90% 99.6%,80% 99.5%,70% 99.3%,60% 99.1%,50% 99.3%,40% 99.2%,30% 99.3%,20% 99.5%,10% 99.6%,.6% 100%,
+    .3% 90%,.8% 80%,.5% 70%,.6% 60%,.8% 50%,.7% 40%,.4% 30%,.9% 20%,.3% 10%);
+}
+
+/* Buttons: transparent pill; primary action only = red */
+.gd-btn {
+  display: inline-flex; height: 38px; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 20px; border-radius: 19px; border: var(--gd-line); background: transparent;
+  color: var(--gd-ink); font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: none;
+  cursor: pointer; transition: background .12s, color .12s, border-color .12s;
+}
+.gd-btn:hover { background: var(--gd-ink); color: var(--gd-blush); }
+.gd-btn:focus-visible { outline: 2px solid var(--gd-red); outline-offset: 2px; }
+.gd-btn:disabled { opacity: .45; cursor: not-allowed; }
+.gd-btn:disabled:hover { background: transparent; color: var(--gd-ink); }
+.gd-btn--red { background: var(--gd-red); border-color: var(--gd-red); color: #fff; }
+.gd-btn--red:hover { background: var(--gd-ink); border-color: var(--gd-ink); color: #fff; }
+
+/* Tags: dashed pill, mono */
+.gd-tag {
+  display: inline-block; font-family: var(--gd-font-mono); font-size: 11px; padding: 3px 10px;
+  border-radius: 999px; background: var(--gd-paper); border: 1px dashed var(--gd-ink); white-space: nowrap;
+}
+.gd-tag--red { border-color: var(--gd-red); color: var(--gd-red); }
+
+/* Tabs: underline */
+.gd-tabs { display: inline-flex; gap: 22px; }
+.gd-tabs > * { font-size: 13.5px; padding-bottom: 4px; border-bottom: 1px solid transparent; }
+.gd-tabs > .is-on, .gd-tabs > [aria-selected="true"] { border-bottom-color: var(--gd-ink); font-weight: 600; }
+
+/* Mac window: the only rounded box. Border sits above content (::after). */
+.gd-win { position: relative; background: var(--gd-paper); border-radius: 12px; overflow: hidden; box-shadow: none; }
+.gd-win::after { content: ''; position: absolute; inset: 0; border: var(--gd-line); border-radius: 12px; pointer-events: none; z-index: 5; }
+.gd-win__bar { position: relative; height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: var(--gd-win-bar); border-bottom: 1px solid var(--gd-pink-mid); }
+.gd-win__lights { display: flex; gap: 7px; }
+.gd-win__lights > i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.gd-win__lights > i:nth-child(1) { background: var(--gd-red); }
+.gd-win__lights > i:nth-child(2) { background: var(--gd-pink); }
+.gd-win__lights > i:nth-child(3) { background: var(--gd-pink-mid); }
+.gd-win__title { position: absolute; left: 0; right: 0; text-align: center; font-size: 12.5px; font-weight: 600; pointer-events: none; }
+.gd-win__row { border-bottom: 1px solid var(--gd-win-rule); }
+.gd-win__row:nth-child(even) { background: var(--gd-win-stripe); }
+.gd-win__foot { padding: 10px 16px; font-size: 11px; color: rgba(32,16,16,.55); }
+
+/* Hand-drawn section border (replaces straight box borders between areas).
+   Usage: <div class="gd-cut" aria-hidden="true" /> */
+.gd-cut {
+  height: 14px; width: 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q53 6.5 106 7.2 Q144 9.0 182 8.0 Q238 4.8 294 7.1 Q338 5.4 381 8.4 Q451 4.1 520 8.2 Q575 6.2 629 6.3 Q686 6.7 743 7.6 Q799 4.7 856 7.9 Q925 10.0 994 7.4 Q1026 3.8 1058 5.8 Q1125 5.7 1193 6.6 Q1259 5.8 1325 7.2 Q1372 4.2 1420 7.3 Q1484 4.8 1547 6.1' fill='none' stroke='%23201010' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='10 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}

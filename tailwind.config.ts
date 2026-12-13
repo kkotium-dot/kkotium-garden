@@ -19,6 +19,11 @@ const config: Config = {
       // var on <html>.
       fontFamily: {
         display: ["var(--font-brand)", "Pretendard", "-apple-system", "sans-serif"],
+        // D1 Phase 1 (opt-in): hand = Olivia Hand (Latin only), gd-mono = Plex Mono.
+        hand: ["var(--font-hand)", "Sacramento", "cursive"],
+        "gd-mono": ["IBM Plex Mono", "ui-monospace", "monospace"],
+        script: ["Pinyon Script", "cursive"],
+        "serif-i": ["Playfair Display", "serif"],
       },
       // S2-A.1 (#145): Tailwind preflight defaults every bare `border` to
       // gray-200 via borderColor.DEFAULT. The globals.css class override only
@@ -46,6 +51,14 @@ const config: Config = {
           700: "var(--gp-red-600)",
           800: "var(--gp-red-600)",
           900: "var(--gp-red-600)",
+        },
+        // D1 Phase 1 (2026-12-13): 4 brand colors + ink, opt-in (bg-gd-red …)
+        gd: {
+          red: "var(--gd-red)",
+          pink: "var(--gd-pink)",
+          "pink-mid": "var(--gd-pink-mid)",
+          blush: "var(--gd-blush)",
+          ink: "var(--gd-ink)",
         },
         // v6 palette — semantic + primitive aliases
         "gp-cream": {
