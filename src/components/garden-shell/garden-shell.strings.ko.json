@@ -1,0 +1,52 @@
+{
+  "$schema": "D1 Phase 2 shell strings (docs/handoff/CODE_HANDOFF_2026-12-13_D1.md section 2). Hand lines use the Olivia Hand face: Latin letters and ! . : ? only, numbers spelled out via {count}.",
+  "header": {
+    "homeAria": "꽃틔움 가든 홈",
+    "logoAlt": "꽃틔움",
+    "searchAria": "상품·메뉴 찾기",
+    "searchPlaceholder": "상품이나 메뉴 찾기",
+    "menuAria": "주 메뉴",
+    "drawerOpen": "메뉴 열기",
+    "drawerClose": "메뉴 닫기",
+    "drawerTitle": "정원 메뉴"
+  },
+  "kkotti": {
+    "iconAria": "꼬띠 알림",
+    "listTitle": "꼬띠 알림",
+    "listEmpty": "아직 받은 알림이 없어요",
+    "bannerFrom": "Kkotti · now",
+    "bannerClose": "알림 닫기",
+    "go": "보러 가기",
+    "justNow": "방금",
+    "minutesAgo": "{n}분 전",
+    "hoursAgo": "{n}시간 전",
+    "daysAgo": "{n}일 전",
+    "levels": {
+      "gate": {
+        "hand": "uh oh. the garden gate is stuck",
+        "ko": "연동 점검이 필요해요",
+        "href": "/control"
+      },
+      "orders": {
+        "hand": "psst... a love letter just arrived",
+        "ko": "새 주문 {count}건이 도착했어요",
+        "href": "/orders?status=PAID"
+      },
+      "today": {
+        "hand": "psst... {count} blooms need you",
+        "ko": "오늘 돌볼 꽃이 {count}개 있어요",
+        "href": "/dashboard"
+      },
+      "prices": {
+        "hand": "some prices need a little sun",
+        "ko": "가격을 다시 볼 상품이 있어요",
+        "href": "/products/price-review"
+      },
+      "quiet": {
+        "hand": "all quiet in the garden",
+        "ko": "",
+        "href": "/dashboard"
+      }
+    }
+  }
+}

@@ -22,6 +22,8 @@ export interface GardenNavItem {
   /** Metaphor / secondary sublabel (function-first label rule #233·§3A). */
   sub?: string;
   en: string;
+  /** D1 top-menu English label (lowercase, Plex Mono). Present = this item is a top unit. */
+  navEn?: string;
   icon: string;
   badgeKey?: BadgeKey;
   /** Merged workspace stages shown as indented sub-tabs when the section is
@@ -32,6 +34,10 @@ export interface GardenNavItem {
 export interface GardenNavSection {
   key: string;
   label: string;
+  /** D1 top-menu Korean label when it differs from `label`. */
+  navKo?: string;
+  /** D1 top-menu English label. Present = the whole section is one top unit. */
+  navEn?: string;
   items: GardenNavItem[];
 }
 

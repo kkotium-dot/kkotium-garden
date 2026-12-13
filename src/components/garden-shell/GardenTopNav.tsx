@@ -1,0 +1,125 @@
+'use client';
+// D1 Phase 2 — top menu (handoff section 2 item 3, board v15 nav).
+// Eight units from garden-nav.ko.json. Lowercase English in Plex Mono 600;
+// Korean on hover / keyboard focus. Both labels share one grid cell so the
+// wider one fixes the width (no jitter). Current unit = ellipse. Dashboard =
+// lined bar, work pages = red band. Dropdowns open on hover/focus-within,
+// Escape closes and returns focus to the unit link.
+
+import { Suspense, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useSidebarStats } from '@/lib/hooks/useDashboardData';
+import type { BadgeKey } from '@/lib/i18n/garden-nav';
+import strings from './garden-shell.strings.ko.json';
+import { TOP_UNITS, activeUnitKey, isDashboardRoute, isHrefActive, type TopUnit } from './nav-model';
+
+function Chevron() {
+  return (
+    <svg className="gd-nav__chev" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
+      <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function UnitItem({ unit, current, badge, pathname, tabQuery }: {
+  unit: TopUnit;
+  current: boolean;
+  badge: number;
+  pathname: string;
+  tabQuery: string | null;
+}) {
+  const [closed, setClosed] = useState(false);
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const hasMenu = unit.links.length > 0;
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && hasMenu) {
+      setClosed(true);
+      linkRef.current?.focus();
+    }
+  };
+
+  return (
+    <div
+      className={`gd-nav__item${current ? ' is-current' : ''}${hasMenu ? ' has-menu' : ''}${closed ? ' is-closed' : ''}`}
+      onKeyDown={onKeyDown}
+      onMouseLeave={() => setClosed(false)}
+      onFocus={(e) => { if ((e.target as Node) === linkRef.current) setClosed(false); }}
+    >
+      <Link
+        ref={linkRef}
+        href={unit.href}
+        className="gd-nav__link"
+        aria-label={badge > 0 ? `${unit.ko} ${badge}` : unit.ko}
+        aria-current={current ? 'page' : undefined}
+        aria-haspopup={hasMenu ? 'true' : undefined}
+      >
+        <span className="gd-nav__label" aria-hidden="true">
+          <span className="gd-nav__en">{unit.navEn}</span>
+          <span className="gd-nav__ko">{unit.ko}</span>
+        </span>
+        {badge > 0 && <span className="gd-nav__badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
+        {hasMenu && <Chevron />}
+      </Link>
+      {hasMenu && (
+        <div className="gd-nav__dd" role="menu" aria-label={unit.ko}>
+          {unit.links.map((l) => (
+            <Link
+              key={l.key}
+              href={l.href}
+              role="menuitem"
+              aria-current={isHrefActive(l.href, pathname, tabQuery) ? 'page' : undefined}
+            >
+              <b>{l.ko}</b>
+              <i>{l.en}</i>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GardenTopNavInner() {
+  const pathname = usePathname() ?? '/';
+  const tabQuery = useSearchParams().get('tab');
+  const { counts } = useSidebarStats();
+  const currentKey = activeUnitKey(pathname, tabQuery);
+  const band = !isDashboardRoute(pathname);
+
+  const badgeOf = (key?: BadgeKey): number => {
+    if (!counts || !key) return 0;
+    if (key === 'zombie') return counts.zombieCount;
+    if (key === 'orders') return counts.ordersCount;
+    if (key === 'sourcing') return counts.sourcingCount;
+    if (key === 'draft') return counts.draftCount;
+    if (key === 'oos') return counts.oosCount;
+    return 0;
+  };
+
+  return (
+    <nav className={`gd-nav ${band ? 'gd-nav--band' : 'gd-nav--lined'}`} aria-label={strings.header.menuAria}>
+      <div className="gd-nav__row">
+        {TOP_UNITS.map((u) => (
+          <UnitItem
+            key={u.key}
+            unit={u}
+            current={u.key === currentKey}
+            badge={badgeOf(u.badgeKey)}
+            pathname={pathname}
+            tabQuery={tabQuery}
+          />
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+export default function GardenTopNav() {
+  return (
+    <Suspense fallback={null}>
+      <GardenTopNavInner />
+    </Suspense>
+  );
+}

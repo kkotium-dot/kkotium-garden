@@ -30,10 +30,10 @@ const oliviaHand = localFont({
   fallback: ["Sacramento", "cursive"],
 });
 import Header from "@/components/layout/Header";
-import Sidebar from "@/components/layout/Sidebar";
 import MobileTabBar from "@/components/layout/MobileTabBar";
 import ToastProvider from "@/components/providers/ToastProvider";
 import NewVersionBanner from "@/components/layout/NewVersionBanner";
+import GardenPageTitle from "@/components/garden-shell/GardenPageTitle";
 
 export const metadata: Metadata = {
   title: "꽃틔움 가든 - 상품 관리 시스템",
@@ -105,12 +105,12 @@ export default function RootLayout({
             drift when the header/footer height changes. Normal pages still
             scroll inside <main>. Footer (SD-01) untouched. */}
         <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
-          <div className="hidden lg:flex">
-            <Sidebar />
-          </div>
+          {/* D1 Phase 2: the left Sidebar is replaced by the top menu in Header
+              (and MobileDrawer below lg). Sidebar.tsx is kept for rollback. */}
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
             <Header />
             <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: 'transparent', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <GardenPageTitle />
               {/* STUDIO_HEIGHT_INHERIT_FIX_2026-09-21 (#23 조사) — this div was
                   missing minHeight: 0. Inside a flex-column ancestor (main,
                   above), a flex item's default min-height is "auto", which
