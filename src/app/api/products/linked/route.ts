@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
       mainImage: true, naver_status_type: true, status: true, updatedAt: true,
       naverCategoryCode: true, category: true, keywords: true, tags: true,
       lastSaleDate: true, supplier_product_code: true,
-      shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true,
+      shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, freeShippingThreshold: true, instant_discount: true,
     },
     orderBy: { updatedAt: 'desc' },
     take: 2000,

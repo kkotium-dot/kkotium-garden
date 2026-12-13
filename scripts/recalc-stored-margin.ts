@@ -111,7 +111,7 @@ async function main() {
   console.log(`[recalc-stored-margin] mode = ${apply ? 'APPLY' : 'dry-run'} · 등급 ${grade} · 수수료 ${(feeRate * 100).toFixed(3)}% (부가세 포함) · 배송비 주문관리 ${(rates.orderMgmtFeeRate * 100).toFixed(3)}%`);
 
   const all = await prisma.product.findMany({
-    select: { id: true, name: true, status: true, naverProductId: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true, customer_benefit: true, margin: true },
+    select: { id: true, name: true, status: true, naverProductId: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, freeShippingThreshold: true, instant_discount: true, customer_benefit: true, margin: true },
   });
   const noSupply = all.filter((p) => !(p.supplierPrice > 0) || !(p.salePrice > 0));
   const noSupplyNonZero = noSupply.filter((p) => (p.margin ?? 0) !== 0).length;
@@ -120,7 +120,7 @@ async function main() {
     .filter((p) => p.supplierPrice > 0 && p.salePrice > 0)
     .map((p) => {
       const before = Number(p.margin) || 0;
-      const shipping = { shippingFeeType: p.shipping_fee_type ?? 'paid', shippingFee: p.shippingFee, supplierShippingFee: p.supplierShippingFee };
+      const shipping = { shippingFeeType: p.shipping_fee_type ?? 'paid', shippingFee: p.shippingFee, supplierShippingFee: p.supplierShippingFee, freeThreshold: p.freeShippingThreshold };
       const discount = productDiscount(p);
       const after = storedMarginPct(p.supplierPrice, p.salePrice, shipping, rates, discount);
       const pm = productMargin(p.supplierPrice, p.salePrice, shipping, rates, discount);
@@ -134,7 +134,7 @@ async function main() {
         shippingFee: p.shippingFee,
         shippingFeeType: p.shipping_fee_type ?? 'paid',
         supplierShippingFee: p.supplierShippingFee,
-        shipNet: sellerShippingCost(shipping, rates.orderMgmtFeeRate).net,
+        shipNet: pm.shipping.net,
         discount: pm.discount,
         netSale: pm.netSale,
         profit: Math.round(pm.profit),

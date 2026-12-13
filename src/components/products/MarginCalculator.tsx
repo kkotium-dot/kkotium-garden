@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { getNaverFeeRate, getNaverFeeRateByD1, getNaverFeeBreakdown, getMarginProfile, getMarginRatesByGrade, type SalesChannel, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
-import { sellerShippingCost, shippingCostLabel, productMargin } from '@/lib/products/product-margin';
+import { sellerShippingCost, shippingCostLabel, productMargin, netSalePrice } from '@/lib/products/product-margin';
 import { getReturnCareFee } from '@/lib/return-care-fees';
 import ElevatedDropdown from '@/components/common/ElevatedDropdown';
 import { NumberInput } from '@/components/common/NumberInput';
@@ -32,6 +32,8 @@ interface MarginCalculatorProps {
   // single rule (product-margin.ts sellerShippingCost). Type omitted -> seller pays.
   shippingFeeType?: string;
   supplierShippingFee?: number;
+  /** PAR-2: conditional free threshold; the sale price after discount decides who pays. */
+  freeShippingThreshold?: number;
   categoryPath?: string;
   categoryCode?: string;
   onSupplierPriceChange: (price: number) => void;
@@ -285,6 +287,7 @@ export function MarginCalculator({
   shippingFee: extShipping = 0,
   shippingFeeType,
   supplierShippingFee,
+  freeShippingThreshold,
   categoryPath: extCatPath,
   categoryCode: extCatCode,
   onSupplierPriceChange,
@@ -374,10 +377,11 @@ export function MarginCalculator({
   // MARGIN-FIX: seller's net shipping cost under the single rule.
   const shipCost = useMemo(
     () => sellerShippingCost(
-      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee },
+      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee, freeThreshold: freeShippingThreshold },
       feeBreakdown.orderManagementRate,
+      netSalePrice(local.salePrice, { unit: local.discountUnit === 'percent' ? 'PERCENT' : 'WON', value: local.instantDiscount }),
     ),
-    [shippingFeeType, local.shippingFee, supplierShippingFee, feeBreakdown.orderManagementRate],
+    [shippingFeeType, local.shippingFee, supplierShippingFee, freeShippingThreshold, feeBreakdown.orderManagementRate, local.salePrice, local.discountUnit, local.instantDiscount],
   );
 
   // Core calculation
@@ -455,12 +459,12 @@ export function MarginCalculator({
     if (local.supplierPrice <= 0 || local.salePrice <= 0) return null;
     const m = productMargin(
       local.supplierPrice, local.salePrice,
-      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee },
+      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee, freeThreshold: freeShippingThreshold },
       getMarginRatesByGrade(sellerGrade),
       { unit: local.discountUnit === 'percent' ? 'PERCENT' : 'WON', value: local.instantDiscount },
     );
     return { margin: Math.round(m.margin * 10) / 10, profit: Math.round(m.profit) };
-  }, [local.supplierPrice, local.salePrice, local.shippingFee, local.discountUnit, local.instantDiscount, shippingFeeType, supplierShippingFee, sellerGrade]);
+  }, [local.supplierPrice, local.salePrice, local.shippingFee, local.discountUnit, local.instantDiscount, shippingFeeType, supplierShippingFee, freeShippingThreshold, sellerGrade]);
 
   const headlineMargin = baseMargin?.margin ?? breakdown.marginRate;
   const marginLevel = useMemo(
@@ -917,6 +921,12 @@ export function MarginCalculator({
                   <span>{shippingCostLabel(shipCost)}</span>
                   <span>{shipCost.net.toLocaleString()}원</span>
                 </div>
+                {shipCost.quantityBased && (
+                  <p className="text-[11px] text-gray-500 pl-2">수량별 배송비: 1개 주문 기준으로 계산했어요</p>
+                )}
+                {shipCost.supplierFeeUnverified && (
+                  <p className="text-[11px] text-orange-600 pl-2">공급사 배송비 확인 필요 (판매 배송비와 같다고 가정)</p>
+                )}
                 <div className="flex justify-between">
                   <span>포장비</span>
                   <span>{local.packagingCost.toLocaleString()}원</span>

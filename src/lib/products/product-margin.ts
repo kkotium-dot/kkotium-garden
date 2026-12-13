@@ -21,7 +21,14 @@
 // payment) and no sales fee.
 // Calculators that keep their own extra costs (return risk, packaging, ads) take
 // their shipping input from sellerShippingCost() so the shipping rule is shared.
+// PAR-2 (2026-12-13): conditional free shipping is decided by the price the
+// buyer pays. netSale (salePrice - instant discount) >= the free threshold ->
+// the buyer pays no shipping and the seller pays the supplier's fee in full;
+// below it -> the buyer pays (single-order basis, as before). Quantity-based
+// store shipping (UNIT/RANGE_QUANTITY_PAID, form '수량별'/'구간별') stays 'paid'
+// on a one-item order and is flagged so calculators can say so.
 import { NAVER_DEFAULT_FEE_RATE, getOrderMgmtFeeRateByGrade } from '@/lib/naver-fee-rates-2026';
+import { shippingFeeTypeFromCode } from '@/lib/shipping/shipping-fee-kind';
 
 /** Buyer-charged shipping fee when nothing better is known (Product.shippingFee default). */
 export const DEFAULT_BUYER_SHIPPING_FEE = 3000;
@@ -35,6 +42,10 @@ export interface MarginShipping {
   shippingFee?: number | null;
   /** What the supplier charges the seller to ship (Product.supplierShippingFee). Missing -> shippingFee. */
   supplierShippingFee?: number | null;
+  /** Conditional free shipping threshold (Product.freeShippingThreshold / form). */
+  freeThreshold?: number | null;
+  /** false = supplierShippingFee has no source (assumed); calculators show '공급사 배송비 확인 필요'. */
+  supplierShippingFeeKnown?: boolean;
 }
 
 /**
@@ -45,12 +56,14 @@ export function productShipping(p: {
   shipping_fee_type?: string | null;
   shippingFee?: number | null;
   supplierShippingFee?: number | null;
+  freeShippingThreshold?: number | null;
 }): MarginShipping {
   const fee = p.shippingFee == null ? DEFAULT_BUYER_SHIPPING_FEE : Number(p.shippingFee) || 0;
   return {
     shippingFeeType: p.shipping_fee_type || 'paid',
     shippingFee: fee,
     supplierShippingFee: p.supplierShippingFee == null ? DEFAULT_BUYER_SHIPPING_FEE : Number(p.supplierShippingFee) || 0,
+    freeThreshold: p.freeShippingThreshold == null ? null : Number(p.freeShippingThreshold) || null,
   };
 }
 
@@ -61,7 +74,8 @@ export function productShipping(p: {
  */
 export function sourcingShipping(supplierShipFee?: number | null): MarginShipping {
   const sup = typeof supplierShipFee === 'number' && Number.isFinite(supplierShipFee) && supplierShipFee >= 0 ? supplierShipFee : DEFAULT_BUYER_SHIPPING_FEE;
-  return { shippingFeeType: 'paid', shippingFee: DEFAULT_BUYER_SHIPPING_FEE, supplierShippingFee: sup };
+  const known = typeof supplierShipFee === 'number' && Number.isFinite(supplierShipFee) && supplierShipFee >= 0;
+  return { shippingFeeType: 'paid', shippingFee: DEFAULT_BUYER_SHIPPING_FEE, supplierShippingFee: sup, supplierShippingFeeKnown: known };
 }
 
 export interface MarginRates {
@@ -80,6 +94,12 @@ export interface ShippingCost {
   payer: ShippingPayer;
   /** Conditional free shipping, counted as a single order below the threshold (buyer pays). */
   singleOrderBasis: boolean;
+  /** Conditional free shipping with netSale >= threshold: the seller pays in full. */
+  thresholdMet: boolean;
+  /** Store charges per quantity; the cost is for a one-item order. */
+  quantityBased: boolean;
+  /** supplierShippingFee was assumed, not sourced. */
+  supplierFeeUnverified: boolean;
   supplierShippingFee: number;
   /** Shipping fee received from the buyer (0 when the seller pays). */
   received: number;
@@ -98,10 +118,18 @@ const n0 = (v: number | null | undefined) => {
 export function normalizeShippingFeeType(t: string | null | undefined): 'paid' | 'free' | 'conditional' | null {
   const s = String(t ?? '').trim().toLowerCase().replace(/[\s_-]/g, '');
   if (!s) return null;
-  if (s === 'free' || s === '무료' || s === '0' || s === '4') return 'free';
-  if (s.includes('conditional') || s.includes('조건부') || s === '2' || s === '3') return 'conditional';
-  if (s === 'paid' || s === '유료' || s === '1') return 'paid';
+  // Numeric = recipe code (shipping_templates.shipping_type): one table, one function.
+  if (/^\d+$/.test(s)) return s === '0' ? 'free' : shippingFeeTypeFromCode(Number(s));
+  if (s === 'free' || s === '무료') return 'free';
+  if (s.includes('conditional') || s.includes('조건부')) return 'conditional';
+  if (s === 'paid' || s === '유료' || isQuantityShipping(s)) return 'paid';
   return null;
+}
+
+/** Quantity/range-based store shipping (UNIT_QUANTITY_PAID, RANGE_QUANTITY_PAID, form 수량별/구간별). */
+export function isQuantityShipping(t: string | null | undefined): boolean {
+  const s = String(t ?? '').trim().toLowerCase().replace(/[\s_-]/g, '');
+  return s.includes('quantity') || s === '수량별' || s === '구간별';
 }
 
 const FORM_LABEL = { paid: '유료', free: '무료', conditional: '조건부 무료' } as const;
@@ -121,29 +149,42 @@ export function shippingFeeTypeFormLabel(t: string | null | undefined): '유료'
  * Type unknown -> the seller pays in full (conservative, the old behaviour);
  * Product rows always carry a type (default 'paid').
  */
-export function sellerShippingCost(s: MarginShipping, orderMgmtFeeRate: number = DEFAULT_MARGIN_RATES.orderMgmtFeeRate): ShippingCost {
+export function sellerShippingCost(
+  s: MarginShipping,
+  orderMgmtFeeRate: number = DEFAULT_MARGIN_RATES.orderMgmtFeeRate,
+  netSale?: number | null,
+): ShippingCost {
   const type = normalizeShippingFeeType(s.shippingFeeType);
   const fee = n0(s.shippingFee);
   const supplier = s.supplierShippingFee == null ? fee : n0(s.supplierShippingFee);
-  if (type === 'paid' || type === 'conditional') {
+  const flags = {
+    quantityBased: isQuantityShipping(s.shippingFeeType),
+    supplierFeeUnverified: s.supplierShippingFeeKnown === false || s.supplierShippingFee == null,
+  };
+  const threshold = n0(s.freeThreshold);
+  const thresholdMet = type === 'conditional' && threshold > 0 && netSale != null && netSale >= threshold;
+  if ((type === 'paid' || type === 'conditional') && !thresholdMet) {
     const feeOnReceived = Math.round(fee * orderMgmtFeeRate);
     return {
       payer: 'buyer',
       singleOrderBasis: type === 'conditional',
+      thresholdMet: false,
+      ...flags,
       supplierShippingFee: supplier,
       received: fee,
       feeOnReceived,
       net: supplier - fee + feeOnReceived,
     };
   }
-  return { payer: 'seller', singleOrderBasis: false, supplierShippingFee: supplier, received: 0, feeOnReceived: 0, net: supplier };
+  return { payer: 'seller', singleOrderBasis: false, thresholdMet, ...flags, supplierShippingFee: supplier, received: 0, feeOnReceived: 0, net: supplier };
 }
 
 /** One-line label for calculator breakdowns, e.g. '배송비: 구매자 부담 · 순 −58원'. */
 export function shippingCostLabel(c: ShippingCost): string {
   const amt = `${c.net > 0 ? '−' : c.net < 0 ? '+' : ''}${Math.abs(c.net).toLocaleString('ko-KR')}원`;
   const who = c.payer === 'buyer' ? '구매자 부담' : '판매자 부담';
-  return `배송비: ${who}${c.singleOrderBasis ? '(단건 기준)' : ''} · 순 ${amt}`;
+  const note = c.thresholdMet ? '(무료 기준 충족)' : c.singleOrderBasis ? '(단건 기준)' : c.quantityBased ? '(수량별 · 1개 기준)' : '';
+  return `배송비: ${who}${note} · 순 ${amt}`;
 }
 
 // MARGIN-FIX-2 (2026-12-13): the price the buyer actually pays is the sale price
@@ -216,7 +257,7 @@ export function productMargin(
   const sp = n0(supplierPrice);
   const disc = discountWon(salePrice, discount);
   const net = Math.max(0, n0(salePrice) - disc);
-  const ship = sellerShippingCost(shipping, rates.orderMgmtFeeRate);
+  const ship = sellerShippingCost(shipping, rates.orderMgmtFeeRate, net);
   const fee = net * rates.feeRate;
   const profit = net - sp - ship.net - fee;
   return { netSale: net, discount: disc, fee, shipping: ship, profit, margin: net > 0 ? (profit / net) * 100 : 0 };
@@ -250,16 +291,26 @@ export function priceForTargetMargin(
   if (sp <= 0) return 0;
   const denom = 1 - rates.feeRate - targetPct / 100;
   if (denom <= 0) return 0;
-  const ship = sellerShippingCost(shipping, rates.orderMgmtFeeRate).net;
-  const net = (sp + ship) / denom;
-  let list = net;
-  if (typeof discount === 'number') list = net + n0(discount);
-  else if (discount && discount.unit === 'PERCENT') list = net / Math.max(0.01, 1 - Math.min(n0(discount.value), 99) / 100);
-  else if (discount) list = net + n0(discount.value);
-  let price = Math.max(100, Math.ceil(list / 100) * 100);
-  // Float/rounding edge: step up until the margin really clears the target.
-  for (let i = 0; i < 100000 && productMargin(sp, price, shipping, rates, discount).margin < targetPct; i++) price += 100;
-  return price;
+  const toList = (net: number) => {
+    if (typeof discount === 'number') return net + n0(discount);
+    if (discount && discount.unit === 'PERCENT') return net / Math.max(0.01, 1 - Math.min(n0(discount.value), 99) / 100);
+    if (discount) return net + n0(discount.value);
+    return net;
+  };
+  // Conditional free shipping: the shipping cost depends on the price, so try
+  // both sides of the threshold (buyer pays below / seller pays at or above)
+  // and keep the lowest price that really clears the target.
+  const below = sellerShippingCost(shipping, rates.orderMgmtFeeRate, 0).net;
+  const above = sellerShippingCost(shipping, rates.orderMgmtFeeRate, Number.MAX_SAFE_INTEGER).net;
+  const clears = (p: number) => productMargin(sp, p, shipping, rates, discount).margin >= targetPct;
+  let best = 0;
+  for (const ship of below === above ? [below] : [below, above]) {
+    let price = Math.max(100, Math.ceil(toList((sp + ship) / denom) / 100) * 100);
+    // Float/rounding edge and threshold crossing: step up until it really clears.
+    for (let i = 0; i < 100000 && !clears(price); i++) price += 100;
+    if (clears(price) && (best === 0 || price < best)) best = price;
+  }
+  return best;
 }
 
 /**
@@ -271,6 +322,7 @@ export function productMarginInputs(p: {
   shipping_fee_type?: string | null;
   shippingFee?: number | null;
   supplierShippingFee?: number | null;
+  freeShippingThreshold?: number | null;
   instant_discount?: unknown;
   customer_benefit?: unknown;
 }): { shipping: MarginShipping; instantDiscount: InstantDiscount } {

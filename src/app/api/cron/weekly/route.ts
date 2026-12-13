@@ -127,7 +127,7 @@ export const GET = withCronLogging('/api/cron/weekly', async (req: NextRequest) 
       select: {
         salePrice: true, supplierPrice: true, naverCategoryCode: true,
         name: true, keywords: true, tags: true, mainImage: true,
-        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true,
+        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, freeShippingThreshold: true, instant_discount: true,
       },
     });
 

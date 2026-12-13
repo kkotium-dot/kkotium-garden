@@ -38,7 +38,7 @@ export async function POST(req: Request) {
         salePrice: true, supplierPrice: true,
         naverCategoryCode: true, mainImage: true,
         keywords: true, tags: true,
-        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true,
+        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, freeShippingThreshold: true, instant_discount: true,
         aiScore: true,  // previously stored score
       },
     });

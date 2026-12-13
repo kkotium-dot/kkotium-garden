@@ -766,9 +766,11 @@ function NewProductPageInner() {
   // SFS-2: the 배송비 유형 is saved to Product.shipping_fee_type (paid/free/
   // conditional) so the stored margin follows what the form shows. 수량별/구간별
   // have no margin meaning and are not sent (the row keeps its value).
-  const shippingFeeTypeField = (): { shipping_fee_type?: string } => {
+  const shippingFeeTypeField = (): { shipping_fee_type?: string; freeShippingThreshold?: number | null } => {
     const t = normalizeShippingFeeType(deliveryFeeType);
-    return t ? { shipping_fee_type: t } : {};
+    if (!t) return {};
+    // PAR-2: the threshold goes with the type (null when not conditional).
+    return { shipping_fee_type: t, freeShippingThreshold: t === 'conditional' ? (Number(conditionalFreeAmount) || null) : null };
   };
   const [conditionalFreeAmount, setConditionalFreeAmount] = useState(String(KKOTIUM_DEFAULTS.freeShippingMin));
   const [returnFee, setReturnFee]     = useState(String(KKOTIUM_DEFAULTS.returnShippingFee));
@@ -1524,6 +1526,7 @@ function NewProductPageInner() {
           const feeLabel = shippingFeeTypeFormLabel(p.shipping_fee_type);
           if (feeLabel) setDeliveryFeeType(feeLabel);
           if (!p.shipping_templates?.id && p.shippingFee != null) setBasicDeliveryFee(String(p.shippingFee));
+          if (feeLabel === '조건부 무료' && Number(p.freeShippingThreshold) > 0) setConditionalFreeAmount(String(p.freeShippingThreshold));
         }
         // SEED_ROUNDTRIP_2026-12-09 — options were saved (product_options) but never
         // restored, so a re-opened product looked option-less and a seed-planting
@@ -5579,6 +5582,7 @@ const handleGenerate = async () => {
               discountUnit={discountUnit === '%' ? '%' : 'won'}
               shippingFee={Number(basicDeliveryFee) || 3000}
               shippingFeeType={deliveryFeeType}
+              freeShippingThreshold={deliveryFeeType === '조건부 무료' ? Number(conditionalFreeAmount) || undefined : undefined}
               categoryPath={
                 [d1, d2, d3, d4].filter(Boolean).join(' > ') || undefined
               }
