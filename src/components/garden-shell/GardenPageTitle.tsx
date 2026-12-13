@@ -6,13 +6,25 @@
 
 import { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { isDashboardRoute, pageTitleFor } from './nav-model';
+import { isCompactTitleRoute, isDashboardRoute, pageTitleFor } from './nav-model';
 
 function GardenPageTitleInner() {
   const pathname = usePathname() ?? '/';
   const tabQuery = useSearchParams().get('tab');
   if (isDashboardRoute(pathname)) return null;
   const t = pageTitleFor(pathname, tabQuery);
+  if (t && isCompactTitleRoute(pathname)) {
+    return (
+      <>
+        <div className="gd-title gd-title--compact">
+          {t.hand && <span className="gd-title__hand gd-hw" aria-hidden="true">{t.hand}</span>}
+          <p className="gd-title__ko">{t.ko}</p>
+          <span className="gd-title__crumb gd-mono">{t.crumb}</span>
+        </div>
+        <div className="gd-cut" aria-hidden="true" />
+      </>
+    );
+  }
   return (
     <>
       {t && (

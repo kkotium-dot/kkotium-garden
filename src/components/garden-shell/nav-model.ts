@@ -134,12 +134,23 @@ export function handSafe(text: string): string {
 export function pageTitleFor(pathname: string, tabQuery: string | null): PageTitle | null {
   const m = bestMatch(pathname, tabQuery);
   if (!m) return null;
+  const trail = m.unit.ko === m.link.ko ? [m.link.ko] : [m.unit.ko, m.link.ko];
   return {
-    crumb: `${m.unit.sectionKey.toUpperCase()} / ${m.link.ko} · ${pathname}`,
+    crumb: [m.unit.sectionKey.toUpperCase(), ...trail].join(' / '),
     ko: m.link.ko,
     hand: handSafe(m.link.en),
     sub: m.sub,
   };
+}
+
+/** Routes whose workspace fills the screen get the compact title strip. */
+export function isCompactTitleRoute(pathname: string): boolean {
+  return (
+    pathname === '/studio' ||
+    pathname.startsWith('/studio/') ||
+    pathname === '/products/new' ||
+    /^\/products\/[^/]+\/edit$/.test(pathname)
+  );
 }
 
 /** The dashboard keeps the lined menu; every other route is a work page. */

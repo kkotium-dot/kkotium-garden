@@ -3,8 +3,10 @@
 // - Icon: red line envelope with a solid red flower on its top-right corner.
 // - One red hand-written line that follows the app state (top priority only).
 // - Mac banner slides in top-right on a new state, hides after ~6s.
-// - Clicking the icon lists recent notices. Read state lives in
-//   localStorage only (no server write).
+// - Clicking the icon lists recent Kkotti notices (read state in
+//   localStorage only) and the app notifications that used to sit behind the
+//   bell (NotificationCenter, same /api/notifications endpoints: poll every
+//   30s, click = mark read, mark all read).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -16,6 +18,15 @@ const RECENT_KEY = 'gd-kkotti-recent';
 const RECENT_MAX = 10;
 const BANNER_MS = 6000;
 
+interface ServerNotification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  time: string;
+  read: boolean;
+}
+
 interface RecentNotice {
   id: string;
   level: KkottiLevel;
@@ -24,6 +35,8 @@ interface RecentNotice {
 }
 
 const L = strings.kkotti;
+const N = strings.kkotti.notices;
+const POLL_MS = 30_000;
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -84,12 +97,55 @@ export default function KkottiNotice({ compact = false }: { compact?: boolean })
   const [banner, setBanner] = useState<RecentNotice | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [recent, setRecent] = useState<RecentNotice[]>([]);
+  const [server, setServer] = useState<ServerNotification[]>([]);
+  const [unread, setUnread] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setRecent(readJson<RecentNotice[]>(RECENT_KEY, []));
   }, []);
+
+  // App notifications (moved from NotificationCenter, same behaviour).
+  const fetchServer = useCallback(async () => {
+    try {
+      const res = await fetch('/api/notifications');
+      if (!res.ok) return;
+      const data = await res.json();
+      setServer(data.notifications || []);
+      setUnread(data.unreadCount || 0);
+    } catch {
+      /* keep the last list; the next poll retries */
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchServer();
+    const id = setInterval(fetchServer, POLL_MS);
+    return () => clearInterval(id);
+  }, [fetchServer]);
+
+  const markRead = async (id: string) => {
+    try {
+      const res = await fetch(`/api/notifications/${id}/read`, { method: 'POST' });
+      if (!res.ok) return;
+      setServer((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+      setUnread((prev) => Math.max(0, prev - 1));
+    } catch {
+      /* ignore: stays unread */
+    }
+  };
+
+  const markAll = async () => {
+    try {
+      const res = await fetch('/api/notifications/read-all', { method: 'POST' });
+      if (!res.ok) return;
+      setServer((prev) => prev.map((n) => ({ ...n, read: true })));
+      setUnread(0);
+    } catch {
+      /* ignore: stays unread */
+    }
+  };
 
   // New state -> banner once per id.
   useEffect(() => {
@@ -130,12 +186,13 @@ export default function KkottiNotice({ compact = false }: { compact?: boolean })
       <button
         type="button"
         className="gd-kk__icon"
-        aria-label={L.iconAria}
+        aria-label={unread > 0 ? `${L.iconAria} · ${N.unread.replace('{n}', String(unread))}` : L.iconAria}
         aria-expanded={listOpen}
         aria-haspopup="dialog"
         onClick={() => setListOpen((v) => !v)}
       >
         <KkottiIcon />
+        {unread > 0 && <span className="gd-kk__dot" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {!compact && (
         <span className="gd-kk__line gd-hw" aria-live="polite">
@@ -148,6 +205,29 @@ export default function KkottiNotice({ compact = false }: { compact?: boolean })
           <div className="gd-win__bar">
             <span className="gd-win__lights" aria-hidden="true"><i /><i /><i /></span>
             <span className="gd-win__title">{L.listTitle}</span>
+          </div>
+          <div className="gd-kk__sec">
+            <span className="gd-eyebrow">{N.server}</span>
+            <span className="gd-kk__meta">{unread > 0 ? N.unread.replace('{n}', String(unread)) : N.allRead}</span>
+            {unread > 0 && <button type="button" className="gd-kk__all" onClick={markAll}>{N.markAll}</button>}
+          </div>
+          {server.length === 0 ? (
+            <p className="gd-kk__empty">{N.serverEmpty}</p>
+          ) : (
+            <ul className="gd-kk__items">
+              {server.map((n) => (
+                <li key={n.id} className={`gd-win__row${n.read ? '' : ' is-unread'}`}>
+                  <button type="button" className="gd-kk__srv" onClick={() => { if (!n.read) markRead(n.id); }}>
+                    <b>{n.title}</b>
+                    <span>{n.message}</span>
+                    <span className="gd-mono">{n.time}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="gd-kk__sec">
+            <span className="gd-eyebrow">{N.kkotti}</span>
           </div>
           {recent.length === 0 ? (
             <p className="gd-kk__empty">{L.listEmpty}</p>

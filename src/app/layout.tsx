@@ -130,28 +130,14 @@ export default function RootLayout({
                   unaffected — flex:1 + minHeight:0 on a scrolling child is
                   the standard, harmless pattern already used one level up. */}
               <div
-                className="px-4 lg:px-8 pt-6 pb-20 lg:pb-8"
-                style={{ flex: 1, minWidth: 0, minHeight: 0 }}
+                className="px-4 lg:px-8 pt-6 pb-8"
+                style={{ flex: '1 0 auto', minWidth: 0 }}
               >
                 {children}
               </div>
-            </main>
-              {/* FOOTER_STICKY_FIX_2026-09-22 (스크린샷 신고: 핑크 이스터에그
-                  바가 화면 중간에 고정돼 콘텐츠를 가림) — 근본원인: footer가
-                  <main>(overflowY:auto 스크롤 컨테이너) 안쪽에 있었고,
-                  marginTop:'auto'로 "콘텐츠 짧으면 바닥에 붙는다" 트릭을
-                  썼는데, #23 수정(rev186)에서 콘텐츠 div에 flex:1을 준 것과
-                  충돌 — flex:1인 형제가 남는 공간을 전부 차지해버려
-                  marginTop:auto가 실제로는 항상 0px로 계산됨(computed-style
-                  실측 확인: marginTop "0px", 스크롤 끝까지 내려도 footer가
-                  뷰포트 하단보다 162px 위에 멈춤). 근본수정: footer를
-                  <main>의 스크롤 콘텐츠에서 완전히 빼내 그 형제(Header/main을
-                  감싸는 flex-column wrapper)의 직계 자식으로 이동 — 이제
-                  footer는 스크롤과 무관하게 항상 화면 최하단에 고정되고,
-                  <main>은 그 위 남는 공간에서만 독립적으로 스크롤된다(원래
-                  주석이 의도했던 "always at true bottom"을 실제로 달성).
-                  #23(Studio flex:1/minHeight:0 체인)은 <main> 내부 구조라
-                  전혀 영향받지 않음. */}
+              {/* D1 P2.1 (2026-12-13): the verse footer now sits at the end of the
+                  scroll content (in flow) instead of pinned under <main>. The
+                  spacer below keeps it clear of MobileTabBar under lg. */}
               <footer style={{
                 background: '#e8527a',
                 display: 'flex',
@@ -177,6 +163,8 @@ export default function RootLayout({
                 </p>
                 <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', flexShrink: 0 }}>✿</span>
               </footer>
+              <div className="lg:hidden" aria-hidden="true" style={{ height: 64, flexShrink: 0 }} />
+            </main>
           </div>
         </div>
         {/* Phase 2-MOBILE-1: fixed bottom tab bar — only renders under lg. */}
