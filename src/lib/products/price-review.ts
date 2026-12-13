@@ -47,8 +47,12 @@ export interface PriceReviewInput {
   instant_discount?: unknown;
   customer_benefit?: unknown;
   mainImage?: string | null;
-  /** Lowest competitor price from the latest competitor snapshot, if any. */
-  competitorMin?: number | null;
+  /**
+   * COMP-1(a): lowest WHOLESALE price (domeggook supply market, first page of a
+   * name-token search) from the latest competitor snapshot. Not a retail price
+   * and possibly a different product: reference only, compared with supplierPrice.
+   */
+  wholesaleMin?: number | null;
   /** Open supply-price-up alert (PriceMovementAlert direction 'up', unresolved). */
   supplyUp?: { deltaPct: number; currentPrice: number } | null;
 }
@@ -67,9 +71,9 @@ export interface PriceReviewItem {
   fitPrice: number;    // 0 = unreachable
   fitMarginPct: number;
   fitProfit: number;
-  competitorMin: number | null;
-  /** fitPrice above the lowest competitor price. null = no competitor data. */
-  fitAboveCompetitor: boolean | null;
+  wholesaleMin: number | null;
+  /** Our supplierPrice above the wholesale minimum. null = no snapshot data. */
+  supplierAboveWholesale: boolean | null;
   supplyUp: { deltaPct: number; currentPrice: number } | null;
 }
 
@@ -116,7 +120,7 @@ export function reviewProduct(
 
   const fit = fitPrice(p.supplierPrice, shipping, s, rates, discount);
   const fitM = fit > 0 ? productMargin(p.supplierPrice, fit, shipping, rates, discount) : null;
-  const competitorMin = typeof p.competitorMin === 'number' && p.competitorMin > 0 ? p.competitorMin : null;
+  const wholesaleMin = typeof p.wholesaleMin === 'number' && p.wholesaleMin > 0 ? p.wholesaleMin : null;
   return {
     id: p.id,
     name: p.name,
@@ -130,8 +134,8 @@ export function reviewProduct(
     fitPrice: fit,
     fitMarginPct: fitM ? round1(fitM.margin) : 0,
     fitProfit: fitM ? Math.round(fitM.profit) : 0,
-    competitorMin,
-    fitAboveCompetitor: competitorMin == null || fit <= 0 ? null : fit > competitorMin,
+    wholesaleMin,
+    supplierAboveWholesale: wholesaleMin == null ? null : p.supplierPrice > wholesaleMin,
     supplyUp: p.supplyUp ?? null,
   };
 }
