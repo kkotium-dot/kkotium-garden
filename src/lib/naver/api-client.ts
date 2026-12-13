@@ -972,10 +972,67 @@ export async function getOrderDetails(productOrderIds: string[]): Promise<any[]>
   return r?.data ?? [];
 }
 
-/** Get today's order summary (count + revenue) for dashboard */
-export async function getTodayOrderSummary(): Promise<{
-  count: number; revenue: number; paidAmount: number;
-}> {
+// ── Today's order summary: shared server-side cache ─────────────────────────
+// DASHBOARD_RATE_LIMIT_FIX_2026-12-13: every page polls /api/dashboard/stats
+// (sidebar badges + dashboard, 60s SWR, revalidate on focus), and each call
+// used to hit the Naver order API directly. With several tabs or devices open
+// this burst past the Naver rate limit (prod 2026-12-12 ~20:24 KST: 100+
+// 429 RATE_LIMIT responses in about a minute). One cached summary per warm
+// instance, shared in-flight request, and a short failure cache keep the
+// dashboard to at most ~1 Naver call per minute per instance.
+type TodayOrderSummary = { count: number; revenue: number; paidAmount: number };
+
+const TODAY_SUMMARY_TTL_MS = 60_000;
+const TODAY_SUMMARY_ERROR_TTL_MS = 30_000;
+
+let todaySummaryCache:
+  | { status: 'ok'; at: number; kstDay: number; value: TodayOrderSummary }
+  | { status: 'error'; at: number; kstDay: number; error: unknown }
+  | null = null;
+let todaySummaryInFlight: Promise<TodayOrderSummary> | null = null;
+
+function currentKstDay(nowMs: number): number {
+  return Math.floor((nowMs + 9 * 60 * 60 * 1000) / 86400000);
+}
+
+/**
+ * Get today's order summary (count + revenue) for dashboard.
+ * Cached for 60s (failures for 30s) and de-duplicated while in flight.
+ * Failures are re-thrown from the cache unchanged so the stats route keeps
+ * classifying them honestly (#62/#82) instead of showing fake zeros.
+ */
+export async function getTodayOrderSummary(): Promise<TodayOrderSummary> {
+  const nowMs = Date.now();
+  const kstDay = currentKstDay(nowMs);
+  const cached = todaySummaryCache;
+  if (cached && cached.kstDay === kstDay) {
+    const age = nowMs - cached.at;
+    // String discriminant: tsconfig has strict=false, so boolean literal
+    // discriminants do not narrow.
+    if (cached.status === 'ok') {
+      if (age < TODAY_SUMMARY_TTL_MS) return cached.value;
+    } else if (age < TODAY_SUMMARY_ERROR_TTL_MS) {
+      throw cached.error;
+    }
+  }
+  if (todaySummaryInFlight) return todaySummaryInFlight;
+
+  todaySummaryInFlight = fetchTodayOrderSummary()
+    .then((value) => {
+      todaySummaryCache = { status: 'ok', at: Date.now(), kstDay, value };
+      return value;
+    })
+    .catch((error: unknown) => {
+      todaySummaryCache = { status: 'error', at: Date.now(), kstDay, error };
+      throw error;
+    })
+    .finally(() => {
+      todaySummaryInFlight = null;
+    });
+  return todaySummaryInFlight;
+}
+
+async function fetchTodayOrderSummary(): Promise<TodayOrderSummary> {
   // KST today 00:00 ~ now
   const now   = new Date();
   const kstOffset = 9 * 60 * 60 * 1000;
