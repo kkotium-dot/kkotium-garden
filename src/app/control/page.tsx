@@ -7,6 +7,7 @@
 import PublishControlTowerWidget from '@/components/dashboard/PublishControlTowerWidget';
 import ControlTowerMatrixWidget from '@/components/dashboard/ControlTowerMatrixWidget';
 import { Workflow } from 'lucide-react';
+import OrderSyncHealthBadge from '@/components/control/OrderSyncHealthBadge';
 
 export default function ControlPage() {
   return (
@@ -29,6 +30,7 @@ export default function ControlPage() {
         <div style={{ height: 2.5, background: '#FFB3CE', borderRadius: 99, margin: '10px 0 6px' }} />
       </div>
 
+      <OrderSyncHealthBadge />
       <PublishControlTowerWidget />
       <ControlTowerMatrixWidget />
     </div>
