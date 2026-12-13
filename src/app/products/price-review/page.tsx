@@ -2,7 +2,7 @@
 // src/app/products/price-review/page.tsx
 // ============================================================================
 // PRICE-REVIEW (2026-12-13) — '가격 다시 보기' list.
-// 상품 / 지금가 / 마진 / 맞춤가 / 경쟁 최저가 / [씨앗심기에서 수정].
+// 상품 / 지금가 / 마진 / 맞춤가 / 도매 최저가(참고) / [씨앗심기에서 수정].
 // Read only: the button only opens the existing seed editor
 // (/products/new?edit=<id>). No store price is changed here (#409).
 // Data: GET /api/products/price-review (src/lib/products/price-review.ts).
@@ -66,6 +66,7 @@ export default function PriceReviewPage() {
             </p>
           )}
           <p className="text-xs text-gray-400">{t.shippingNote}</p>
+          <p className="text-xs text-gray-400">{t.wholesaleNote}</p>
           {c && (
             <div className="flex flex-wrap gap-2 pt-1">
               <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ color: TONE.warn.color, background: TONE.warn.bg }}>{fill(t.counts.warn, { n: c.warn })}</span>
@@ -92,7 +93,7 @@ export default function PriceReviewPage() {
                   <th className="text-right font-semibold px-3 py-2.5">{t.col.now}</th>
                   <th className="text-right font-semibold px-3 py-2.5">{t.col.margin}</th>
                   <th className="text-right font-semibold px-3 py-2.5">{t.col.fit}</th>
-                  <th className="text-right font-semibold px-3 py-2.5">{t.col.competitor}</th>
+                  <th className="text-right font-semibold px-3 py-2.5">{t.col.wholesale}</th>
                   <th className="px-4 py-2.5" />
                 </tr>
               </thead>
@@ -136,16 +137,16 @@ export default function PriceReviewPage() {
                         ) : <span className="text-gray-400">{t.unreachable}</span>}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">
-                        {it.competitorMin != null ? (
+                        {it.wholesaleMin != null ? (
                           <>
-                            <p className="text-gray-800">{won(it.competitorMin)}</p>
-                            {it.fitAboveCompetitor != null && (
-                              <p className={`text-[11px] ${it.fitAboveCompetitor ? 'text-orange-600' : 'text-gray-400'}`}>
-                                {it.fitAboveCompetitor ? t.aboveCompetitor : t.belowCompetitor}
+                            <p className="text-gray-800">{won(it.wholesaleMin)}</p>
+                            {it.supplierAboveWholesale != null && (
+                              <p className={`text-[11px] ${it.supplierAboveWholesale ? 'text-orange-600' : 'text-gray-400'}`}>
+                                {it.supplierAboveWholesale ? t.aboveWholesale : t.belowWholesale}
                               </p>
                             )}
                           </>
-                        ) : <span className="text-gray-300">{t.noCompetitor}</span>}
+                        ) : <span className="text-gray-300">{t.noWholesale}</span>}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <Link

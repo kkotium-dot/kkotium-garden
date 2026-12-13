@@ -28,9 +28,10 @@ assert.equal(reviewProduct({ id: 'd', ...base, salePrice: 10000, supplierPrice: 
 // No supplier price -> skipped
 assert.equal(reviewProduct({ id: 'e', ...base, salePrice: 10000, supplierPrice: 0 }), null);
 // Competitor flag
-const comp = reviewProduct({ id: 'f', ...base, salePrice: 10000, supplierPrice: 6500, competitorMin: 9000 })!;
-assert.equal(comp.fitAboveCompetitor, comp.fitPrice > 9000);
-assert.equal(sug.fitAboveCompetitor, null);
+const comp = reviewProduct({ id: 'f', ...base, salePrice: 10000, supplierPrice: 6500, wholesaleMin: 5500 })!;
+assert.equal(comp.wholesaleMin, 5500);
+assert.equal(comp.supplierAboveWholesale, true); // supplier 6500 > wholesale 5500
+assert.equal(sug.supplierAboveWholesale, null);
 // Ordering: supply-up first, then warn, then lowest margin
 const list = buildPriceReview([
   { id: 'c', ...base, salePrice: 10000, supplierPrice: 6500 },

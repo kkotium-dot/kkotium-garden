@@ -60,8 +60,8 @@ export async function loadPriceReview(): Promise<{
   });
   const ids = products.map((p) => p.id);
 
-  // Latest competitor snapshot per product (lowest price seen in it).
-  const competitorMin = new Map<string, number>();
+  // Latest competitor snapshot per product: its lowest WHOLESALE price (COMP-1).
+  const wholesaleMin = new Map<string, number>();
   // Open supply-price-up alerts (latest per product).
   const supplyUp = new Map<string, { deltaPct: number; currentPrice: number }>();
   if (ids.length > 0) {
@@ -71,7 +71,7 @@ export async function loadPriceReview(): Promise<{
       select: { productId: true, minPrice: true },
     });
     for (const s of snaps) {
-      if (!competitorMin.has(s.productId) && typeof s.minPrice === 'number') competitorMin.set(s.productId, s.minPrice);
+      if (!wholesaleMin.has(s.productId) && typeof s.minPrice === 'number') wholesaleMin.set(s.productId, s.minPrice);
     }
     const alerts = await prisma.priceMovementAlert.findMany({
       where: { productId: { in: ids }, direction: 'up', resolvedAt: null },
@@ -85,7 +85,7 @@ export async function loadPriceReview(): Promise<{
 
   const inputs: PriceReviewInput[] = products.map((p) => ({
     ...p,
-    competitorMin: competitorMin.get(p.id) ?? null,
+    wholesaleMin: wholesaleMin.get(p.id) ?? null,
     supplyUp: supplyUp.get(p.id) ?? null,
   }));
   const items = buildPriceReview(inputs, settings, rates);
