@@ -532,7 +532,7 @@ async function fillEmptySupplierPrices(
   // supplierPrice is a non-null Int (default 0), so "empty" means 0.
   const empty = await prisma.product.findMany({
     where: { id: { in: Array.from(priceById.keys()) }, supplierPrice: 0 },
-    select: { id: true, salePrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true, customer_benefit: true },
+    select: { id: true, salePrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, freeShippingThreshold: true, instant_discount: true, customer_benefit: true },
   });
   let filled = 0;
   const rates = empty.length > 0 ? await getStoredMarginRates() : undefined;
@@ -540,7 +540,7 @@ async function fillEmptySupplierPrices(
     const supplierPrice = priceById.get(p.id)!;
     const data: { supplierPrice: number; margin?: number } = { supplierPrice };
     if (p.salePrice > 0) {
-      data.margin = storedMarginPct(supplierPrice, p.salePrice, { shippingFeeType: p.shipping_fee_type ?? 'paid', shippingFee: p.shippingFee, supplierShippingFee: p.supplierShippingFee }, rates, productDiscount(p)); // MARGIN-FIX-2
+      data.margin = storedMarginPct(supplierPrice, p.salePrice, { shippingFeeType: p.shipping_fee_type ?? 'paid', shippingFee: p.shippingFee, supplierShippingFee: p.supplierShippingFee, freeThreshold: p.freeShippingThreshold }, rates, productDiscount(p)); // MARGIN-FIX-2
     }
     const r = await prisma.product.updateMany({ where: { id: p.id, supplierPrice: 0 }, data });
     filled += r.count;

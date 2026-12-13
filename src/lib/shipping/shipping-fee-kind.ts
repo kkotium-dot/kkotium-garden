@@ -28,6 +28,31 @@ export const SHIPPING_TYPE_CODE: Record<ShippingFeeKind, number> = {
   FREE: 4,
 };
 
+/** Product.shipping_fee_type value for each kind. */
+export const SHIPPING_FEE_TYPE_OF_KIND: Record<ShippingFeeKind, 'paid' | 'conditional' | 'free'> = {
+  PAID: 'paid',
+  CONDITIONAL_FREE: 'conditional',
+  FREE: 'free',
+};
+
+/**
+ * PAR-2: the ONE conversion from a recipe code (shipping_templates.shipping_type,
+ * canonical table: 1,2 = 유료 · 3 = 조건부 · 4 = 무료) to Product.shipping_fee_type.
+ * Unknown code -> null.
+ */
+export function shippingFeeTypeFromCode(code: number | string | null | undefined): 'paid' | 'conditional' | 'free' | null {
+  const n = Number(code);
+  if (n === 1 || n === 2) return 'paid';
+  if (n === 3) return 'conditional';
+  if (n === 4) return 'free';
+  return null;
+}
+
+/** Product.shipping_fee_type of a recipe (money fields first, code as fallback). */
+export function shippingFeeTypeOfTemplate(t: ShippingFeeFields | null | undefined): 'paid' | 'conditional' | 'free' {
+  return SHIPPING_FEE_TYPE_OF_KIND[deriveShippingFeeKind(t)];
+}
+
 /** Seller-facing label. */
 export const SHIPPING_FEE_KIND_LABEL: Record<ShippingFeeKind, string> = {
   PAID: '유료',

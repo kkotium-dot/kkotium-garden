@@ -29,7 +29,7 @@ export async function GET(req: Request) {
       select: { id: true, name: true, status: true, salePrice: true, supplierPrice: true,
                 naverCategoryCode: true, keywords: true, tags: true, mainImage: true,
                 createdAt: true,
-                shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true },
+                shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, freeShippingThreshold: true, instant_discount: true },
     });
 
     const totalProducts   = allProducts.length;

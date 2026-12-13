@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   storedMarginPct, sellerShippingCost, shippingCostLabel, normalizeShippingFeeType,
   priceForTargetMargin, productMargin, shippingFeeTypeFormLabel,
-  discountWon, netSalePrice, productDiscount,
+  discountWon, netSalePrice, productDiscount, sourcingShipping,
 } from './product-margin';
 import {
   getFeeRateByGrade, getMarginRatesByGrade, getOrderMgmtFeeRateByGrade,
@@ -99,5 +99,43 @@ const pct = { unit: 'PERCENT' as const, value: 10 };
 const fPct = priceForTargetMargin(10000, BUYER, 30, undefined, pct);
 assert.ok(productMargin(10000, fPct, BUYER, undefined, pct).margin >= 30);
 assert.ok(productMargin(10000, fPct - 100, BUYER, undefined, pct).margin < 30);
+
+// PAR-2: conditional free shipping decided by the price after the discount.
+{
+  const C = { shippingFeeType: 'conditional', shippingFee: 3000, supplierShippingFee: 3000, freeThreshold: 30000 };
+  // net 29,000 (< 30,000): buyer pays, single-order basis
+  const lo = productMargin(10000, 30000, C, undefined, 1000);
+  assert.equal(lo.shipping.payer, 'buyer');
+  assert.equal(lo.shipping.net, 58);
+  // net 30,000 (>= 30,000): seller pays the supplier fee in full
+  const hi = productMargin(10000, 31000, C, undefined, 1000);
+  assert.equal(hi.shipping.payer, 'seller');
+  assert.equal(hi.shipping.thresholdMet, true);
+  assert.equal(hi.shipping.net, 3000);
+  assert.equal(shippingCostLabel(hi.shipping), '배송비: 판매자 부담(무료 기준 충족) · 순 −3,000원');
+  // Fit price search crosses the threshold correctly and stays minimal.
+  const fit = priceForTargetMargin(20000, C, 30);
+  assert.ok(productMargin(20000, fit, C).margin >= 30);
+  assert.ok(productMargin(20000, fit - 100, C).margin < 30);
+  // No threshold stored -> old single-order rule.
+  assert.equal(sellerShippingCost({ ...C, freeThreshold: null }, undefined, 99999).payer, 'buyer');
+}
+// One recipe-code table: 1,2 paid · 3 conditional · 4 free.
+assert.equal(normalizeShippingFeeType('1'), 'paid');
+assert.equal(normalizeShippingFeeType('2'), 'paid');
+assert.equal(normalizeShippingFeeType('3'), 'conditional');
+assert.equal(normalizeShippingFeeType('4'), 'free');
+// Quantity-based store shipping stays paid, flagged, one-item basis.
+{
+  const q = sellerShippingCost({ shippingFeeType: 'UNIT_QUANTITY_PAID', shippingFee: 3000, supplierShippingFee: 3000 });
+  assert.equal(normalizeShippingFeeType('수량별'), 'paid');
+  assert.equal(q.payer, 'buyer');
+  assert.equal(q.quantityBased, true);
+  assert.equal(shippingCostLabel(q), '배송비: 구매자 부담(수량별 · 1개 기준) · 순 −58원');
+}
+// Supplier shipping fee without a source is flagged.
+assert.equal(sellerShippingCost({ shippingFeeType: 'paid', shippingFee: 3000 }).supplierFeeUnverified, true);
+assert.equal(sellerShippingCost(sourcingShipping(undefined)).supplierFeeUnverified, true);
+assert.equal(sellerShippingCost(sourcingShipping(2500)).supplierFeeUnverified, false);
 
 console.log('product-margin: all checks passed');

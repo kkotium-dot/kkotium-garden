@@ -31,7 +31,7 @@ async function checkScoreDrop(productId: string, previousScore: number | null) {
         salePrice: true, supplierPrice: true,
         naverCategoryCode: true, mainImage: true,
         keywords: true, tags: true, aiScore: true,
-        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true,
+        shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, freeShippingThreshold: true, instant_discount: true,
       },
     });
     if (!product) return;
@@ -155,7 +155,7 @@ export async function GET(request: NextRequest) {
         driftFields: true, // hub drift filter (#245) — app↔Naver out-of-sync
         shippingFee: true,
         shipping_fee_type: true,
-        supplierShippingFee: true,
+        supplierShippingFee: true, freeShippingThreshold: true,
         instant_discount: true, // MARGIN-FIX-2: 꿀통지수 on the discounted price
         shipping_template_id: true,
         return_care_enabled: true,
@@ -302,6 +302,7 @@ export async function POST(request: NextRequest) {
       shippingFeeType: normalizeShippingFeeType(data.shipping_fee_type) ?? 'paid',
       shippingFee: shippingFeeValue,
       supplierShippingFee: Number.isFinite(Number(data.supplierShippingFee)) && data.supplierShippingFee !== null && data.supplierShippingFee !== '' ? Math.round(Number(data.supplierShippingFee)) : 3000,
+      freeThreshold: Number(data.freeShippingThreshold) > 0 ? Math.round(Number(data.freeShippingThreshold)) : null,
     }, await getStoredMarginRates(), productDiscount({
       // MARGIN-FIX-2: same discount the row stores (benefit blob, else instant_discount).
       customer_benefit: data.customer_benefit && typeof data.customer_benefit === 'object' ? normalizeCustomerBenefit(data.customer_benefit) : null,
@@ -397,6 +398,8 @@ export async function POST(request: NextRequest) {
           // SFS-2 (2026-12-13): the form's 배송비 유형, stored as paid/free/conditional.
           // Absent or not one of the three -> column default 'paid'.
           ...(normalizeShippingFeeType(data.shipping_fee_type) ? { shipping_fee_type: normalizeShippingFeeType(data.shipping_fee_type)! } : {}),
+          // PAR-2: the conditional free threshold the margin rule reads.
+          ...(Number(data.freeShippingThreshold) > 0 ? { freeShippingThreshold: Math.round(Number(data.freeShippingThreshold)) } : {}),
           images: Array.isArray(data.images) ? data.images : [],
           imageAltTexts: Array.isArray(data.imageAltTexts) ? data.imageAltTexts : [],
           mainImage: data.mainImage ? String(data.mainImage) : null,
@@ -562,6 +565,8 @@ export async function PUT(request: NextRequest) {
     if ('supplierPrice' in updateData) updateData.supplierPrice = coerceInt(updateData.supplierPrice);
     if ('shippingFee' in updateData)   updateData.shippingFee   = coerceInt(updateData.shippingFee);
     if ('supplierShippingFee' in updateData) updateData.supplierShippingFee = coerceInt(updateData.supplierShippingFee);
+    // PAR-2: null (not 0) when the type is not conditional, so no stale threshold is read back.
+    if ('freeShippingThreshold' in updateData) updateData.freeShippingThreshold = Number(updateData.freeShippingThreshold) > 0 ? Math.round(Number(updateData.freeShippingThreshold)) : null;
     // SFS-2: store the 배송비 유형 as paid/free/conditional; anything else is dropped
     // (the row keeps its value) rather than written as an unknown spelling.
     if ('shipping_fee_type' in updateData) {
@@ -571,7 +576,7 @@ export async function PUT(request: NextRequest) {
 
     // Capture previous score + naverCategoryCode BEFORE update (score-drop
     // check + the category_id derivation below both need the prior row).
-    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, instant_discount: true, customer_benefit: true } });
+    const prevData = await prisma.product.findUnique({ where: { id }, select: { aiScore: true, naverCategoryCode: true, salePrice: true, supplierPrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true, freeShippingThreshold: true, instant_discount: true, customer_benefit: true } });
 
     // D-NAVER-2 (2026-12-09): keep the margin column (instant_discount, won) in
     // step with the benefit blob whenever the seller saves benefit settings.
@@ -590,7 +595,7 @@ export async function PUT(request: NextRequest) {
     // (benefit blob / instant_discount) recomputes it too. Runs after the
     // benefit block above so a same-request discount is the one used.
     if ('salePrice' in updateData || 'supplierPrice' in updateData || 'shippingFee' in updateData
-      || 'shipping_fee_type' in updateData || 'supplierShippingFee' in updateData
+      || 'shipping_fee_type' in updateData || 'supplierShippingFee' in updateData || 'freeShippingThreshold' in updateData
       || 'customer_benefit' in updateData || 'instant_discount' in updateData) {
       const pick = (k: 'salePrice' | 'supplierPrice' | 'shippingFee' | 'supplierShippingFee') =>
         typeof updateData[k] === 'number' ? (updateData[k] as number) : (prevData?.[k] ?? 0);
@@ -599,6 +604,7 @@ export async function PUT(request: NextRequest) {
         shippingFeeType: feeType ?? 'paid',
         shippingFee: pick('shippingFee'),
         supplierShippingFee: pick('supplierShippingFee'),
+        freeThreshold: 'freeShippingThreshold' in updateData ? (Number(updateData.freeShippingThreshold) || null) : (prevData?.freeShippingThreshold ?? null),
       }, await getStoredMarginRates(), productDiscount({
         instant_discount: 'instant_discount' in updateData ? updateData.instant_discount : prevData?.instant_discount,
         customer_benefit: 'customer_benefit' in updateData ? updateData.customer_benefit : prevData?.customer_benefit,
