@@ -51,7 +51,7 @@
 | 고객 | guest book |
 | 공급사 관리 | neighbors |
 | 정원 설정 | garden shed |
-(실제 상위 그룹 구성은 garden-nav.ko.json 현재 구조를 따른다. 표에 없는 그룹이 있으면 Code가 같은 톤으로 제안하고 회신에 적는다.)
+(확정 15:30: 상단 8개는 v15 시안 docs/design/d1-reference/Main15.dc.html의 nav 그대로. JSON 매핑 = home 섹션 → '정원 일지'(드롭다운: 정원 일지·시장 분석·성장·관제탑) / products 섹션의 항목 3개(꿀통 창고·온실 아틀리에·꽃밭 돌보기)가 각각 상단 / orders·supplier·settings는 그 섹션의 단일 항목 이름(주문 관리·공급사 관리·정원 설정) / customer 섹션 → '고객'. 영문은 상단에 보이는 단위(섹션 또는 항목)에 navEn 필드로 둔다. 라우트·JSON 섹션 구조는 그대로.)
 
 ## 4. 이후로 미룬 것 (대표님: 앱 적용 후 진행)
 - 작업 페이지 빨강 띠 메뉴 추가 요청.

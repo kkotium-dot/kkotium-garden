@@ -121,3 +121,9 @@
 - D1 승인 ✅ (09:31) — 앱 적용 시작. 메뉴 영문 서체 = IBM Plex Mono(price check 숫자 서체, 대표님 확정, 레퍼런스 캡처 = 타자기풍 고정폭 굵은 소문자)
 - 소재 이관 완료: public/garden/d1/(21개) · docs/design/d1-reference/(시안 HTML 7 + garden-layout.json)
 - 앱 적용 이후로 미룸: 작업 페이지 빨강 띠 메뉴 추가 요청 / 정원 오브젝트 개선 / 배송 116개 DB 동기화 GO
+
+## 2026-12-13 15:30
+- PR #14 (D1 Phase 1, gd-) 병합 9b5a799 · PR #13(같은 작업 중복, d1-) 닫음 — 원칙 #425
+- D1-NAV 결정(Desktop, 승인된 v15 시안 근거): 상단 메뉴 8개 = 정원 일지 / 꿀통 창고 / 온실 아틀리에 / 꽃밭 돌보기 / 주문 관리 / 고객 / 공급사 관리 / 정원 설정. JSON 6그룹을 그대로 1:1로 쓰지 않음(상품 그룹은 하위 3개가 각각 상단). Code 제안 2개는 반려.
+- 배송 동기화 ✅ 69개 적용(DESKTOP_RESULT_2026-12-13_SHIPPING_SYNC.md), 마진 재계산은 보류
+- 대기: supplierShippingFee 32개 = 스토어 기본 배송비로 맞출지 / HIV 레시피 코드 수정 / Vercel Ignored Build Step(새 브랜치 첫 push) — #14는 정상 빌드됨, 다음 PR에서 재확인
