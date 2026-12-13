@@ -57,6 +57,15 @@ export function withCronLogging(path: string, handler: CronHandler): CronHandler
     try {
       res = await handler(req);
       outcome = res.ok ? 'ok' : `http_${res.status}`;
+      // PAR-3 (ORDER-SYNC-SILENT, 2026-12-13): a handler can state why it ended
+      // (e.g. 'ok_zero', 'error_upstream_403') so zero results and swallowed
+      // upstream errors are visible in cron_invocation_log, not just 'ok'.
+      const stated = res.headers.get('x-cron-outcome');
+      if (stated) outcome = stated.slice(0, 60);
+      const statedError = res.headers.get('x-cron-error');
+      if (statedError) {
+        try { errorMessage = decodeURIComponent(statedError).slice(0, 500); } catch { errorMessage = statedError.slice(0, 500); }
+      }
     } catch (e) {
       errorMessage = e instanceof Error ? e.message : String(e);
       outcome = 'error';

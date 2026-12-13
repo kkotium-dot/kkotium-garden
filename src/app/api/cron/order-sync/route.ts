@@ -27,14 +27,22 @@ export const GET = withCronLogging('/api/cron/order-sync', async (req: NextReque
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+  // PAR-3 (ORDER-SYNC-SILENT, #424): never swallow a zero result or an upstream
+  // error. The reason goes to cron_invocation_log.outcome via x-cron-outcome
+  // (with-logging.ts); upstream failures return 502 instead of a 200 'ok'.
+  const done = (body: Record<string, unknown>, status: number, outcome: string, error?: string) => {
+    const headers: Record<string, string> = { 'x-cron-outcome': outcome };
+    if (error) headers['x-cron-error'] = encodeURIComponent(error.slice(0, 400));
+    return NextResponse.json(body, { status, headers });
+  };
   try {
     const baseUrl    = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
     const cronSecret = process.env.CRON_SECRET ?? '';
     const res = await fetch(`${baseUrl}/api/naver/orders?hours=48`, {
       headers: cronSecret ? { Authorization: `Bearer ${cronSecret}` } : {},
     });
-    const data = await res.json();
-    return NextResponse.json({
+    const data = await res.json().catch(() => ({} as Record<string, unknown>));
+    const body = {
       ok:      data.success ?? false,
       synced:  data.synced  ?? 0,
       skipped: data.skipped ?? 0,
@@ -42,10 +50,17 @@ export const GET = withCronLogging('/api/cron/order-sync', async (req: NextReque
       changed: data.changed ?? 0,
       period:  data.period  ?? null,
       timestamp: new Date().toISOString(),
-    });
+    };
+    if (!res.ok || data.success !== true) {
+      const why = String(data.error ?? data.naverStatus ?? `HTTP ${res.status}`);
+      console.error('[cron/order-sync] upstream failed:', res.status, why);
+      return done({ ...body, ok: false, error: why }, 502, `error_upstream_${res.status}`, why);
+    }
+    if (!Number(data.total)) return done(body, 200, 'ok_zero');
+    return done(body, 200, 'ok');
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('[cron/order-sync] error:', msg);
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    return done({ ok: false, error: msg }, 500, 'error_fetch', msg);
   }
 });
