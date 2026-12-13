@@ -34,6 +34,8 @@ interface MarginCalculatorProps {
   supplierShippingFee?: number;
   /** PAR-2: conditional free threshold; the sale price after discount decides who pays. */
   freeShippingThreshold?: number;
+  /** SHIP-SUP-EDIT: false = the supplier fee has no source; the calculator says so. */
+  supplierShippingFeeKnown?: boolean;
   categoryPath?: string;
   categoryCode?: string;
   onSupplierPriceChange: (price: number) => void;
@@ -288,6 +290,7 @@ export function MarginCalculator({
   shippingFeeType,
   supplierShippingFee,
   freeShippingThreshold,
+  supplierShippingFeeKnown,
   categoryPath: extCatPath,
   categoryCode: extCatCode,
   onSupplierPriceChange,
@@ -377,11 +380,11 @@ export function MarginCalculator({
   // MARGIN-FIX: seller's net shipping cost under the single rule.
   const shipCost = useMemo(
     () => sellerShippingCost(
-      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee, freeThreshold: freeShippingThreshold },
+      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee, freeThreshold: freeShippingThreshold, supplierShippingFeeKnown },
       feeBreakdown.orderManagementRate,
       netSalePrice(local.salePrice, { unit: local.discountUnit === 'percent' ? 'PERCENT' : 'WON', value: local.instantDiscount }),
     ),
-    [shippingFeeType, local.shippingFee, supplierShippingFee, freeShippingThreshold, feeBreakdown.orderManagementRate, local.salePrice, local.discountUnit, local.instantDiscount],
+    [shippingFeeType, local.shippingFee, supplierShippingFee, freeShippingThreshold, supplierShippingFeeKnown, feeBreakdown.orderManagementRate, local.salePrice, local.discountUnit, local.instantDiscount],
   );
 
   // Core calculation
