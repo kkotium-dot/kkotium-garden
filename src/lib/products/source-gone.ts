@@ -19,14 +19,15 @@
 // 재수출로 그대로 동작한다.
 // ============================================================================
 
-import { prisma } from '@/lib/prisma';
-import { countLeadingNegatives, isSourceGoneFromCount } from './source-gone-pure';
+import { isSourceGoneFromCount } from './source-gone-pure';
+import { loadSnapshotSummaries } from './snapshot-summary';
 
 export {
   SOURCE_GONE_MIN_CONSECUTIVE,
   countLeadingNegatives,
   countLeadingOutOfStockDays,
   isSourceGoneFromCount,
+  outOfStockDaysSince,
 } from './source-gone-pure';
 
 // 자산 보호 판단(#272)은 클라이언트 컴포넌트에서도 쓰이므로 prisma 의존이 없는
@@ -42,13 +43,9 @@ export async function loadSourceGoneFlags(productIds: string[]): Promise<Map<str
   const out = new Map<string, boolean>();
   if (productIds.length === 0) return out;
   try {
-    const snapshots = await prisma.inventorySnapshot.findMany({
-      where: { productId: { in: productIds } },
-      orderBy: { polledAt: 'desc' },
-      select: { productId: true, qty: true, status: true },
-    });
-    const counts = countLeadingNegatives(snapshots);
-    for (const id of productIds) out.set(id, isSourceGoneFromCount(counts.get(id)));
+    // Egress fix (2026-12-13): fold the history in Postgres, one row per product.
+    const summaries = await loadSnapshotSummaries(productIds);
+    for (const id of productIds) out.set(id, isSourceGoneFromCount(summaries.get(id)?.consecutiveNegatives));
   } catch {
     // table not migrated / transient DB issue — degrade silently (#82)
   }

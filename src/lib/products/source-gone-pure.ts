@@ -90,7 +90,17 @@ export function countLeadingOutOfStockDays(
   return days;
 }
 
+/**
+ * Days since the start of a leading out-of-stock run, computed exactly like
+ * countLeadingOutOfStockDays() does for one product. Used with the server-side
+ * snapshot summary (snapshot-summary.ts), which returns the run start directly.
+ */
+export function outOfStockDaysSince(since: Date | null | undefined, now: number = Date.now()): number | null {
+  if (!since) return null;
+  return Math.max(0, Math.floor((now - since.getTime()) / 86_400_000));
+}
+
 /** Whether a consecutive-negative run means the supplier has delisted. */
-export function isSourceGoneFromCount(consecutiveNegatives: number | undefined): boolean {
+export function isSourceGoneFromCount(consecutiveNegatives: number | null | undefined): boolean {
   return (consecutiveNegatives ?? 0) >= SOURCE_GONE_MIN_CONSECUTIVE;
 }

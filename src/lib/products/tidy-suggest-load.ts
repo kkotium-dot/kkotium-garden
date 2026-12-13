@@ -3,7 +3,8 @@
 // query + one snapshot query folded in memory (no N+1), same inputs the
 // disposition loader uses (countLeadingNegatives / isSourceGoneFromCount).
 import { prisma } from '@/lib/prisma';
-import { countLeadingNegatives, isSourceGoneFromCount } from './source-gone';
+import { isSourceGoneFromCount } from './source-gone';
+import { loadSnapshotSummaries } from './snapshot-summary';
 import { decideTidy, type TidyVerdict } from './tidy-suggest';
 
 export interface TidyRow {
@@ -18,17 +19,9 @@ export async function loadTidyVerdicts(now: number = Date.now()): Promise<TidyRo
   });
   if (products.length === 0) return [];
   const ids = products.map((p) => p.id);
-  const snapshots = await prisma.inventorySnapshot.findMany({
-    where: { productId: { in: ids } },
-    orderBy: { polledAt: 'desc' },
-    select: { productId: true, qty: true, status: true },
-  });
-  const counts = countLeadingNegatives(snapshots);
-  const latest = new Map<string, string | null>();
-  for (const s of snapshots) {
-    // Newest usable reading: skip failed lookups ('error'), they say nothing about the item.
-    if (!latest.has(s.productId) && s.status !== 'error') latest.set(s.productId, s.status ?? null);
-  }
+  // Egress fix (2026-12-13): one summary row per product (snapshot-summary.ts)
+  // instead of the full history. latestOkStatus = newest non-'error' reading.
+  const summaries = await loadSnapshotSummaries(ids);
   const rows: TidyRow[] = [];
   for (const p of products) {
     const verdict = decideTidy(
@@ -37,8 +30,8 @@ export async function loadTidyVerdicts(now: number = Date.now()): Promise<TidyRo
         naver_status_type: p.naver_status_type,
         updatedAt: p.updatedAt,
         supplier_product_code: p.supplier_product_code,
-        sourceGone: isSourceGoneFromCount(counts.get(p.id)),
-        latestSupplierStatus: latest.get(p.id) ?? null,
+        sourceGone: isSourceGoneFromCount(summaries.get(p.id)?.consecutiveNegatives),
+        latestSupplierStatus: summaries.get(p.id)?.latestOkStatus ?? null,
       },
       now,
     );
