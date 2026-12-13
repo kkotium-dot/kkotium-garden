@@ -54,42 +54,6 @@ interface AuditRow {
   mismatch: string[];
 }
 
-const storeKind = (t: string | null | undefined): Kind => {
-  switch (String(t ?? '').toUpperCase()) {
-    case 'PAID': return 'paid';
-    case 'FREE': return 'free';
-    case 'CONDITIONAL_FREE': return 'conditional';
-    case 'UNIT_QUANTITY_PAID':
-    case 'RANGE_QUANTITY_PAID':
-    case 'QUANTITY_BASED': return 'quantity';
-    default: return 'unknown';
-  }
-};
-
-const numOrNull = (v: unknown): number | null => {
-  const n = Number(v);
-  return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : n;
-};
-
-function readStore(raw: any): StoreDelivery | null {
-  const d = raw?.originProduct?.deliveryInfo;
-  if (!d) return null;
-  const fee = d.deliveryFee ?? {};
-  const claim = d.claimDeliveryInfo ?? {};
-  return {
-    feeType: fee.deliveryFeeType ?? null,
-    kind: storeKind(fee.deliveryFeeType),
-    baseFee: numOrNull(fee.baseFee),
-    freeConditionalAmount: numOrNull(fee.freeConditionalAmount),
-    payType: fee.deliveryFeePayType ?? null,
-    bundleUsable: typeof d.deliveryBundleGroupUsable === 'boolean' ? d.deliveryBundleGroupUsable : null,
-    bundleGroupId: numOrNull(d.deliveryBundleGroupId),
-    returnFee: numOrNull(claim.returnDeliveryFee),
-    exchangeFee: numOrNull(claim.exchangeDeliveryFee),
-    company: d.deliveryCompany ?? null,
-  };
-}
-
 const krw = (n: number | null | undefined) => (n == null ? '-' : `${n.toLocaleString('ko-KR')}원`);
 
 async function main() {
@@ -100,6 +64,8 @@ async function main() {
 
   const { prisma } = await import('../src/lib/prisma');
   const { getProduct } = await import('../src/lib/naver/api-client');
+  // PAR-1: same store reader as sync-shipping-from-store.ts and the daily check.
+  const { readStoreDelivery: readStore } = await import('../src/lib/shipping/shipping-drift');
   const { normalizeShippingFeeType } = await import('../src/lib/products/product-margin');
   const { deriveShippingFeeKind } = await import('../src/lib/shipping/shipping-fee-kind');
 
