@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { Bell, X, Check, Package, AlertTriangle, TrendingUp } from 'lucide-react';
 
+const NOTIFICATION_POLL_MS = 3 * 60_000;
+
 interface Notification {
   id: string;
   type: 'order' | 'stock' | 'sales' | 'system';
@@ -19,9 +21,20 @@ export default function NotificationCenter() {
 
   useEffect(() => {
     fetchNotifications();
-    // 30초마다 알림 갱신
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
+    // Refresh every 3 minutes, and only while the tab is visible.
+    // (Was 30s on every page; that alone drove most Supabase egress. 2026-12-13)
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchNotifications();
+    }, NOTIFICATION_POLL_MS);
+    // Catch up immediately when the user comes back to the tab.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchNotifications();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   const fetchNotifications = async () => {

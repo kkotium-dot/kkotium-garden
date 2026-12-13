@@ -4,7 +4,7 @@
 
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { loadDispositionVerdicts } from '@/lib/products/disposition-load';
+import { loadDispositionVerdictsCached } from '@/lib/products/disposition-load';
 
 
 export const dynamic = 'force-dynamic';
@@ -39,7 +39,7 @@ export async function GET() {
     // 써야 앱이 한 목소리를 낸다(#62).
     let dispositionPendingIds: string[] = [];
     try {
-      dispositionPendingIds = (await loadDispositionVerdicts())
+      dispositionPendingIds = (await loadDispositionVerdictsCached())
         .filter(v => v.verdict.action !== 'NONE')
         .map(v => v.productId);
     } catch {

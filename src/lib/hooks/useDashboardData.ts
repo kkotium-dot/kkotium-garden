@@ -24,6 +24,17 @@ export const DASHBOARD_SWR_DEFAULTS: SWRConfiguration = {
   keepPreviousData: true,     // avoid flicker on revalidation
 };
 
+// Slower profile for /api/dashboard/stats only. That route rebuilds the
+// disposition verdicts (inventory history), so polling it every 60s from both
+// the sidebar and the dashboard was the main Supabase egress driver.
+// The counts it feeds move with crons hours apart; 5 minutes is plenty, and
+// revalidateOnFocus still refreshes as soon as the user returns. (2026-12-13)
+export const DASHBOARD_STATS_SWR: SWRConfiguration = {
+  ...DASHBOARD_SWR_DEFAULTS,
+  refreshInterval: 300_000,
+  dedupingInterval: 30_000,
+};
+
 // Generic JSON fetcher reused by every hook below.
 const jsonFetcher = <T>(url: string): Promise<T> =>
   fetch(url).then((r) => r.json() as Promise<T>);
@@ -61,7 +72,7 @@ export function useSidebarStats(): {
   const { data, isLoading } = useSWR<SidebarStatsApiResponse>(
     '/api/dashboard/stats?period=all',
     jsonFetcher,
-    DASHBOARD_SWR_DEFAULTS,
+    DASHBOARD_STATS_SWR,
   );
 
   const summary = data?.success ? data?.data?.summary : undefined;
@@ -691,7 +702,7 @@ export function useDashboardStats(options?: {
   const { data, isLoading, isValidating, mutate } = useSWR<DashboardStatsApiResponse>(
     key,
     jsonFetcher,
-    DASHBOARD_SWR_DEFAULTS,
+    DASHBOARD_STATS_SWR,
   );
 
   const summary = data?.success ? data?.data?.summary ?? null : null;

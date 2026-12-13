@@ -13,6 +13,7 @@
 
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { loadSnapshotSummaries } from '@/lib/products/snapshot-summary';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,15 +71,8 @@ export async function GET() {
     .map((a) => a.product.supplier_product_code)
     .filter((n): n is string => !!n);
 
-  const snapshots = await prisma.inventorySnapshot.findMany({
-    where: { productId: { in: productIds } },
-    orderBy: { polledAt: 'desc' },
-    select: { productId: true, qty: true, polledAt: true },
-  });
-  const latestByProduct = new Map<string, (typeof snapshots)[number]>();
-  for (const s of snapshots) {
-    if (!latestByProduct.has(s.productId)) latestByProduct.set(s.productId, s);
-  }
+  // Egress fix (2026-12-13): latest snapshot per product folded in Postgres.
+  const latestByProduct = await loadSnapshotSummaries(productIds);
 
   const profiles = productNos.length > 0
     ? await prisma.supplierStockProfile.findMany({

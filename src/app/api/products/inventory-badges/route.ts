@@ -12,11 +12,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { chainRankOf } from '@/lib/products/supplier-chain';
 import { isClosedSourceCode } from '@/lib/products/seller-code-parse';
-import {
-  countLeadingNegatives,
-  countLeadingOutOfStockDays,
-  isSourceGoneFromCount,
-} from '@/lib/products/source-gone';
+import { isSourceGoneFromCount, outOfStockDaysSince } from '@/lib/products/source-gone';
+import { loadSnapshotSummaries } from '@/lib/products/snapshot-summary';
 import { parseStoredOptionStock } from '@/lib/option-stock-sync';
 import type { OptionStockSummary } from '@/lib/sources/option-stock';
 
@@ -80,30 +77,10 @@ export async function GET() {
     return NextResponse.json({ data: {} satisfies Record<string, InventoryBadgeData> });
   }
 
-  // 2. Latest snapshot per product (single bulk query, in-memory dedup by productId)
-  const snapshots = await prisma.inventorySnapshot.findMany({
-    where: { productId: { in: productIds } },
-    orderBy: { polledAt: 'desc' },
-    select: {
-      productId: true,
-      productNo: true,
-      qty: true,
-      status: true,
-      minq: true,
-      polledAt: true,
-      supplierPrice: true,
-    },
-  });
-  const snapshotByProduct = new Map<string, (typeof snapshots)[number]>();
-  for (const s of snapshots) {
-    if (!snapshotByProduct.has(s.productId)) snapshotByProduct.set(s.productId, s);
-  }
-
-  // 공급처 단절 판정은 source-gone.ts가 단일 권위(#271/#62) — 임계값·계산을
-  // 여기서 재구현하지 않는다. snapshots는 이미 polledAt desc 정렬.
-  const consecutiveNeg1 = countLeadingNegatives(snapshots);
-  // 품절 지속일도 같은 스냅샷 배열에서 in-memory 집계 — 추가 쿼리 0.
-  const oosDays = countLeadingOutOfStockDays(snapshots);
+  // 2. Latest snapshot + leading-run inputs per product, folded in Postgres
+  // (egress fix 2026-12-13, snapshot-summary.ts). Thresholds stay in
+  // source-gone.ts (#271/#62); only the fetch changed.
+  const snapshotByProduct = await loadSnapshotSummaries(productIds);
 
   // 2-b. T — latest successful option read per product (optionStock is written
   // onto an existing snapshot, usually not the newest one). Bounded by age.
@@ -164,8 +141,8 @@ export async function GET() {
       polledAt: snap.polledAt.toISOString(),
       alertLevel: level === 'yellow' || level === 'orange' || level === 'red' ? level : null,
       alertThreshold: alert?.threshold ?? null,
-      sourceGone: isSourceGoneFromCount(consecutiveNeg1.get(product.id)),
-      daysOutOfStock: oosDays.get(product.id) ?? null,
+      sourceGone: isSourceGoneFromCount(snap.consecutiveNegatives),
+      daysOutOfStock: outOfStockDaysSince(snap.outOfStockSince),
       chainRank: chainRankOf(product.supplier_code_chain, product.supplier_platform_code, product.supplier_product_code),
       trackedSupplyPrice: snap.supplierPrice ?? null,
       appSupplierPrice: product.supplierPrice > 0 ? product.supplierPrice : null,

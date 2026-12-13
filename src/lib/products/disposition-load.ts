@@ -17,7 +17,8 @@
 // ============================================================================
 
 import { prisma } from '@/lib/prisma';
-import { countLeadingNegatives, countLeadingOutOfStockDays, isSourceGoneFromCount } from './source-gone';
+import { isSourceGoneFromCount, outOfStockDaysSince } from './source-gone';
+import { loadSnapshotSummaries } from './snapshot-summary';
 import { decideDisposition, type DispositionVerdict } from './disposition';
 import { isClosedSourceCode } from './seller-code-parse';
 
@@ -46,20 +47,13 @@ export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
     if (products.length === 0) return [];
 
     const ids = products.map((p) => p.id);
-    const snapshots = await prisma.inventorySnapshot.findMany({
-      where: { productId: { in: ids } },
-      orderBy: { polledAt: 'desc' },
-      select: { productId: true, qty: true, status: true, polledAt: true },
-    });
-
-    // 최신 스냅샷 1건 + 연속 런 집계 — inventory-badges 라우트와 동일 계산(#62).
-    const latest = new Map<string, (typeof snapshots)[number]>();
-    for (const s of snapshots) if (!latest.has(s.productId)) latest.set(s.productId, s);
-    const negRuns = countLeadingNegatives(snapshots);
-    const oosDays = countLeadingOutOfStockDays(snapshots);
+    // Egress fix (2026-12-13): one summary row per product instead of the full
+    // snapshot history. Same inputs as before (latest snapshot, leading
+    // negative run, out-of-stock run start) — see snapshot-summary.ts.
+    const summaries = await loadSnapshotSummaries(ids);
 
     return products.map((p) => {
-      const snap = latest.get(p.id);
+      const snap = summaries.get(p.id);
       return {
         productId: p.id,
         verdict: decideDisposition({
@@ -67,10 +61,10 @@ export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
           lastSaleDate: p.lastSaleDate,
           naverProductId: p.naverProductId,
           naverStatusType: p.naver_status_type,
-          sourceGone: isSourceGoneFromCount(negRuns.get(p.id)),
+          sourceGone: isSourceGoneFromCount(snap?.consecutiveNegatives),
           qty: snap?.qty,
           supplierStatus: snap?.status,
-          daysOutOfStock: oosDays.get(p.id) ?? null,
+          daysOutOfStock: outOfStockDaysSince(snap?.outOfStockSince),
           // K: no tracked code left, and the seller code names a closed supplier.
           closedSource: !p.supplier_product_code && isClosedSourceCode(p.sellerProductCode),
         }),
@@ -81,8 +75,39 @@ export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Short shared cache for screens that poll (egress fix 2026-12-13).
+// The header notification bell and the dashboard/sidebar stats used to rebuild
+// every verdict on each poll. Verdicts change only when a stock poll or a sale
+// lands (cron, hours apart), so a 5-minute reuse is invisible in practice and
+// keeps Supabase egress flat no matter how many tabs are open. Cron jobs and
+// reports keep calling loadDispositionVerdicts() directly (always fresh).
+// The cache lives per server instance; concurrent callers share one load.
+// ---------------------------------------------------------------------------
+export const DISPOSITION_CACHE_TTL_MS = 5 * 60_000;
+
+let verdictCache: { at: number; rows: DispositionRow[] } | null = null;
+let verdictInflight: Promise<DispositionRow[]> | null = null;
+
+export async function loadDispositionVerdictsCached(
+  maxAgeMs: number = DISPOSITION_CACHE_TTL_MS,
+): Promise<DispositionRow[]> {
+  if (verdictCache && Date.now() - verdictCache.at < maxAgeMs) return verdictCache.rows;
+  if (verdictInflight) return verdictInflight;
+  verdictInflight = loadDispositionVerdicts()
+    .then((rows) => {
+      // An empty result can mean a degraded load (#82) — do not pin it.
+      if (rows.length > 0) verdictCache = { at: Date.now(), rows };
+      return rows;
+    })
+    .finally(() => {
+      verdictInflight = null;
+    });
+  return verdictInflight;
+}
+
 /** 처분 조치가 필요한(권고가 있는) 상품 수. 대시보드 "처분 대기" 카운트. */
 export async function countDispositionPending(): Promise<number> {
-  const rows = await loadDispositionVerdicts();
+  const rows = await loadDispositionVerdictsCached();
   return rows.filter((r) => r.verdict.action !== 'NONE').length;
 }
