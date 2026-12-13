@@ -104,3 +104,9 @@
 - 🔴 MF-2 B ❓ 배송 불일치 116개 DB 동기화 GO 필요(백업 → 스토어 값으로 shipping_fee_type·배송비·무료 기준 갱신 → 마진 재계산 dry-run → GO). 스토어 쓰기 없음
 - FIGMA-1 ❓ 편집 레이어 가져오기 대안: Adobe Express(Claude Design 가져오기) / Canva / Figma 코드 레이어 / Figma에서 직접 재구성
 - D-DESIGN-16 v15 공개
+
+## 2026-12-13 09:20
+- D1 방향 ✅ 대표님: v15 디자인을 별도 컨셉보드 없이 앱에 바로 적용(기능 전부 유지, 적용하며 계속 개선). 단 두 군데 수정 후:
+  (1) 대시보드 왼쪽 위 = 이전처럼 빨강 선 아이콘 + 빨강 손글씨 배치. 아이콘 = 편지 + 꽃(채움) + 종(선) = 꼬띠 알림, 옆 문구 = 앱 상태에 따라 바뀌는 위트 있는 꼬띠 알림(실시간)
+  (2) start 버튼 = 한 획 손그림 타원(겹선 없음), 호버 동작은 그대로
+- 브리핑 후 승인 → 적용 착수. 백업 완료: 태그 pre-design-d1-2026-12-13 · 브랜치 backup/pre-design-d1-2026-12-13 · 운영 배포 dpl_Er627XHvNebNGEu2ZSbqG2aatUDy (docs/backup/PRE_DESIGN_D1_BACKUP_2026-12-13.md)
