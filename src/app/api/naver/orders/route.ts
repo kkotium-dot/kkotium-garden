@@ -268,8 +268,12 @@ export async function GET(request: NextRequest) {
           ? NAVER_CLIENT_SECRET_USER_MESSAGE
           : '네이버 주문 API가 일시적으로 응답하지 않습니다. 잠시 후 다시 시도해 주세요.';
       console.error(`[naver/orders] total failure — naverStatus=${naverStatus} windowErrors=${windowErrors}/${windows.length} detailErrors=${detailErrors}`);
+      // ORDER-SYNC-ROOT (2026-12-14): keep the real cause (e.g. 'Naver OAuth via
+      // proxy 실패: fetch failed (ECONNREFUSED)') next to the user message, so the
+      // cron log shows WHY instead of the generic 'temporarily unavailable'.
+      const detail = (lastError instanceof Error ? lastError.message : String(lastError ?? '')).slice(0, 300);
       return NextResponse.json(
-        { success: false, naverStatus, error: message, synced: 0, skipped: 0, total: 0, windows: windows.length },
+        { success: false, naverStatus, error: message, detail, synced: 0, skipped: 0, total: 0, windows: windows.length, windowErrors, detailErrors },
         { status: 200 },
       );
     }

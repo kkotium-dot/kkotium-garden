@@ -52,9 +52,10 @@ export const GET = withCronLogging('/api/cron/order-sync', async (req: NextReque
       timestamp: new Date().toISOString(),
     };
     if (!res.ok || data.success !== true) {
-      const why = String(data.error ?? data.naverStatus ?? `HTTP ${res.status}`);
+      // ORDER-SYNC-ROOT: the inner route's real cause (detail) first, then its message.
+      const why = [data.naverStatus, data.detail, data.error].filter(Boolean).map(String).join(' | ') || `HTTP ${res.status}`;
       console.error('[cron/order-sync] upstream failed:', res.status, why);
-      return done({ ...body, ok: false, error: why }, 502, `error_upstream_${res.status}`, why);
+      return done({ ...body, ok: false, error: why }, 502, `error_upstream_${data.naverStatus ? String(data.naverStatus) : res.status}`, why);
     }
     if (!Number(data.total)) return done(body, 200, 'ok_zero');
     return done(body, 200, 'ok');
