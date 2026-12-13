@@ -677,3 +677,77 @@ table, input, textarea, select, .kk-readable {
 .kk-alert-warning  { color: #8a5a00;         background: var(--warning-bg); border: 1px solid var(--warning); }
 .kk-alert-info     { color: #0b6bb3;         background: var(--info-bg);    border: 1px solid var(--info); }
 .kk-alert-success  { color: #0a6b4f;         background: var(--success-bg); border: 1px solid var(--success); }
+
+/* ==========================================================================
+   D1 디자인 (2026-12-13 승인, docs/handoff/CODE_HANDOFF_2026-12-13_D1.md)
+   Phase 1 = 토큰·서체·공통 클래스만. 전부 d1- 접두사 opt-in이라 기존 화면은
+   이 블록만으로는 바뀌지 않는다(셸·화면 적용은 Phase 2~4).
+   원본 시안: docs/design/d1-reference/*.dc.html
+   손글씨(Olivia Hand)는 영문과 ! . : ? 만 있음 — 숫자·한글·쉼표·아포스트로피 금지.
+   ========================================================================== */
+@font-face {
+  font-family: 'Olivia Hand';
+  src: url('/garden/d1/olivia-hand.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* 색 5종 */
+  --d1-ink:        #201010; /* 잉크: 글자·1px 선 */
+  --d1-red:        #E62310; /* 빨강: 강조·메뉴·배지 */
+  --d1-pink:       #FFA2D7; /* 핑크: 바탕 */
+  --d1-blush:      #FFC2E3; /* 연핑크: 띠·작업대 */
+  --d1-paper:      #FFF3F9; /* 종이: 호버 바탕·반전 글자 */
+  --d1-white:      #FFFFFF; /* 데이터 종이(색 5종 외 기본 흰색) */
+  /* 보조(시안 실사용 값) */
+  --d1-row-line:   #FFE0EF;
+  --d1-row-alt:    #FFF7FB;
+  --d1-ink-line:   1px solid var(--d1-ink);
+  /* 서체 */
+  --d1-font-hand:   'Olivia Hand', 'Sacramento', cursive;
+  --d1-font-mono:   'IBM Plex Mono', ui-monospace, monospace;
+  --d1-font-script: 'Pinyon Script', cursive;
+  --d1-font-serif:  'Playfair Display', Georgia, serif; /* italic 전용 */
+}
+
+/* 서체 유틸 */
+.d1-hand   { font-family: var(--d1-font-hand); font-weight: 400; }
+.d1-mono   { font-family: var(--d1-font-mono); }
+.d1-script { font-family: var(--d1-font-script); font-weight: 400; }
+.d1-serif-italic { font-family: var(--d1-font-serif); font-style: italic; font-weight: 500; }
+.d1-eyebrow { font-family: var(--d1-font-mono); font-size: 11px; letter-spacing: .18em; color: var(--d1-ink); }
+
+/* 면: 데이터 = 흰 종이 + 1px 잉크선 · 요약 = 선만 · 직각, 그림자 0 */
+.d1-sheet { background: var(--d1-white); border: var(--d1-ink-line); border-radius: 0; box-shadow: none; overflow: hidden; }
+.d1-line  { border: var(--d1-ink-line); border-radius: 0; box-shadow: none; }
+.d1-rule  { border-bottom: var(--d1-ink-line); }
+
+/* 맥 창 (12px 라운드, 1px 잉크, 그림자 없음, 신호등 3색) */
+.d1-win { position: relative; background: var(--d1-white); border-radius: 12px; overflow: hidden; box-shadow: none; }
+.d1-win::after { content: ''; position: absolute; inset: 0; border: var(--d1-ink-line); border-radius: 12px; pointer-events: none; z-index: 5; }
+.d1-win-bar { position: relative; height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: linear-gradient(#FFF7FB, #FFE6F2); border-bottom: 1px solid var(--d1-blush); }
+.d1-win-lights { display: flex; gap: 7px; }
+.d1-win-light { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.d1-win-light:nth-child(1) { background: var(--d1-red); }
+.d1-win-light:nth-child(2) { background: var(--d1-pink); }
+.d1-win-light:nth-child(3) { background: var(--d1-blush); }
+.d1-win-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 12.5px; font-weight: 600; pointer-events: none; }
+
+/* 버튼 */
+.d1-btn { display: inline-flex; height: 38px; align-items: center; justify-content: center; padding: 0 20px; border-radius: 19px; border: var(--d1-ink-line); background: transparent; color: var(--d1-ink); font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: none; cursor: pointer; }
+.d1-btn:hover, .d1-btn:focus-visible { background: var(--d1-ink); color: var(--d1-paper); }
+.d1-btn-red { background: var(--d1-red); border-color: var(--d1-red); color: #fff; }
+.d1-btn-red:hover, .d1-btn-red:focus-visible { background: var(--d1-ink); border-color: var(--d1-ink); color: #fff; }
+.d1-btn-hand { font-family: var(--d1-font-hand); font-weight: 400; font-size: 22px; height: 44px; padding: 0 26px; background: var(--d1-white); }
+.d1-btn:disabled { opacity: .45; cursor: not-allowed; background: transparent; color: var(--d1-ink); }
+
+/* 태그 (점선 알약, Plex Mono) */
+.d1-tag { display: inline-block; font-family: var(--d1-font-mono); font-size: 11px; padding: 3px 10px; border-radius: 999px; background: var(--d1-white); border: 1px dashed var(--d1-ink); color: var(--d1-ink); white-space: nowrap; }
+.d1-tag-red { border-color: var(--d1-red); color: var(--d1-red); }
+
+/* 손그림 경계선 (가위로 자른 듯한 점선 물결, 시안 .cut) — 빈 div에 클래스만 */
+.d1-cut { display: block; height: 14px; border: 0; background-repeat: no-repeat; background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q68 9.9 136 5.6 Q170 9.1 203 7.8 Q260 5.8 317 7.3 Q371 7.5 425 5.9 Q473 6.3 520 7.7 Q590 9.9 659 7.1 Q707 5.5 755 5.5 Q786 6.8 817 6.4 Q862 9.5 908 7.1 Q960 5.3 1012 5.5 Q1055 4.7 1098 7.0 Q1168 8.1 1238 6.0 Q1304 8.9 1370 7.8 Q1436 8.7 1502 7.9' fill='none' stroke='%23201010' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='10 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.d1-cut-red { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q68 9.9 136 5.6 Q170 9.1 203 7.8 Q260 5.8 317 7.3 Q371 7.5 425 5.9 Q473 6.3 520 7.7 Q590 9.9 659 7.1 Q707 5.5 755 5.5 Q786 6.8 817 6.4 Q862 9.5 908 7.1 Q960 5.3 1012 5.5 Q1055 4.7 1098 7.0 Q1168 8.1 1238 6.0 Q1304 8.9 1370 7.8 Q1436 8.7 1502 7.9' fill='none' stroke='%23E62310' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='10 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }

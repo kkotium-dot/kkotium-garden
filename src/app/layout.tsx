@@ -58,6 +58,10 @@ export default function RootLayout({
             = body (가독). Loaded via the same Google Fonts <link> pattern the
             shell already uses; consumed through --font-pop-display / --font-read. */}
         <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Black+Han+Sans&family=Gowun+Dodum&display=swap" rel="stylesheet" />
+        {/* D1 (2026-12-13) — 메뉴 영문 IBM Plex Mono 400/600, 정원 태그 Pinyon
+            Script, 인용 Playfair italic. 손글씨 Olivia Hand는 globals.css
+            @font-face(/garden/d1/olivia-hand.woff2). */}
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Pinyon+Script&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet" />
         {/* Phase 3 (#217): apply saved view prefs (장식강도 / 팔레트) BEFORE first
             paint so a non-default choice does not flash. Defaults (calm / brand)
             leave the attributes unset = CSS default. See ShellControls.tsx. */}

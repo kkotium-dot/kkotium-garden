@@ -19,6 +19,11 @@ const config: Config = {
       // var on <html>.
       fontFamily: {
         display: ["var(--font-brand)", "Pretendard", "-apple-system", "sans-serif"],
+        // D1 (2026-12-13) — vars in globals.css. hand = 영문·! . : ? 전용.
+        "d1-hand": ["var(--d1-font-hand)"],
+        "d1-mono": ["var(--d1-font-mono)"],
+        "d1-script": ["var(--d1-font-script)"],
+        "d1-serif": ["var(--d1-font-serif)"],
       },
       // S2-A.1 (#145): Tailwind preflight defaults every bare `border` to
       // gray-200 via borderColor.DEFAULT. The globals.css class override only
@@ -47,6 +52,12 @@ const config: Config = {
           800: "var(--gp-red-600)",
           900: "var(--gp-red-600)",
         },
+        // D1 (2026-12-13) 색 5종 — globals.css --d1-*
+        "d1-ink": "var(--d1-ink)",
+        "d1-red": "var(--d1-red)",
+        "d1-pink": "var(--d1-pink)",
+        "d1-blush": "var(--d1-blush)",
+        "d1-paper": "var(--d1-paper)",
         // v6 palette — semantic + primitive aliases
         "gp-cream": {
           50: "var(--gp-cream-50)",
