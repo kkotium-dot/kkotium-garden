@@ -6,7 +6,7 @@
 // so this runs once daily at 11:00 UTC (20:00 KST), staggered ~12h from cron/daily
 // (23:00 UTC) → orders effectively sync ~2x/day within the plan limit.
 //
-// Delegates to /api/naver/orders (the 3-endpoint last-changed flow, #192) with a
+// Runs syncNaverOrders (the 3-endpoint last-changed flow, #192) with a
 // 48h lookback — wide enough to bridge the gap between the two daily runs so no
 // transition is missed.
 // ORDER-SYNC-MORNING (2026-12-14): a second schedule on the same path at 01:00
@@ -14,13 +14,21 @@
 // Mac, which is often asleep at the 20:00 KST run (#23 investigation); the
 // morning run sits clear of daily/sourcing-daily (23:00 UTC) and
 // inventory-sync (00:00 UTC). Runs are told apart by x-vercel-cron-schedule. CRON_SECRET guarded (Vercel cron passes the Bearer header);
-// the sync route enforces the same secret when `manual` is absent.
+// ORDER-SYNC-HOP (2026-12-14): the sync used to be reached over HTTP through
+// NEXT_PUBLIC_APP_URL/api/naver/orders. Every run answered in about 40 ms
+// with no log from the inner route and an old response shape (no 'detail'),
+// i.e. the cron never reached the live sync. It now calls the shared function
+// in-process: no self-request, no URL to point at the wrong deployment, no
+// fetch cache in between.
 // ============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 import { withCronLogging } from '@/lib/cron/with-logging';
+import { syncNaverOrders } from '@/lib/naver/order-sync';
 
 export const dynamic = 'force-dynamic';
+// The sync now runs inside this function (same limit as /api/naver/orders).
+export const maxDuration = 60;
 
 function isAuthorized(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
@@ -41,12 +49,8 @@ export const GET = withCronLogging('/api/cron/order-sync', async (req: NextReque
     return NextResponse.json(body, { status, headers });
   };
   try {
-    const baseUrl    = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
-    const cronSecret = process.env.CRON_SECRET ?? '';
-    const res = await fetch(`${baseUrl}/api/naver/orders?hours=48`, {
-      headers: cronSecret ? { Authorization: `Bearer ${cronSecret}` } : {},
-    });
-    const data = await res.json().catch(() => ({} as Record<string, unknown>));
+    const { status, body: data } = await syncNaverOrders({ hours: 48 });
+    const res = { ok: status >= 200 && status < 300, status };
     const body = {
       ok:      data.success ?? false,
       synced:  data.synced  ?? 0,
