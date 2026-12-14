@@ -19,6 +19,7 @@ import {
 import { refreshCategoryTrendCache } from '@/lib/naver/category-trend-cache';
 import { scoreProduct, computeOpsDigestSignals, computeRecommendation } from '@/lib/notifications/daily-signals';
 import { withCronLogging } from '@/lib/cron/with-logging';
+import { syncNaverOrders } from '@/lib/naver/order-sync';
 import { runStockOutAlertCheck } from '@/lib/cron/stock-alert-check';
 import { runDailyNaverImport } from '@/lib/products/import-naver';
 import { loadPriceReview } from '@/lib/products/price-review.server';
@@ -270,14 +271,8 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // Tailscale Funnel via NAVER_PROXY_URL when set (production) or direct
     // Naver API call when not set (dev with registered home IP).
     try {
-      const baseUrl    = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
-      const cronSecret = process.env.CRON_SECRET ?? '';
-      const syncRes = await fetch(`${baseUrl}/api/naver/orders?hours=24`, {
-        headers: cronSecret
-          ? { Authorization: `Bearer ${cronSecret}` }
-          : {},
-      });
-      const syncData = await syncRes.json();
+      // ORDER-SYNC-HOP (2026-12-14): in-process call, not an HTTP self-request.
+      const { body: syncData } = await syncNaverOrders({ hours: 24 });
       results.naverSync = {
         ok:      syncData.success ?? false,
         synced:  syncData.synced  ?? 0,
