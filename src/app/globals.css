@@ -805,38 +805,61 @@ table, input, textarea, select, .kk-readable {
 .gd-head input::placeholder, .gd-drawer input::placeholder { color: rgba(32, 16, 16, .7) !important; opacity: 1; }
 .gd-head__search:focus-within { border-bottom-width: 2px; padding-bottom: 5px; }
 .gd-head__tools { display: flex; align-items: center; gap: 6px; }
-/* Day/night switch (P4.1 #6): dashed hand-drawn pill (start-button loop)
-   + white knob sliding with a small overshoot. Day = blush track, knob left
-   with the sun; night = ink track, knob right with the moon. */
+/* Day/night switch, approved form (P4.3 #5): hand sun and moon outside the
+   pill (line only, currentColor), solid hand-drawn pill 60x36 with a sky
+   window (day blush + cloud, night ink + four twinkling pink stars), knob pink
+   by day and white by night, 0.45s overshoot. Only the active icon is coloured;
+   swap --gd-sun-on / --gd-moon-on when the owner picks a colour pair. */
 .gd-theme {
-  position: relative; display: inline-flex; align-items: center; width: 60px; height: 32px;
+  --gd-sun-on: var(--gd-red); --gd-moon-on: var(--gd-ink); --gd-icon-off: rgba(32, 16, 16, .28);
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
   padding: 0; border: 0; background: transparent; cursor: pointer; flex-shrink: 0;
 }
+.gd-theme__icon { display: block; flex-shrink: 0; transition: color .3s ease; }
+.gd-theme__sun { color: var(--gd-sun-on); }
+.gd-theme__moon { color: var(--gd-icon-off); }
+.gd-theme.is-night .gd-theme__sun { color: var(--gd-icon-off); }
+.gd-theme.is-night .gd-theme__moon { color: var(--gd-moon-on); }
+.gd-theme__pill { position: relative; display: block; width: 60px; height: 36px; flex-shrink: 0; }
+.gd-theme__sky {
+  position: absolute; inset: 3px 4px; border-radius: 15px; overflow: hidden;
+  background: var(--gd-blush); transition: background-color .45s ease;
+}
+.gd-theme.is-night .gd-theme__sky { background: var(--gd-ink); }
+.gd-theme__cloud { position: absolute; right: 6px; top: 6px; transition: opacity .3s ease; }
+.gd-theme__cloud path { fill: #fff; stroke: var(--gd-ink); stroke-width: 1; }
+.gd-theme.is-night .gd-theme__cloud { opacity: 0; }
+.gd-theme__star { position: absolute; opacity: 0; transition: opacity .3s ease; }
+.gd-theme__star path { fill: var(--gd-pink); }
+.gd-theme__star--0 { left: 7px; top: 5px; }
+.gd-theme__star--1 { left: 17px; top: 17px; width: 5px; height: 5px; }
+.gd-theme__star--2 { left: 6px; top: 19px; width: 4px; height: 4px; }
+.gd-theme__star--3 { left: 22px; top: 6px; width: 4px; height: 4px; }
+.gd-theme.is-night .gd-theme__star { opacity: 1; animation: gd-twinkle 1.6s ease-in-out infinite; }
+.gd-theme.is-night .gd-theme__star--0 { animation-duration: 1.4s; }
+.gd-theme.is-night .gd-theme__star--1 { animation-duration: 1.75s; animation-delay: .3s; }
+.gd-theme.is-night .gd-theme__star--2 { animation-duration: 1.9s; animation-delay: .6s; }
+.gd-theme.is-night .gd-theme__star--3 { animation-duration: 1.6s; animation-delay: .15s; }
+@keyframes gd-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } }
 .gd-theme__track { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.gd-theme__track path {
-  fill: var(--gd-blush); stroke: var(--gd-ink); stroke-width: 1.2; stroke-dasharray: 4 3;
-  transition: fill .45s ease;
-}
-.gd-theme.is-night .gd-theme__track path { fill: var(--gd-ink); stroke: var(--gd-pink-mid); }
+.gd-theme__track path { fill: none; stroke: var(--gd-ink); stroke-width: 1.4; }
 .gd-theme__knob {
-  position: absolute; top: 4px; left: 5px; width: 24px; height: 24px; border-radius: 50%;
-  background: #fff; border: 1px solid var(--gd-ink);
-  display: flex; align-items: center; justify-content: center;
-  transition: transform .45s cubic-bezier(.34, 1.56, .64, 1);
+  position: absolute; top: 7px; left: 8px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--gd-pink); border: 1px solid var(--gd-ink);
+  transition: transform .45s cubic-bezier(.34, 1.56, .64, 1), background-color .3s ease;
 }
-.gd-theme.is-night .gd-theme__knob { transform: translateX(26px); }
-.gd-theme__knob svg { position: absolute; transition: opacity .2s ease, transform .45s ease; }
-.gd-theme__moon { opacity: 0; transform: rotate(-40deg); }
-.gd-theme.is-night .gd-theme__sun { opacity: 0; transform: rotate(40deg); }
-.gd-theme.is-night .gd-theme__moon { opacity: 1; transform: none; }
-.gd-theme:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: 3px; border-radius: 16px; }
+.gd-theme.is-night .gd-theme__knob { transform: translateX(22px); background: #fff; }
+.gd-theme:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: 3px; border-radius: 18px; }
 .gd-head__more {
   display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
   padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--gd-red); cursor: pointer;
 }
 .gd-head__more:hover, .gd-head__more.is-open { background: var(--gd-blush); }
 .gd-head__more:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .gd-theme__knob, .gd-theme__knob svg, .gd-theme__track path { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .gd-theme__knob, .gd-theme__sky, .gd-theme__icon, .gd-theme__cloud, .gd-theme__star { transition: none; }
+  .gd-theme.is-night .gd-theme__star { animation: none; }
+}
 
 /* Kkotti notice */
 .gd-kk { position: relative; display: flex; align-items: flex-end; gap: 8px; min-width: 0; color: var(--gd-red); }
@@ -1002,6 +1025,10 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
 @media (max-width: 640px) {
   .gd-kk__line { display: none; }
   .gd-head__tools { gap: 2px; }
+  .gd-head__logo img { width: 96px; }
+  .gd-theme { gap: 2px; }
+  .gd-theme__icon { width: 12px; height: 12px; }
+  .gd-head__right { gap: 2px; }
   .gd-kk__banner { left: 12px; right: 12px; width: auto; top: 10px; }
   .gd-kk__list { width: min(300px, 90vw); }
 }
