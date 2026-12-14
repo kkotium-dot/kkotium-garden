@@ -85,7 +85,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var e=document.documentElement,d=localStorage.getItem('kk-decor'),p=localStorage.getItem('kk-palette');if(d&&d!=='calm')e.setAttribute('data-decor',d);if(p&&p!=='brand')e.setAttribute('data-palette',p);if(localStorage.getItem('kk-theme')==='night')e.setAttribute('data-theme','night');}catch(_){}var u=function(){var z=Math.min(1.5,Math.max(1,window.innerWidth/1440));document.documentElement.style.setProperty('--ui-scale',String(Math.round(z*1000)/1000));};u();window.addEventListener('resize',u);})();",
+              "(function(){try{var e=document.documentElement,d=localStorage.getItem('kk-decor'),p=localStorage.getItem('kk-palette');if(d&&d!=='calm')e.setAttribute('data-decor',d);if(p&&p!=='brand')e.setAttribute('data-palette',p);if(localStorage.getItem('kk-theme')==='night')e.setAttribute('data-theme','night');}catch(_){}var u=function(){var z=Math.min(1.275,Math.max(1,window.innerWidth/1694));document.documentElement.style.setProperty('--ui-scale',String(Math.round(z*1000)/1000));};u();window.addEventListener('resize',u);})();",
           }}
         />
       </head>
