@@ -10,6 +10,7 @@ import { GARDEN_QUOTE_FALLBACK, GardenTheme, currentGardenTheme, pickGardenQuote
 export interface GardenQuoteState {
   todayCount?: number;
   ordersToShip?: number;
+  milestone?: boolean;
 }
 
 export function useGardenQuote(state: GardenQuoteState = {}): string {
@@ -25,8 +26,8 @@ export function useGardenQuote(state: GardenQuoteState = {}): string {
 
   useEffect(() => {
     if (theme === null) return;
-    setText(pickGardenQuote({ now: new Date(), theme, todayCount: state.todayCount, ordersToShip: state.ordersToShip }).text);
-  }, [theme, state.todayCount, state.ordersToShip]);
+    setText(pickGardenQuote({ now: new Date(), theme, todayCount: state.todayCount, ordersToShip: state.ordersToShip, milestone: state.milestone }).text);
+  }, [theme, state.todayCount, state.ordersToShip, state.milestone]);
 
   return text;
 }
