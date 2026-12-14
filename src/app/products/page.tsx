@@ -3145,7 +3145,7 @@ function ProductsPageInner() {
                   <path d="M16 10a4 4 0 0 1-8 0"/>
                 </svg>
               </div>
-              <h1 className="font-display" style={{ fontSize: 22, fontWeight: 900, color: '#1A1A1A', margin: 0 }}>{pageTitle}</h1>
+              <h1 className="font-display gd-dup-title" style={{ fontSize: 22, fontWeight: 900, color: '#1A1A1A', margin: 0 }}>{pageTitle}</h1>
             </div>
             <div className="flex items-center gap-2" style={{ flexShrink: 0 }}>
               {/* View mode toggle */}

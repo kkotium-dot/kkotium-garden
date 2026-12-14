@@ -949,6 +949,8 @@ table, input, textarea, select, .kk-readable {
 .gd-title--compact .gd-title__hand { font-size: 32px; margin-top: 0; }
 .gd-title--compact .gd-title__ko { margin: 0; font-size: 18px; }
 .gd-title--compact .gd-title__pills { margin-left: auto; }
+/* P4-TITLE B: a page's own copy of the title-zone title (the zone holds the h1). */
+.gd-dup-title { display: none !important; }
 main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 1; }
 
 @media (max-width: 1023px) {

@@ -1,12 +1,22 @@
 'use client';
 // D1 work page title zone (P3.1): pink paper sheet + two pills (zone, screen)
 // + hand title + Korean title, closed by the hand-drawn border. Not shown on the
-// dashboard. The Korean title is not an h1: pages keep their own heading
-// until Phase 4 restyles each page.
+// dashboard. Phase 4 (P4-TITLE B): on restyled pages the Korean title is the
+// page h1 and the page hides its own copy (.gd-dup-title); other pages keep
+// their own h1 until their turn, so the title here stays a <p> there.
 
 import { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { isCompactTitleRoute, isDashboardRoute, pageTitleFor } from './nav-model';
+
+// Pages restyled in Phase 4 (grows one page at a time).
+const H1_ROUTES = new Set<string>(['/products']);
+
+function KoTitle({ text, pathname }: { text: string; pathname: string }) {
+  return H1_ROUTES.has(pathname)
+    ? <h1 className="gd-title__ko">{text}</h1>
+    : <p className="gd-title__ko">{text}</p>;
+}
 
 function Pills({ zone, screen }: { zone: string; screen: string }) {
   return (
@@ -28,7 +38,7 @@ function GardenPageTitleInner() {
       <>
         <div className="gd-title gd-title--compact">
           {t.hand && <span className="gd-title__hand gd-hw" aria-hidden="true">{t.hand}</span>}
-          <p className="gd-title__ko">{t.ko}</p>
+          <KoTitle text={t.ko} pathname={pathname} />
           <Pills zone={t.zone} screen={t.screen} />
         </div>
         <div className="gd-cut" aria-hidden="true" />
@@ -40,7 +50,7 @@ function GardenPageTitleInner() {
       <div className="gd-title">
         <Pills zone={t.zone} screen={t.screen} />
         {t.hand && <span className="gd-title__hand gd-hw" aria-hidden="true">{t.hand}</span>}
-        <p className="gd-title__ko">{t.ko}</p>
+        <KoTitle text={t.ko} pathname={pathname} />
       </div>
       <div className="gd-cut" aria-hidden="true" />
     </>
