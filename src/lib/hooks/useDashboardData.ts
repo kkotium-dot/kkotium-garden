@@ -647,6 +647,15 @@ export interface DashboardStatsApiData {
   /** 처분 조치가 필요한 상품 수(#290). status가 아니라 판정 기준이라
    *  공급처 단절(status=ACTIVE) 상품도 포함된다 — outOfStockProducts와 다르다. */
   dispositionPending?: number;
+  /** P4-LEDGER: Today's Garden status lines (garden-ledger.ts). null = that count failed to load. */
+  gardenLedger?: {
+    supplierOut: number | null;
+    saleEnded: number | null;
+    closedSource: number | null;
+    optionPartial: number | null;
+    backupSupplier: number | null;
+    tidySuggest: number | null;
+  };
   draftProducts?: number;
   inactiveProducts?: number;
   avgScore?: number;

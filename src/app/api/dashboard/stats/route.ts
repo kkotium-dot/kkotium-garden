@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma';
 import { countDispositionPending } from '@/lib/products/disposition-load'; // singleton — avoids connection pool exhaustion
 import { getTodayOrderSummary, isNaverAppStatusInvalid, NAVER_APP_STATUS_USER_MESSAGE, isNaverClientSecretInvalid, NAVER_CLIENT_SECRET_USER_MESSAGE } from '@/lib/naver/api-client';
 import { loadTuningScores } from '@/lib/products/tuning-signals';
+import { loadGardenLedgerCountsCached } from '@/lib/products/garden-ledger';
 
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,9 @@ export async function GET(request: NextRequest) {
     // 끊긴 상품은 앱 status가 ACTIVE로 남아 있어 status 집계에서 빠지는데,
     // 그게 가장 급한 처분 대상이다. 화면(대기함)과 같은 규칙을 쓴다(#62).
     const dispositionPending = await countDispositionPending();
+    // P4-LEDGER: six status-line counts for Today's Garden (garden-ledger.ts,
+    // existing verdicts only). Never throws; a failed part is null.
+    const gardenLedger = await loadGardenLedgerCountsCached();
 
     // 부활 대상 count (#62/#247) — SINGLE source with the hub revival filter.
     // Was a divergent ad-hoc query (ACTIVE + no-sale + 30d) that disagreed with
@@ -165,6 +169,7 @@ export async function GET(request: NextRequest) {
           // Pipeline counts for sidebar badges + pipeline card
           sourcingCount,
           dispositionPending,
+          gardenLedger,
           zombieCount,
           // ORDER-QUEUE-1 (#195): order-processing nudge counts (read-only)
           ordersToShip,

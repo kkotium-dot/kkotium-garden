@@ -19,12 +19,14 @@
 import { prisma } from '@/lib/prisma';
 import { isSourceGoneFromCount, outOfStockDaysSince } from './source-gone';
 import { loadSnapshotSummaries } from './snapshot-summary';
-import { decideDisposition, type DispositionVerdict } from './disposition';
+import { decideDisposition, resourceReasonOf, type DispositionVerdict, type ResourceReason } from './disposition';
 import { isClosedSourceCode } from './seller-code-parse';
 
 export interface DispositionRow {
   productId: string;
   verdict: DispositionVerdict;
+  /** M: why RESOURCE (resourceReasonOf, same call as the queue page). null otherwise. */
+  resourceReason: ResourceReason | null;
 }
 
 /**
@@ -54,9 +56,7 @@ export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
 
     return products.map((p) => {
       const snap = summaries.get(p.id);
-      return {
-        productId: p.id,
-        verdict: decideDisposition({
+      const verdict = decideDisposition({
           salesCount: p.salesCount,
           lastSaleDate: p.lastSaleDate,
           naverProductId: p.naverProductId,
@@ -67,8 +67,8 @@ export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
           daysOutOfStock: outOfStockDaysSince(snap?.outOfStockSince),
           // K: no tracked code left, and the seller code names a closed supplier.
           closedSource: !p.supplier_product_code && isClosedSourceCode(p.sellerProductCode),
-        }),
-      };
+        });
+      return { productId: p.id, verdict, resourceReason: resourceReasonOf(verdict, snap?.status) };
     });
   } catch {
     return []; // #82 — 집계 실패가 대시보드를 깨뜨리면 안 된다
