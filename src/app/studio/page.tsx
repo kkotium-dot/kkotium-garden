@@ -692,7 +692,7 @@ function StudioInner() {
   // independently, instead of overflowing the fold (#1, Stage 1).
   const headerSlot: ReactNode = (
     <header style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      <div style={{
+      <div className="gd-dup-title" style={{
         width: 44, height: 44, borderRadius: 12,
         background: 'var(--gp-pink-50)', display: 'flex',
         alignItems: 'center', justifyContent: 'center', flexShrink: 0,

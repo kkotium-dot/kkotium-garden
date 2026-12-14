@@ -2911,7 +2911,7 @@ const handleGenerate = async () => {
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {/* Flower icon — matches all other pages */}
-            <div style={{ position: 'relative', width: 44, height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="gd-dup-title" style={{ position: 'relative', width: 44, height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="44" height="44" viewBox="0 0 44 44" fill="none" style={{ position: 'absolute', top: 0, left: 0 }}>
                 {([0,60,120,180,240,300] as number[]).map((deg, i) => { const r=deg*Math.PI/180; const cx=Math.round((22+Math.cos(r)*9.7)*100)/100; const cy=Math.round((22+Math.sin(r)*9.7)*100)/100; return <ellipse key={i} cx={cx} cy={cy} rx={11.9} ry={8.8} transform={`rotate(${deg} ${cx} ${cy})`} fill="#F63B28" />; })}
                 <circle cx="22" cy="22" r="12.3" fill="#F63B28" />
