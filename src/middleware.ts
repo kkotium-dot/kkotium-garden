@@ -11,6 +11,11 @@
 //     /api/competition on the app's own URL with that header
 //   - static files (/_next/*, favicon, robots.txt, public files with an
 //     extension outside /api)
+//   - /api/products/<id>/ingest-firefly (P4.4): the Firefly browser driver
+//     posts from firefly.adobe.com, a cross-origin call that carries no app
+//     cookie. It passes with "x-ingest-token: <INGEST_TOKEN>" (env set in
+//     Vercel by the owner; unset = no pass). Its CORS preflight (OPTIONS)
+//     passes too: the route answers it with headers only.
 // Everything else: page -> redirect to /login?next=<path>, API -> 401 JSON.
 // ============================================================================
 import { NextRequest, NextResponse } from 'next/server';
@@ -22,6 +27,17 @@ function isPublic(pathname: string): boolean {
   if (pathname.startsWith('/_next/')) return true;
   if (pathname === '/favicon.ico' || pathname === '/robots.txt' || pathname === '/icon.svg') return true;
   return !pathname.startsWith('/api/') && /\.[a-zA-Z0-9]{2,5}$/.test(pathname);
+}
+
+const INGEST_FIREFLY_RE = /^\/api\/products\/[^/]+\/ingest-firefly$/;
+const INGEST_TOKEN_HEADER = 'x-ingest-token';
+
+function isIngestPass(req: NextRequest, pathname: string): boolean {
+  if (!INGEST_FIREFLY_RE.test(pathname)) return false;
+  if (req.method === 'OPTIONS') return true;
+  const token = process.env.INGEST_TOKEN;
+  if (!token) return false;
+  return safeEqual(req.headers.get(INGEST_TOKEN_HEADER) ?? '', token);
 }
 
 function hasCronBearer(req: NextRequest): boolean {
@@ -39,6 +55,7 @@ export async function middleware(req: NextRequest) {
 
   const isApi = pathname.startsWith('/api/');
   if (isApi && hasCronBearer(req)) return NextResponse.next();
+  if (isApi && isIngestPass(req, pathname)) return NextResponse.next();
   if (await verifySessionValue(req.cookies.get(SESSION_COOKIE)?.value, env.secret)) return NextResponse.next();
 
   if (isApi) {

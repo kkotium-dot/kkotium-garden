@@ -101,7 +101,11 @@ export default function GardenScene() {
   };
   const todayCount = items.length;
   // QUOTE-ROTATION: arch quote by KST date; state lines only once stats loaded.
-  const arcQuote = useGardenQuote({ todayCount: stats ? todayCount : undefined, ordersToShip: stats?.ordersToShip });
+  const arcQuote = useGardenQuote({
+    todayCount: stats ? todayCount : undefined,
+    ordersToShip: stats?.ordersToShip,
+    milestone: stats?.gardenSignals?.milestoneToday === true,
+  });
 
   return (
     <div className="gd-garden" role="group" aria-label={G.aria}>

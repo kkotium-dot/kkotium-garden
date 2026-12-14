@@ -6,8 +6,9 @@
 //   closedSource   RESOURCE with reason 'closedSource'  (same, K)
 //   optionPartial  no other disposition, published, some options sold out
 //                  (the out-of-stock queue's OPTION_PARTIAL group rule, T)
-//   backupSupplier tracked code is a backup in the seller-code chain
-//                  (inventory badge rule: chainRankOf > 1, J)
+//   backupSupplier published, and the tracked code is a backup in the
+//                  seller-code chain (badge rule chainRankOf > 1, J; published
+//                  only like every work queue, P4.4)
 //   tidySuggest    unpublished-tidy verdicts with suggest = true (tidy-suggest.ts, O)
 // Read only. Best effort: a failed part reports null, never throws.
 import { prisma } from '@/lib/prisma';
@@ -57,7 +58,7 @@ export async function loadGardenLedgerCounts(): Promise<GardenLedgerCounts> {
     let backupSupplier = 0;
     for (const p of products) {
       if (!summaries.has(p.id)) continue; // badges exist only for polled products
-      if ((chainRankOf(p.supplier_code_chain, p.supplier_platform_code, p.supplier_product_code) ?? 1) > 1) backupSupplier++;
+      if (p.naverProductId && (chainRankOf(p.supplier_code_chain, p.supplier_platform_code, p.supplier_product_code) ?? 1) > 1) backupSupplier++;
       if (
         verdicts &&
         (actionById.get(p.id) ?? 'NONE') === 'NONE' &&
