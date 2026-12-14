@@ -770,7 +770,7 @@ function NewProductPageInner() {
   // (Product.supplierShippingFee). Sources, strongest first: typed by the
   // operator > crawl (data.crawlShipFee) > linked recipe fee > value already on
   // the row. A row value alone is not evidence (the column defaults to 3000),
-  // so the calculator keeps '공급사 배송비 확인 필요' until a real source fills it.
+  // so the calculator keeps its 'supplier fee unverified' note until a real source fills it.
   const [supplierShipFee, setSupplierShipFee] = useState('');
   const supplierShipSrcRef = useRef<'none' | 'saved' | 'recipe' | 'crawl' | 'manual'>('none');
   const [supplierShipSrc, setSupplierShipSrc] = useState<'none' | 'saved' | 'recipe' | 'crawl' | 'manual'>('none');
