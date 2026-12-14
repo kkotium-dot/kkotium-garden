@@ -19,7 +19,7 @@
 // ============================================================================
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { SlidersHorizontal, Check, Sparkles, Palette } from 'lucide-react';
+import { Check, Sparkles, Palette } from 'lucide-react';
 
 type Decor = 'calm' | 'mid' | 'maximal';
 type PaletteId = 'brand' | 'garden' | 'sunset' | 'lavender' | 'strawberry';
@@ -85,21 +85,16 @@ export default function ShellControls() {
 
   return (
     <div ref={ref} style={{ position: 'relative' }} className="hidden sm:block">
+      {/* D1 P3.1: sun icon sits where the bell was. Opens the same view menu;
+          the day/night switch waits for the concept board (moon icon unused). */}
       <button
         type="button"
         aria-label="보기 설정 — 장식 강도 · 팔레트"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center justify-center transition-all"
-        style={{
-          width: 34, height: 34, borderRadius: 10,
-          border: '1.5px solid #F8DCE5', background: open ? '#FFF0F5' : '#fff',
-          color: 'var(--brand-red)', cursor: 'pointer', flexShrink: 0,
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.background = '#FFF0F5'; e.currentTarget.style.borderColor = '#FFB3CE'; }}
-        onMouseLeave={(e) => { if (!open) { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = '#F8DCE5'; } }}
+        className={`gd-head__sun${open ? ' is-open' : ''}`}
       >
-        <SlidersHorizontal size={16} strokeWidth={2.2} />
+        <img src="/garden/d1/icon-sun.svg" alt="" width={24} height={24} />
       </button>
 
       {open && (
