@@ -50,7 +50,7 @@ function GardenPageTitleInner() {
           <KoTitle text={t.ko} pathname={pathname} />
           <Pills zone={t.zone} screen={t.screen} />
         </div>
-        <div className="gd-cut" aria-hidden="true" />
+        <div className="gd-cut gd-title__cut" aria-hidden="true" />
       </>
     );
   }
@@ -61,7 +61,7 @@ function GardenPageTitleInner() {
         {t.hand && <span className="gd-title__hand gd-hw" aria-hidden="true">{t.hand}</span>}
         <KoTitle text={t.ko} pathname={pathname} />
       </div>
-      <div className="gd-cut" aria-hidden="true" />
+      <div className="gd-cut gd-title__cut" aria-hidden="true" />
     </>
   );
 }
