@@ -79,13 +79,13 @@ export default function RootLayout({
         {/* D1 Phase 1 — Plex Mono (menu/numbers), Pinyon Script, Playfair italic,
             Sacramento (hand fallback). Consumed via --gd-font-* in globals.css. */}
         <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Pinyon+Script&family=Playfair+Display:ital,wght@1,500&family=Sacramento&display=swap" rel="stylesheet" />
-        {/* Phase 3 (#217): apply saved view prefs (장식강도 / 팔레트) BEFORE first
-            paint so a non-default choice does not flash. Defaults (calm / brand)
-            leave the attributes unset = CSS default. See ShellControls.tsx. */}
+        {/* Before first paint: saved day/night theme and --ui-scale. Saved
+            decor/palette prefs are no longer applied (P4-VIEWPREF A, the view
+            menu left the header in P4.3). */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var e=document.documentElement,d=localStorage.getItem('kk-decor'),p=localStorage.getItem('kk-palette');if(d&&d!=='calm')e.setAttribute('data-decor',d);if(p&&p!=='brand')e.setAttribute('data-palette',p);if(localStorage.getItem('kk-theme')==='night')e.setAttribute('data-theme','night');}catch(_){}var u=function(){var z=Math.min(1.275,Math.max(1,window.innerWidth/1694));document.documentElement.style.setProperty('--ui-scale',String(Math.round(z*1000)/1000));};u();window.addEventListener('resize',u);})();",
+              "(function(){try{var e=document.documentElement;if(localStorage.getItem('kk-theme')==='night')e.setAttribute('data-theme','night');}catch(_){}var u=function(){var z=Math.min(1.35,Math.max(1,window.innerWidth/1600));document.documentElement.style.setProperty('--ui-scale',String(Math.round(z*1000)/1000));};u();window.addEventListener('resize',u);})();",
           }}
         />
       </head>
