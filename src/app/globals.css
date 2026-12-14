@@ -1433,3 +1433,46 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
   .gd-care__pmeta, .gd-care__look { grid-column: 1 / -1; }
   .gd-care__look { justify-content: center; }
 }
+
+/* P4.6 #5 Tonight's Garden (board v5): day-close card on the night theme,
+   above the garden. Ink paper, yarn lettering, torn pink card. */
+.gd-tonight { display: flex; flex-direction: column; align-items: center; padding: 28px 16px 34px; color: var(--gd-pink);
+  background: var(--gd-ink) url('/garden/d1/night/night_ink_paper_sm.webp') center / cover; }
+.gd-tonight__stamp { margin: 0; font: 500 12px/1.4 var(--gd-font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.gd-tonight__yarn { display: block; width: min(360px, 70vw); height: auto; margin: 2px 0 -10px; position: relative; z-index: 1; }
+.gd-tonight__card { position: relative; width: min(720px, 100%); padding: 30px 36px 26px; box-sizing: border-box; color: var(--gd-ink); }
+.gd-tonight__card::before { content: ''; position: absolute; inset: 0; clip-path: var(--torn); background: var(--gd-pink) url('/garden/d1/night/night_pink_card.webp') center / cover; }
+.gd-tonight__card > * { position: relative; }
+.gd-tonight__title { margin: 0 0 14px; text-align: center; font-size: 34px; line-height: 1; font-weight: 400; color: var(--gd-red); }
+.gd-tonight__nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; border-top: 1px dashed var(--gd-ink); border-bottom: 1px dashed var(--gd-ink); }
+.gd-tonight__num { padding: 12px 10px; min-width: 0; }
+.gd-tonight__num + .gd-tonight__num { border-left: 1px dashed var(--gd-ink); }
+.gd-tonight__num dt { font: 600 10.5px/1 var(--gd-font-mono); letter-spacing: .16em; }
+.gd-tonight__num dd { margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.gd-tonight__num b { font: 700 24px/1.1 var(--gd-font-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gd-tonight__num span { font-size: 11.5px; line-height: 1.35; color: rgba(32,16,16,.72); }
+.gd-tonight__num span.is-up { color: var(--gd-ink); font-weight: 600; }
+.gd-tonight__num span.is-down { color: var(--gd-red); font-weight: 600; }
+.gd-tonight__tomorrow { margin: 14px 0 0; }
+.gd-tonight__tomorrow h3 { margin: 0 0 6px; font: 600 10.5px/1 var(--gd-font-mono); letter-spacing: .16em; }
+.gd-tonight__tomorrow ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.gd-tonight__tomorrow li::before { content: '\2022'; margin-right: 6px; }
+.gd-tonight__tomorrow a { color: var(--gd-ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-decoration-style: dashed; text-underline-offset: 3px; }
+.gd-tonight__tomorrow a:hover { color: var(--gd-red); }
+.gd-tonight__tomorrow p { margin: 0; font-size: 13px; }
+.gd-tonight__line { margin: 18px 0 0; text-align: center; font: italic 18px/1.4 var(--gd-font-serif); }
+.gd-tonight__sign { margin: 2px 0 0; text-align: right; font-size: 26px; line-height: 1; color: var(--gd-red); }
+.gd-tonight__btns { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+.gd-tonight__btn { height: 36px; padding: 0 18px; border-radius: 18px; border: 1px solid var(--gd-ink); background: var(--gd-ink); color: var(--gd-pink); font: 600 13px/1 'Pretendard', -apple-system, sans-serif; cursor: pointer; }
+.gd-tonight__btn--line { background: transparent; color: var(--gd-ink); }
+.gd-tonight__btn:focus-visible { outline: 2px dashed var(--gd-red); outline-offset: 2px; }
+.gd-tonight.is-folded { flex-direction: row; justify-content: center; gap: 12px; padding: 16px 16px 18px; }
+.gd-tonight__asleep { margin: 0; font: italic 16px/1.4 var(--gd-font-serif); }
+.gd-tonight.is-folded .gd-tonight__btn--line { color: var(--gd-pink); border-color: var(--gd-pink); height: 30px; }
+@media (max-width: 640px) {
+  .gd-tonight__card { padding: 26px 18px 22px; }
+  .gd-tonight__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gd-tonight__num:nth-child(3) { border-left: 0; }
+  .gd-tonight__num:nth-child(n+3) { border-top: 1px dashed var(--gd-ink); }
+  .gd-tonight.is-folded { flex-direction: column; }
+}

@@ -45,6 +45,7 @@ import ControlTowerSummaryCard from '@/components/dashboard/cards/ControlTowerSu
 import PublishCompletionNudgeCard from '@/components/dashboard/cards/PublishCompletionNudgeCard';
 import { SystemHealthCard } from '@/components/dashboard/SystemHealthCard';
 import BundleBurdenLine from '@/components/dashboard/BundleBurdenLine';
+import TonightCard from '@/components/garden-scene/TonightCard';
 import GardenScene from '@/components/garden-scene/GardenScene';
 import GardenDesk, { GardenStrip, StartButton } from '@/components/garden-scene/GardenDesk';
 import gardenStrings from '@/components/garden-scene/garden-scene.strings.ko.json';
@@ -92,6 +93,7 @@ export default function DashboardPage() {
     <div className="gd-dash">
       <h1 className="sr-only">{gardenStrings.desk.title}</h1>
 
+      <TonightCard />
       <section className="gd-hero" aria-label={gardenStrings.garden.aria}>
         <GardenScene />
         <StartButton />
