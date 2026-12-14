@@ -3,6 +3,21 @@
 # 사용: bash scripts/verify-category-regression.sh
 set -u
 BASE="https://kkotium-garden.vercel.app/api/category/suggest"
+# SEC-LOGIN (2026-12-14): production /api is behind the app lock. The middleware
+# lets any /api request with "Authorization: Bearer $CRON_SECRET" through.
+# CRON_SECRET comes from the environment, else from .env.local / .env.
+if [ -z "${CRON_SECRET:-}" ]; then
+  for f in .env.local .env; do
+    if [ -f "$f" ]; then
+      CRON_SECRET=$(grep -E '^CRON_SECRET=' "$f" | head -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//')
+      [ -n "$CRON_SECRET" ] && break
+    fi
+  done
+fi
+if [ -z "${CRON_SECRET:-}" ]; then
+  echo "CRON_SECRET not set (env, .env.local or .env); production returns 401 without it." >&2
+  exit 2
+fi
 TAG=$(date +%s)
 FAIL_COUNT=0
 
@@ -10,6 +25,7 @@ check() {
   local name="$1"
   local expected_d1="$2"
   local result=$(curl -s -X POST "$BASE" -H "Content-Type: application/json" \
+    -H "Authorization: Bearer $CRON_SECRET" \
     -d "{\"productName\":\"$name REGCHK$TAG\"}")
   local d1=$(echo "$result" | python3 -c "import json,sys; print(json.load(sys.stdin)['suggestions'][0]['d1'])" 2>/dev/null)
   if [ "$d1" = "$expected_d1" ]; then
