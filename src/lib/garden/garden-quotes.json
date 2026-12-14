@@ -1,0 +1,17 @@
+{
+  "$schema": "QUOTE-ROTATION (2026-12-14). One quote a day by KST date, day list or night list by the day/night switch (html data-theme='night'). Special lines win over the rotation. Owner-approved texts only: add the approved 8+4 here. Playfair italic arch: plain Latin text.",
+  "fallback": "From a small seed, a great garden.",
+  "day": [
+    "From a small seed, a great garden."
+  ],
+  "night": [],
+  "special": {
+    "manyOrders": {
+      "minOrdersToShip": 5,
+      "text": "psst... a love letter just arrived"
+    },
+    "allDone": {
+      "text": "all quiet in the garden"
+    }
+  }
+}

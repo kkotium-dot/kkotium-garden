@@ -1,21 +1,53 @@
 'use client';
 // src/app/login/page.tsx
-// SEC-LOGIN (2026-12-14, #434) — one-password login. Rendered as a fixed
-// full-screen sheet over the root layout so the shell (header, footer) stays
-// hidden without touching layout.tsx. D1 tokens (--gd-*) only.
+// SEC-LOGIN (2026-12-14, #434) — one-password login.
+// Design: CODE_HANDOFF_2026-12-14_D1_P41.md section 7 — pink canvas, centred
+// mac window titled with the garden gate, hand 'welcome back', one password
+// field, red enter button, today's quote; a wrong key shakes the window.
+// Rendered as a fixed full-screen layer over the root layout so the shell
+// (header, footer) stays hidden without touching layout.tsx.
 
 import { FormEvent, useState } from 'react';
+import { useGardenQuote } from '@/lib/garden/useGardenQuote';
+import S from './login.strings.ko.json';
 
 function safeNext(): string {
-  if (typeof window === 'undefined') return '/dashboard';
   const next = new URLSearchParams(window.location.search).get('next') ?? '';
   return next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : '/dashboard';
 }
 
+const CSS = `
+.kk-login { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 22px; padding: 24px; overflow-y: auto; background: var(--gd-pink); font-family: Pretendard, -apple-system, sans-serif; color: var(--gd-ink); }
+.kk-login .gd-win { width: 100%; max-width: 400px; }
+.kk-login .gd-win__title { font-family: Pretendard, -apple-system, sans-serif; }
+.kk-login__body { padding: 26px 28px 28px; display: flex; flex-direction: column; align-items: center; }
+.kk-login__hand { margin: 0 0 4px; font-family: var(--gd-font-hand); font-size: 44px; line-height: 1.1; color: var(--gd-red); }
+.kk-login__sub { margin: 0 0 22px; font-size: 13px; color: rgba(32,16,16,.62); }
+.kk-login__label { align-self: stretch; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.kk-login__input { width: 100%; height: 46px; padding: 0 14px; font-size: 15px; border: var(--gd-line); border-radius: 0;
+  background: var(--gd-blush); color: var(--gd-ink); outline: none; font-family: inherit; }
+.kk-login__input:focus { background: var(--gd-paper); box-shadow: inset 0 0 0 1px var(--gd-red); border-color: var(--gd-red); }
+.kk-login__err { align-self: stretch; min-height: 20px; margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--gd-red); }
+.kk-login__btn { margin-top: 10px; width: 100%; height: 48px; border: var(--gd-line); border-radius: 0; background: var(--gd-red);
+  color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.kk-login__btn:disabled { background: var(--gd-pink-mid); color: var(--gd-ink); cursor: default; }
+.kk-login__quote { margin: 0; max-width: 520px; text-align: center; font-family: var(--gd-font-serif); font-style: italic;
+  font-size: 22px; line-height: 1.35; color: var(--gd-red); }
+.kk-login.is-wrong .gd-win { animation: kk-login-shake .42s cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes kk-login-shake {
+  10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); }
+}
+@media (prefers-reduced-motion: reduce) { .kk-login.is-wrong .gd-win { animation: none; } }
+`;
+
 export default function LoginPage() {
+  const quote = useGardenQuote();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [shake, setShake] = useState(0);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -33,65 +65,44 @@ export default function LoginPage() {
         return;
       }
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      setError(data.error === 'not_configured' ? '로그인 설정이 아직 없습니다. 관리자에게 문의하세요.' : '비밀번호가 맞지 않습니다.');
+      setError(data.error === 'not_configured' ? S.notConfigured : S.wrongKey);
+      if (data.error !== 'not_configured') setShake((n) => n + 1);
     } catch {
-      setError('연결에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      setError(S.network);
     }
     setBusy(false);
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'var(--gd-pink-mid, #FFC2E3)', padding: 24, overflowY: 'auto',
-      }}
-    >
-      <form
-        onSubmit={onSubmit}
-        className="gd-sheet"
-        style={{ width: '100%', maxWidth: 380, background: 'var(--gd-paper, #fff)', border: 'var(--gd-line, 1px solid #201010)' }}
-      >
-        <div style={{ background: 'var(--gd-red, #E62310)', padding: '28px 24px 22px', textAlign: 'center', borderBottom: 'var(--gd-line, 1px solid #201010)' }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/kkotium-symbol-white.svg" alt="" width={56} height={56} style={{ margin: '0 auto 10px', display: 'block' }} />
-          <p style={{ margin: 0, fontFamily: 'var(--gd-font-hand)', fontSize: 34, lineHeight: 1, color: '#fff' }}>Welcome!</p>
-          <p style={{ margin: '8px 0 0', fontFamily: 'var(--gd-font-mono)', fontSize: 12, letterSpacing: '0.12em', color: '#fff' }}>KKOTIUM GARDEN</p>
+    <div className={`kk-login${shake ? ' is-wrong' : ''}`}>
+      <style>{CSS}</style>
+      <form className="gd-win" key={shake} onSubmit={onSubmit} aria-label={S.windowTitle}>
+        <div className="gd-win__bar">
+          <span className="gd-win__lights" aria-hidden="true"><i /><i /><i /></span>
+          <span className="gd-win__title">{S.windowTitle}</span>
         </div>
-        <div style={{ padding: 24 }}>
-          <label htmlFor="kk-password" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--gd-ink, #201010)', marginBottom: 8 }}>
-            비밀번호
-          </label>
+        <div className="kk-login__body">
+          <p className="kk-login__hand">{S.hand}</p>
+          <p className="kk-login__sub">{S.sub}</p>
+          <label htmlFor="kk-password" className="kk-login__label">{S.passwordLabel}</label>
           <input
             id="kk-password"
+            className="kk-login__input"
             type="password"
             autoComplete="current-password"
             autoFocus
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={{
-              width: '100%', height: 44, padding: '0 12px', fontSize: 15, borderRadius: 0,
-              border: 'var(--gd-line, 1px solid #201010)', background: 'var(--gd-blush, #FFF3F9)', color: 'var(--gd-ink, #201010)', outline: 'none',
-            }}
+            onChange={(e) => { setPassword(e.target.value); if (error) setError(''); }}
+            aria-invalid={!!error}
+            aria-describedby="kk-login-err"
           />
-          {error && (
-            <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--gd-red, #E62310)' }}>{error}</p>
-          )}
-          <button
-            type="submit"
-            disabled={busy || !password}
-            style={{
-              marginTop: 16, width: '100%', height: 46, borderRadius: 0, border: 'var(--gd-line, 1px solid #201010)',
-              background: busy || !password ? 'var(--gd-pink-mid, #FFC2E3)' : 'var(--gd-red, #E62310)',
-              color: busy || !password ? 'var(--gd-ink, #201010)' : '#fff',
-              fontFamily: 'var(--gd-font-mono)', fontSize: 14, fontWeight: 600, letterSpacing: '0.08em',
-              cursor: busy || !password ? 'default' : 'pointer',
-            }}
-          >
-            {busy ? '확인 중...' : '정원 들어가기'}
+          <p id="kk-login-err" className="kk-login__err" role="alert">{error}</p>
+          <button type="submit" className="kk-login__btn" disabled={busy || !password}>
+            {busy ? S.busy : S.enter}
           </button>
         </div>
       </form>
+      <p className="kk-login__quote">{quote}</p>
     </div>
   );
 }
