@@ -49,7 +49,7 @@ export default function WorkbenchShell({
     <div
       className="lg:min-w-[1180px]"
       style={{
-        minHeight: "calc(100vh - 60px)",
+        minHeight: "calc(100vh / var(--ui-scale, 1) - 60px)",
         background: "var(--color-bg)",
         wordBreak: "keep-all",
       }}
@@ -65,10 +65,10 @@ export default function WorkbenchShell({
           "lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_minmax(320px,360px)]",
           "items-stretch",
         ].join(" ")}
-        style={{ minHeight: "calc(100vh - 60px)" }}
+        style={{ minHeight: "calc(100vh / var(--ui-scale, 1) - 60px)" }}
       >
         <aside
-          className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-120px)] lg:overflow-y-auto"
+          className="lg:sticky lg:top-4 lg:max-h-[calc(100vh/var(--ui-scale,1)_-_120px)] lg:overflow-y-auto"
           style={{
             background: "var(--color-surface)",
             border: "1px solid var(--color-border)",
@@ -89,7 +89,7 @@ export default function WorkbenchShell({
           {canvas}
         </section>
         <aside
-          className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
+          className="lg:sticky lg:top-4 lg:max-h-[calc(100vh/var(--ui-scale,1)_-_2rem)] lg:overflow-y-auto"
           style={{
             minWidth: 0,
             display: "flex",

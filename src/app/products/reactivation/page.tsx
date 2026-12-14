@@ -289,7 +289,7 @@ function ReactivationPageInner() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent', padding: '28px 24px 56px' }}>
+    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent', padding: '28px 24px 56px' }}>
       <div style={{ maxWidth: 960, margin: '0 auto' }}>
 
         {/* Toast */}
@@ -603,7 +603,7 @@ function ReactivationPageInner() {
 export default function ReactivationPage() {
   return (
     <Suspense fallback={
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh / var(--ui-scale, 1))' }}>
         <div style={{ width: 32, height: 32, border: '3px solid #FFB3CE', borderTop: '3px solid #F63B28', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
       </div>
     }>

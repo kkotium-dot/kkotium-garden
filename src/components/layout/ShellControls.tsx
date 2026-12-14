@@ -19,7 +19,8 @@
 // ============================================================================
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Check, Sparkles, Palette } from 'lucide-react';
+import { Check, Sparkles, Palette, MoreHorizontal } from 'lucide-react';
+import shellStrings from '@/components/garden-shell/garden-shell.strings.ko.json';
 
 type Decor = 'calm' | 'mid' | 'maximal';
 type PaletteId = 'brand' | 'garden' | 'sunset' | 'lavender' | 'strawberry';
@@ -85,16 +86,16 @@ export default function ShellControls() {
 
   return (
     <div ref={ref} style={{ position: 'relative' }} className="hidden sm:block">
-      {/* D1 P3.1: sun icon sits where the bell was. Opens the same view menu;
-          the day/night switch waits for the concept board (moon icon unused). */}
+      {/* D1: the view menu moved to a small three-dot button beside the
+          day/night button (ThemeToggle). */}
       <button
         type="button"
-        aria-label="보기 설정 — 장식 강도 · 팔레트"
+        aria-label={shellStrings.header.viewMenuAria}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`gd-head__sun${open ? ' is-open' : ''}`}
+        className={`gd-head__more${open ? ' is-open' : ''}`}
       >
-        <img src="/garden/d1/icon-sun.svg" alt="" width={24} height={24} />
+        <MoreHorizontal size={16} strokeWidth={2.4} aria-hidden="true" />
       </button>
 
       {open && (

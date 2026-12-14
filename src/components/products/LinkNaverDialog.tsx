@@ -113,7 +113,7 @@ export default function LinkNaverDialog({ draft, shells, onClose, onLinked }: {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}
       onClick={() => !busy && onClose()}>
-      <div style={{ background: '#fff', borderRadius: 18, padding: 22, width: '100%', maxWidth: 520, maxHeight: '85vh', overflowY: 'auto', boxShadow: '0 8px 40px rgba(230,35,16,0.13)' }}
+      <div style={{ background: '#fff', borderRadius: 18, padding: 22, width: '100%', maxWidth: 520, maxHeight: 'calc(85vh / var(--ui-scale, 1))', overflowY: 'auto', boxShadow: '0 8px 40px rgba(230,35,16,0.13)' }}
         onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 16, color: '#1a0a0a' }}>

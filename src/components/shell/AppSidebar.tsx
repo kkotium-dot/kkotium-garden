@@ -139,7 +139,7 @@ function SidebarInner({ mascot, illustration }: AppSidebarProps) {
       style={{
         width: "var(--shell-sidebar-w, 256px)",
         flexShrink: 0,
-        minHeight: "100vh",
+        minHeight: "calc(100vh / var(--ui-scale, 1))",
         display: "flex",
         flexDirection: "column",
         background: "var(--color-surface)",

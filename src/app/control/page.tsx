@@ -12,7 +12,7 @@ import OrderSyncHealthBadge from '@/components/control/OrderSyncHealthBadge';
 
 export default function ControlPage() {
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent', padding: '24px', paddingBottom: 56 }} className="space-y-4">
+    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent', padding: '24px', paddingBottom: 56 }} className="space-y-4">
       {/* Page header */}
       <div style={{ marginBottom: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -20,7 +20,7 @@ export default function ControlPage() {
             <Workflow size={22} strokeWidth={2.2} style={{ color: '#F63B28' }} />
           </div>
           <div>
-            <h1 className="kk-pop-title" style={{ fontSize: 24, fontWeight: 400, color: '#1A1A1A', margin: 0 }}>
+            <h1 className="kk-pop-title gd-dup-title" style={{ fontSize: 24, fontWeight: 400, color: '#1A1A1A', margin: 0 }}>
               관제탑
             </h1>
             <p style={{ fontSize: 12, color: '#888', margin: '2px 0 0' }}>
