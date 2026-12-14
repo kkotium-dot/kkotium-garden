@@ -38,6 +38,25 @@
     "milestone": {
       "text": "look who's blooming today!",
       "when": "first sale, 100th order"
+    },
+    "firstOrderToday": {
+      "text": "first bloom of the day!"
+    },
+    "allShippedToday": {
+      "text": "all letters sent. good job, bee!"
+    },
+    "noDecisions": {
+      "text": "every flower is accounted for"
+    },
+    "rootTookHold": {
+      "text": "a new root took hold"
+    },
+    "bestWeek": {
+      "text": "best week yet. keep blooming!"
+    },
+    "newReview": {
+      "text": "someone left you a love note",
+      "enabled": false
     }
   }
 }

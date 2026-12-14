@@ -5,16 +5,25 @@
 // pickGardenQuote after mount (#427: no clock on the first render; the
 // server runs in UTC, the owner's screen in KST).
 //
-// Order:
-//   0 milestone  : caller says today is a milestone (first sale, 100th order;
-//                  isOrderMilestone below)
-//   1 manyOrders : ordersToShip >= special.manyOrders.minOrdersToShip
-//   2 allDone    : todayCount === 0 (garden state known); allDoneNight on the
-//                  night theme, allDoneDay otherwise
-//   3 rotation   : night list when theme is 'night' and the list is not empty,
-//                  else day list; index = KST day number mod list length, so
-//                  every screen shows the same quote all day.
-//   4 fallback
+// Order (P4.5: the approved special-line table order,
+// APPROVED_COPY_QUOTES_2026-12-14 'special lines'):
+//   1 milestone       : today is a milestone (first sale, 100th order;
+//                       isOrderMilestone below)
+//   2 firstOrderToday : today's first order came in
+//   3 manyOrders      : ordersToShip >= special.manyOrders.minOrdersToShip
+//   4 allShippedToday : every order paid today has shipped
+//   5 noDecisions     : no disposition decision waiting
+//   6 rootTookHold    : a product was saved by a backup supplier today
+//   7 bestWeek        : this week's sales are ahead of last week's same span
+//   8 newReview       : off until review data exists (enabled: false)
+//   9 allDone         : todayCount === 0 (garden state known); allDoneNight on
+//                       the night theme, allDoneDay otherwise
+//  10 rotation        : night list when theme is 'night' and the list is not
+//                       empty, else day list; index = KST day number mod list
+//                       length, so every screen shows the same quote all day.
+//  11 fallback
+// A signal that is undefined or null (not loaded, or the query failed) never
+// picks a special line.
 // ============================================================================
 import quotes from './garden-quotes.json';
 
@@ -29,9 +38,17 @@ export interface GardenQuoteInput {
   ordersToShip?: number;
   /** True when today holds an order milestone (see isOrderMilestone). */
   milestone?: boolean;
+  /** Values from summary.gardenSignals (dashboard stats). */
+  firstOrderToday?: boolean | null;
+  allShippedToday?: boolean | null;
+  dispositionZero?: boolean | null;
+  savedBySubstituteToday?: number | null;
+  weekAhead?: boolean | null;
 }
 
-export type GardenQuoteSource = 'milestone' | 'manyOrders' | 'allDoneDay' | 'allDoneNight' | 'day' | 'night' | 'fallback';
+export type GardenQuoteSource =
+  | 'milestone' | 'firstOrderToday' | 'manyOrders' | 'allShippedToday' | 'noDecisions' | 'rootTookHold' | 'bestWeek'
+  | 'allDoneDay' | 'allDoneNight' | 'day' | 'night' | 'fallback';
 
 export interface GardenQuote {
   text: string;
@@ -48,12 +65,19 @@ export function kstDayNumber(now: Date): number {
 }
 
 export function pickGardenQuote(input: GardenQuoteInput): GardenQuote {
-  const { milestone, manyOrders, allDoneDay, allDoneNight } = quotes.special;
-  if (input.milestone === true && milestone.text) {
-    return { text: milestone.text, source: 'milestone' };
-  }
-  if (input.ordersToShip != null && input.ordersToShip >= manyOrders.minOrdersToShip && manyOrders.text) {
-    return { text: manyOrders.text, source: 'manyOrders' };
+  const sp = quotes.special;
+  const { allDoneDay, allDoneNight } = sp;
+  const ordered: Array<[GardenQuoteSource, boolean, string]> = [
+    ['milestone', input.milestone === true, sp.milestone.text],
+    ['firstOrderToday', input.firstOrderToday === true, sp.firstOrderToday.text],
+    ['manyOrders', input.ordersToShip != null && input.ordersToShip >= sp.manyOrders.minOrdersToShip, sp.manyOrders.text],
+    ['allShippedToday', input.allShippedToday === true, sp.allShippedToday.text],
+    ['noDecisions', input.dispositionZero === true, sp.noDecisions.text],
+    ['rootTookHold', input.savedBySubstituteToday != null && input.savedBySubstituteToday >= 1, sp.rootTookHold.text],
+    ['bestWeek', input.weekAhead === true, sp.bestWeek.text],
+  ];
+  for (const [source, on, text] of ordered) {
+    if (on && text) return { text, source };
   }
   if (input.todayCount === 0) {
     if (input.theme === 'night' && allDoneNight.text) return { text: allDoneNight.text, source: 'allDoneNight' };

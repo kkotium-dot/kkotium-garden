@@ -100,11 +100,17 @@ export default function GardenScene() {
     bed: price?.success ? price.counts?.total ?? 0 : 0,
   };
   const todayCount = items.length;
-  // QUOTE-ROTATION: arch quote by KST date; state lines only once stats loaded.
+  // QUOTE-ROTATION: arch quote by KST date; special lines (P4.5, table order)
+  // only once stats loaded.
   const arcQuote = useGardenQuote({
     todayCount: stats ? todayCount : undefined,
     ordersToShip: stats?.ordersToShip,
     milestone: stats?.gardenSignals?.milestoneToday === true,
+    firstOrderToday: stats?.gardenSignals?.firstOrderToday,
+    allShippedToday: stats?.gardenSignals?.allShippedToday,
+    dispositionZero: stats?.gardenSignals?.dispositionZero,
+    savedBySubstituteToday: stats?.gardenSignals?.savedBySubstituteToday,
+    weekAhead: stats?.gardenSignals?.weekRevenue?.ahead,
   });
 
   return (
