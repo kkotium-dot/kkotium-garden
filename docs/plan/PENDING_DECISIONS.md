@@ -193,3 +193,11 @@
 - 밤 인용구 지난 승인본 원문 유실(#435) → 새 8종 재제안
 - Code 결정 답: P4-ICON = B(같이 숨김), P4-LEDGER = A(데이터 레인이 처분 사유별 개수 API), P4-NEXT = A(꽃밭 돌보기부터 시안대로), SEC-LOGIN 크론 Bearer 통과 = 유지(내부 자기호출), QUOTE 원문 = 승인 후 Desktop이 전달
 
+## 2026-12-14 20:55
+- 결정: 스위치 = B 손그림(스위치 밖) + 하늘 창문 별 반짝임 / 밤 배경 (가) / 인용구 적용(원문 docs/design/APPROVED_COPY_QUOTES_2026-12-14.md) / 실 레터링 제안 전부 승인 / 맥 이름표 규칙을 폴더에도 / 크기 15% 축소 / 로고 줄 정렬 / 검색 글자 검정 / 점 3개 메뉴 제거
+- 병합: #36 P4-LEDGER 0e832f5, #37 P4.2 f8fa712(꼬띠 흰 테두리·P4-ICON·꽃밭 돌보기 본문)
+- 로그 정리 완료: inventory_snapshots 180일 초과 8행·cron_invocation_log 90일 초과 2행 삭제. 백업 = Supabase backup_inventory_snapshots_20261214·backup_cron_invocation_log_20261214 + 맥 backups/log-retention-backup-2026-12-14.json. 삭제 대상 상품은 최근 기록 273행 남아 판정 영향 없음
+- 주문 동기화 20:05 다시 실패: 맥 깨어 있었음 → 수면 원인 기각, Code B 재조사
+- Vercel: APP_PASSWORD 있음(20:44 대표님 생성), APP_SESSION_SECRET 없음 → 대표님 입력 대기
+- 대기: 스위치 색 조합 ①②③, 잠든 이름표·폴더 문구, 밤 화면 활용안 4가지
+

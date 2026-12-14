@@ -1,0 +1,65 @@
+# 승인 문구 원문 — 인용구 (2026-12-14 대표님 "인용구 적용합니다")
+
+원칙 #435: 승인 문구는 원문 그대로 저장. 데이터 정본은 src/lib/garden/garden-quotes.json(Code가 아래 JSON 그대로 반영).
+
+## garden-quotes.json 내용
+```json
+{
+  "fallback": "From a small seed, a great garden.",
+  "day": [
+    "From a small seed, a great garden.",
+    "Sunshine is a free fertilizer.",
+    "Bloom where you're planted, then ship it.",
+    "Busy as a bee, sweet as honey.",
+    "Good things take thyme.",
+    "Today's to-do: photosynthesize.",
+    "Plant seeds, harvest orders.",
+    "Water your plants and your margins.",
+    "Less ordinary, more lovely.",
+    "Think outside the vase.",
+    "Grow through what you go through.",
+    "Petal to the metal!"
+  ],
+  "night": [
+    "Flowers grow in the dark too.",
+    "Roots work the night shift.",
+    "Moonlight is sunshine on a budget.",
+    "Stars are the garden's night lights.",
+    "Rest is part of the bloom.",
+    "Even the bees clocked out.",
+    "Dream big, sprout quietly.",
+    "Night-blooming jasmine never rushes."
+  ],
+  "special": {
+    "manyOrders": {
+      "minOrdersToShip": 5,
+      "text": "psst... a love letter just arrived"
+    },
+    "allDoneDay": {
+      "text": "all quiet in the garden"
+    },
+    "allDoneNight": {
+      "text": "the garden is asleep. you should be too."
+    },
+    "milestone": {
+      "text": "look who's blooming today!",
+      "when": "first sale, 100th order"
+    }
+  }
+}
+```
+
+## 잠든 이름표 (밤 둘째 줄) — 정원 오브젝트 11개
+상태: 맥 이름표 규칙 승인(폴더에도 같은 규칙 요청). 문구는 컨셉보드 v2 제시안, 대표님이 바꿀 줄을 말하지 않으면 이대로 적용.
+```json
+[["willow", "Wishing Willow", "wishing on stars"], ["tub", "Petal Spa", "bubbles off, zzz"], ["house", "Seed Atelier", "seeds dreaming..."], ["care", "Flower Clinic", "night nurse on duty"], ["fountain", "Trend Fountain", "moon-gazing"], ["hive", "Honey Pantry", "bees asleep, shh"], ["cart", "Picnic Cart", "parked for the night"], ["bed", "Bloom Bed", "tucked in"], ["barn", "Neighbor Cottage", "lights out"], ["gate", "Gatekeeper", "night watch"], ["letters", "Love Letters", "letters sleeping..."]]
+```
+
+## 작업 서랍 폴더 밤 둘째 줄 (제안)
+```json
+[["씨앗 심기", "seeds dreaming..."], ["검색 조련사", "words resting"], ["주문 관리", "letters sleeping..."], ["꿀통 꽃나들이", "parked for the night"], ["시장 분석", "moon-gazing"], ["성장 · 소싱", "wishing on stars"], ["관제탑", "night watch"]]
+```
+
+## 적용 규칙
+- 낮: 아치 = 오늘의 낮 인용구. 밤: 아치 자리 = 실 레터링(yarn_less_ordinary), 밤 인용구는 아래 작은 한 줄. 한 화면에 손글씨 문장 둘 금지.
+- 하루 1문장, KST 날짜 기준, 첫 렌더 고정값(#427). 특별 문장이 맞으면 먼저.
