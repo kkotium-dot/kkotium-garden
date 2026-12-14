@@ -154,14 +154,14 @@ function Ledger() {
           <div className="gd-stamp__h gd-script">{D.ledger.title}</div>
           <div className="gd-kpi">
             {kpis.map((k) => (
-              <div key={k.key} title={k.ko}>
+              <div key={k.key}>
                 <span className="gd-eyebrow">{k.en}</span>
                 <b className="gd-mono">{k.down ? kpiStrings.naverDown : k.value}</b>
                 <span className="gd-kpi__ko">{k.ko}</span>
               </div>
             ))}
           </div>
-          <div>
+          <div className="gd-st-rows">
             {rows.map((r) => (
               <Link key={r.key} href={r.href} className="gd-lr">
                 <span>{r.label}</span>

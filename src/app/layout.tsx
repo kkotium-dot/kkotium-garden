@@ -35,6 +35,18 @@ import ToastProvider from "@/components/providers/ToastProvider";
 import NewVersionBanner from "@/components/layout/NewVersionBanner";
 import GardenPageTitle from "@/components/garden-shell/GardenPageTitle";
 
+// P4.1: verse band flower doodle (Main15 VERSE), drawn in SVG.
+function VerseDoodle({ rotate }: { rotate: number }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 40 40" style={{ transform: `rotate(${rotate}deg)`, flexShrink: 0 }} aria-hidden="true">
+      <g fill="none" stroke="var(--gd-red)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 17c-2-6-9-8-10-3s5 6 10 3c-6 1-11 6-7 9s7-3 7-9c1 6 5 11 8 8s-2-8-8-8c6-1 11-5 8-8s-8 2-8 8z" />
+        <circle cx="20" cy="17.5" r="2.2" />
+      </g>
+    </svg>
+  );
+}
+
 export const metadata: Metadata = {
   title: "꽃틔움 가든 - 상품 관리 시스템",
   description: "네이버 스마트스토어 상품 관리 및 AI 최적화 시스템",
@@ -132,30 +144,14 @@ export default function RootLayout({
               {/* D1 P2.1 (2026-12-13): the verse footer now sits at the end of the
                   scroll content (in flow) instead of pinned under <main>. The
                   spacer below keeps it clear of MobileTabBar under lg. */}
-              <footer style={{
-                background: '#e8527a',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '6px 24px',
-                gap: 12,
-                minHeight: 32,
-                position: 'relative',
-                flexShrink: 0,
-              }}>
-                <div style={{ position: 'absolute', top: -14, left: 0, right: 0, lineHeight: 0, pointerEvents: 'none' }}>
-                  <svg viewBox="0 0 1440 14" xmlns="http://www.w3.org/2000/svg"
-                    style={{ display: 'block', width: '100%', height: 14 }} preserveAspectRatio="none">
-                    <path d="M0,7 C60,0 120,14 180,7 C240,0 300,14 360,7 C420,0 480,14 540,7 C600,0 660,14 720,7 C780,0 840,14 900,7 C960,0 1020,14 1080,7 C1140,0 1200,14 1260,7 C1320,0 1380,14 1440,7 L1440,14 L0,14 Z"
-                      fill="#e8527a" />
-                  </svg>
-                </div>
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', flexShrink: 0 }}>✿</span>
-                <p style={{ fontSize: 12, fontWeight: 600, color: '#fff', margin: 0,
-                  letterSpacing: '0.01em' }}>
-                  I can do all things through Christ which strengtheneth me. Though thy beginning was small, yet thy latter end should greatly increase.
+              <div className="gd-cut gd-verse__cut" aria-hidden="true" />
+              <footer className="gd-verse">
+                <VerseDoodle rotate={-10} />
+                <p>
+                  I can do all things through Christ which strengtheneth me.<br />
+                  Though thy beginning was small, yet thy latter end should greatly increase.
                 </p>
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', flexShrink: 0 }}>✿</span>
+                <VerseDoodle rotate={14} />
               </footer>
               <div className="lg:hidden" aria-hidden="true" style={{ height: 64, flexShrink: 0 }} />
             </main>
