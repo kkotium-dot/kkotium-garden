@@ -105,6 +105,11 @@ export default function GardenScene() {
     todayCount: stats ? todayCount : undefined,
     ordersToShip: stats?.ordersToShip,
     milestone: stats?.gardenSignals?.milestoneToday === true,
+    firstOrderToday: stats?.gardenSignals?.firstOrderToday === true,
+    allShippedToday: stats?.gardenSignals?.allShippedToday === true,
+    noDecisions: stats?.gardenSignals?.dispositionZero === true,
+    savedBySubstituteToday: stats?.gardenSignals?.savedBySubstituteToday ?? undefined,
+    bestWeek: stats?.gardenSignals?.weekRevenue?.ahead === true,
   });
 
   return (

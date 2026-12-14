@@ -5,16 +5,21 @@
 // pickGardenQuote after mount (#427: no clock on the first render; the
 // server runs in UTC, the owner's screen in KST).
 //
-// Order:
-//   0 milestone  : caller says today is a milestone (first sale, 100th order;
-//                  isOrderMilestone below)
-//   1 manyOrders : ordersToShip >= special.manyOrders.minOrdersToShip
-//   2 allDone    : todayCount === 0 (garden state known); allDoneNight on the
-//                  night theme, allDoneDay otherwise
-//   3 rotation   : night list when theme is 'night' and the list is not empty,
-//                  else day list; index = KST day number mod list length, so
-//                  every screen shows the same quote all day.
-//   4 fallback
+// Order: special lines first, in special.order (= the owner's approved table,
+// 2026-12-15); the first one whose condition holds wins. A line with
+// enabled: false (newReview, no review data) never shows.
+//   milestone        today crossed an order milestone (isOrderMilestone)
+//   firstOrderToday  an order arrived today
+//   manyOrders       ordersToShip >= special.manyOrders.minOrdersToShip
+//   allShippedToday  today's orders all shipped
+//   noDecisions      nothing waits in the disposition queue
+//   rootTookHold     a backup or substitute supplier saved a product today
+//   bestWeek         this week's sales beat last week's same span
+//   newReview        disabled
+//   allDone          todayCount === 0; allDoneNight on the night theme
+// Then the rotation: night list when theme is 'night' and the list is not
+// empty, else day list; index = KST day number mod list length, so every
+// screen shows the same quote all day. Then the fallback.
 // ============================================================================
 import quotes from './garden-quotes.json';
 
@@ -29,9 +34,20 @@ export interface GardenQuoteInput {
   ordersToShip?: number;
   /** True when today holds an order milestone (see isOrderMilestone). */
   milestone?: boolean;
+  /** Garden signals (dashboard stats gardenSignals); undefined = unknown. */
+  firstOrderToday?: boolean;
+  allShippedToday?: boolean;
+  noDecisions?: boolean;
+  savedBySubstituteToday?: number;
+  bestWeek?: boolean;
 }
 
-export type GardenQuoteSource = 'milestone' | 'manyOrders' | 'allDoneDay' | 'allDoneNight' | 'day' | 'night' | 'fallback';
+export type SpecialKey =
+  | 'milestone' | 'firstOrderToday' | 'manyOrders' | 'allShippedToday' | 'noDecisions'
+  | 'rootTookHold' | 'bestWeek' | 'newReview' | 'allDone';
+
+export type GardenQuoteSource =
+  | Exclude<SpecialKey, 'allDone'> | 'allDoneDay' | 'allDoneNight' | 'day' | 'night' | 'fallback';
 
 export interface GardenQuote {
   text: string;
@@ -47,17 +63,42 @@ export function kstDayNumber(now: Date): number {
   return Math.floor((now.getTime() + KST_OFFSET_MS) / 86_400_000);
 }
 
+interface SpecialLine { text: string; enabled?: boolean }
+
+function specialLine(key: SpecialKey, input: GardenQuoteInput): GardenQuote | null {
+  const sp = quotes.special as unknown as Record<string, SpecialLine & { minOrdersToShip?: number }>;
+  const hit = (k: Exclude<SpecialKey, 'allDone'>, on: boolean): GardenQuote | null => {
+    const line = sp[k];
+    if (!on || !line || !line.text || line.enabled === false) return null;
+    return { text: line.text, source: k };
+  };
+  switch (key) {
+    case 'milestone': return hit('milestone', input.milestone === true);
+    case 'firstOrderToday': return hit('firstOrderToday', input.firstOrderToday === true);
+    case 'manyOrders': {
+      const min = sp.manyOrders?.minOrdersToShip ?? 1;
+      return hit('manyOrders', input.ordersToShip != null && input.ordersToShip >= min);
+    }
+    case 'allShippedToday': return hit('allShippedToday', input.allShippedToday === true);
+    case 'noDecisions': return hit('noDecisions', input.noDecisions === true);
+    case 'rootTookHold': return hit('rootTookHold', (input.savedBySubstituteToday ?? 0) > 0);
+    case 'bestWeek': return hit('bestWeek', input.bestWeek === true);
+    case 'newReview': return hit('newReview', false);
+    case 'allDone': {
+      if (input.todayCount !== 0) return null;
+      const night = sp.allDoneNight;
+      if (input.theme === 'night' && night?.text) return { text: night.text, source: 'allDoneNight' };
+      const day = sp.allDoneDay;
+      return day?.text ? { text: day.text, source: 'allDoneDay' } : null;
+    }
+    default: return null;
+  }
+}
+
 export function pickGardenQuote(input: GardenQuoteInput): GardenQuote {
-  const { milestone, manyOrders, allDoneDay, allDoneNight } = quotes.special;
-  if (input.milestone === true && milestone.text) {
-    return { text: milestone.text, source: 'milestone' };
-  }
-  if (input.ordersToShip != null && input.ordersToShip >= manyOrders.minOrdersToShip && manyOrders.text) {
-    return { text: manyOrders.text, source: 'manyOrders' };
-  }
-  if (input.todayCount === 0) {
-    if (input.theme === 'night' && allDoneNight.text) return { text: allDoneNight.text, source: 'allDoneNight' };
-    if (allDoneDay.text) return { text: allDoneDay.text, source: 'allDoneDay' };
+  for (const key of quotes.special.order as SpecialKey[]) {
+    const line = specialLine(key, input);
+    if (line) return line;
   }
   const night = input.theme === 'night' && quotes.night.length > 0;
   const list: string[] = night ? quotes.night : quotes.day;

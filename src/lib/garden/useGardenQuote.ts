@@ -5,13 +5,9 @@
 // and it follows <html data-theme> changes from the day/night switch.
 
 import { useEffect, useState } from 'react';
-import { GARDEN_QUOTE_FALLBACK, GardenTheme, currentGardenTheme, pickGardenQuote } from './garden-quotes';
+import { GARDEN_QUOTE_FALLBACK, GardenTheme, type GardenQuoteInput, currentGardenTheme, pickGardenQuote } from './garden-quotes';
 
-export interface GardenQuoteState {
-  todayCount?: number;
-  ordersToShip?: number;
-  milestone?: boolean;
-}
+export type GardenQuoteState = Omit<GardenQuoteInput, 'now' | 'theme'>;
 
 export function useGardenQuote(state: GardenQuoteState = {}): string {
   const [theme, setTheme] = useState<GardenTheme | null>(null);
@@ -24,10 +20,12 @@ export function useGardenQuote(state: GardenQuoteState = {}): string {
     return () => obs.disconnect();
   }, []);
 
+  // One stable key for the signal values, so the effect reruns only when one changes.
+  const key = JSON.stringify(state);
   useEffect(() => {
     if (theme === null) return;
-    setText(pickGardenQuote({ now: new Date(), theme, todayCount: state.todayCount, ordersToShip: state.ordersToShip, milestone: state.milestone }).text);
-  }, [theme, state.todayCount, state.ordersToShip, state.milestone]);
+    setText(pickGardenQuote({ now: new Date(), theme, ...(JSON.parse(key) as GardenQuoteState) }).text);
+  }, [theme, key]);
 
   return text;
 }

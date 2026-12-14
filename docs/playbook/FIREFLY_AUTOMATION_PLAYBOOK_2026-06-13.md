@@ -85,6 +85,9 @@ async function kkExtract(blobUrl){
 - ★ 이 엔드포인트가 "Firefly 생성물 → 폴더 적재"의 catch-basin. 이게 있어야 "누락없이 적재" 성립 → **생성 루프보다 먼저 빌드해야 함**(두 번 측정 한 번 자른다).
 - 개입카드 연동: 기존 `firefly_drop` 개입카드(C-9)를 `firefly_auto`로 확장 — 운영자는 Firefly 탭만 열어두면 카드가 "자동 생성 가능" 상태로 표시.
 
+**로그인 잠금 통과 — INGEST_TOKEN (2026-12-15, SEC-LOGIN 이후 필수)**
+앱 전체가 로그인 잠금(src/middleware.ts) 뒤에 있어, firefly.adobe.com에서 보내는 업로드에는 앱 쿠키가 실리지 않아 401이 납니다. 이 라우트만 전용 토큰으로 통과합니다. ① 대표님이 Vercel 환경변수 `INGEST_TOKEN`에 긴 임의 문자열을 넣고 재배포합니다(값은 코드·문서에 적지 않음). ② 드라이버는 저장소에 별도 스크립트 파일이 없고, 이 문서 §2 shadow-walk 스니펫을 Control Chrome으로 Firefly 탭에서 실행하는 방식입니다. 그 스니펫에서 ingest-firefly로 보내는 `fetch` 호출의 headers에 `'x-ingest-token': '<INGEST_TOKEN 값>'`을 `'Content-Type': 'application/json'` 옆에 추가합니다. 예: `fetch(appUrl + '/api/products/' + pid + '/ingest-firefly', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-ingest-token': TOKEN }, body: JSON.stringify({ stage, filename, base64, contentType }) })`. 토큰 값은 실행할 때 붙여 넣고 스니펫·문서에 저장하지 않습니다. 사전 요청(OPTIONS)은 토큰 없이 통과하고, 라우트의 CORS가 이 헤더를 허용합니다. 토큰이 없거나 틀리면 401 `{"error":"Unauthorized"}`이 납니다.
+
 ---
 
 ## 4. 5컷 일괄 루프 (ingest 엔드포인트 완성 후 실행)

@@ -25,19 +25,50 @@
     "Night-blooming jasmine never rushes."
   ],
   "special": {
+    "order": [
+      "milestone",
+      "firstOrderToday",
+      "manyOrders",
+      "allShippedToday",
+      "noDecisions",
+      "rootTookHold",
+      "bestWeek",
+      "newReview",
+      "allDone"
+    ],
+    "milestone": {
+      "text": "look who's blooming today!",
+      "when": "first sale, 100th order"
+    },
+    "firstOrderToday": {
+      "text": "first bloom of the day!"
+    },
     "manyOrders": {
       "minOrdersToShip": 1,
       "text": "psst... a love letter just arrived"
+    },
+    "allShippedToday": {
+      "text": "all letters sent. good job, bee!"
+    },
+    "noDecisions": {
+      "text": "every flower is accounted for"
+    },
+    "rootTookHold": {
+      "text": "a new root took hold"
+    },
+    "bestWeek": {
+      "text": "best week yet. keep blooming!"
+    },
+    "newReview": {
+      "text": "someone left you a love note",
+      "enabled": false,
+      "note": "no review data (no Naver review API)"
     },
     "allDoneDay": {
       "text": "all quiet in the garden"
     },
     "allDoneNight": {
       "text": "the garden is asleep. you should be too."
-    },
-    "milestone": {
-      "text": "look who's blooming today!",
-      "when": "first sale, 100th order"
     }
   }
 }
