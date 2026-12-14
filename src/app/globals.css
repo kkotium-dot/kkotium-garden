@@ -572,8 +572,8 @@ html, body { overflow-x: hidden; max-width: 100vw; }
                   values / order numbers. Stays Pretendard regardless of concept.
      (--font-display is reserved by the published detail-page preset renderer =
       Noto Serif KR; the shell display token is --font-pop-display.) ── */
-  --font-pop-display: "Caprasimo", "Black Han Sans", var(--font-brand), Pretendard, -apple-system, sans-serif;
-  --font-body:        "Gowun Dodum", Pretendard, -apple-system, sans-serif;
+  --font-pop-display: var(--font-brand), Pretendard, -apple-system, sans-serif;
+  --font-body:        "Pretendard", -apple-system, sans-serif;
   --font-readable:    "Pretendard", -apple-system, system-ui, "Segoe UI", sans-serif;
   --font-read:        var(--font-body);   /* legacy alias (layout body consumer) */
 

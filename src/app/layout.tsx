@@ -60,15 +60,9 @@ export default function RootLayout({
     <html lang="ko" className={`${cafe24Ssurround.variable} ${oliviaHand.variable}`} suppressHydrationWarning>
       <head>
         <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
-        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
         {/* Noto Serif KR = concept-preset display font (--font-display). Used by
             the detail-page preset renderer only; body stays Pretendard. */}
         <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500;600&display=swap" rel="stylesheet" />
-        {/* DASHBOARD-SHELL Phase 2 — Claude Design concept faces (docs §2).
-            Caprasimo/Black Han Sans = display (titles/KPI numbers), Gowun Dodum
-            = body (가독). Loaded via the same Google Fonts <link> pattern the
-            shell already uses; consumed through --font-pop-display / --font-read. */}
-        <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Black+Han+Sans&family=Gowun+Dodum&display=swap" rel="stylesheet" />
         {/* D1 Phase 1 — Plex Mono (menu/numbers), Pinyon Script, Playfair italic,
             Sacramento (hand fallback). Consumed via --gd-font-* in globals.css. */}
         <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Pinyon+Script&family=Playfair+Display:ital,wght@1,500&family=Sacramento&display=swap" rel="stylesheet" />
@@ -85,8 +79,8 @@ export default function RootLayout({
       <body
         className="font-pretendard antialiased"
         style={{
-          // #222: Gowun Dodum body (가독) + NEUTRAL WHITE canvas (gradient
-          // removed). --page-bg is the single reversible canvas token.
+          // P4.1: Pretendard body via --font-body + NEUTRAL WHITE canvas.
+          // --page-bg is the single reversible canvas token.
           fontFamily: 'var(--font-body)',
           background: 'var(--page-bg)',
           backgroundAttachment: 'fixed',
