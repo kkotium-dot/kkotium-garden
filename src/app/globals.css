@@ -797,14 +797,32 @@ table, input, textarea, select, .kk-readable {
 .gd-head__search input::placeholder { color: var(--gd-red); opacity: .85; }
 .gd-head__search:focus-within { border-bottom-width: 2px; padding-bottom: 5px; }
 .gd-head__tools { display: flex; align-items: center; gap: 6px; }
-.gd-head__sun {
-  display: inline-flex; padding: 4px; border: 0; background: transparent; cursor: pointer; line-height: 0;
-  transition: transform .2s;
+/* Day/night button: one-stroke loop (start button path, squashed to a
+   circle) with the sun and moon stacked in a round clip; the sun sets down,
+   the moon rises from below. */
+.gd-theme {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0; border: 0; background: transparent; cursor: pointer;
 }
-.gd-head__sun img { display: block; width: 24px; height: 24px; }
-.gd-head__sun:hover, .gd-head__sun.is-open { transform: rotate(20deg); }
-.gd-head__sun:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .gd-head__sun { transition: none; } }
+.gd-theme__ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gd-theme__ring path { fill: none; stroke: var(--gd-red); stroke-width: 1.4; }
+.gd-theme__sky { position: relative; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; }
+.gd-theme__sky img {
+  position: absolute; left: 2px; top: 2px; width: 22px; height: 22px;
+  transition: transform .4s cubic-bezier(.5, 0, .3, 1);
+}
+.gd-theme__moon { transform: translateY(110%); }
+.gd-theme.is-night .gd-theme__sun { transform: translateY(110%); }
+.gd-theme.is-night .gd-theme__moon { transform: none; }
+.gd-theme:hover .gd-theme__ring path { stroke-width: 2; }
+.gd-theme:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: 2px; border-radius: 50%; }
+.gd-head__more {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--gd-red); cursor: pointer;
+}
+.gd-head__more:hover, .gd-head__more.is-open { background: var(--gd-blush); }
+.gd-head__more:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .gd-theme__sky img { transition: none; } }
 
 /* Kkotti notice */
 .gd-kk { position: relative; display: flex; align-items: flex-end; gap: 8px; min-width: 0; color: var(--gd-red); }

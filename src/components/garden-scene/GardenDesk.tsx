@@ -17,11 +17,11 @@ import queueStrings from '@/components/dashboard/TodayQueue.strings.ko.json';
 import kpiStrings from '@/components/dashboard/KpiStrip.strings.ko.json';
 import type { PriceReviewItem } from '@/lib/products/price-review';
 import strings from './garden-scene.strings.ko.json';
+import { START_PATH } from '@/components/garden-shell/hand-paths';
 
 const D = strings.desk;
 
 // Single-stroke hand ellipse (one path, no double line) — handoff section 2 item 5.
-const START_PATH = 'M310.3,44.0 Q310.3,44.0 310.1,46.5 Q309.9,49.0 308.9,51.5 Q307.8,54.0 304.4,56.4 Q301.1,58.8 296.5,61.0 Q291.9,63.3 286.5,65.4 Q281.1,67.5 274.6,69.5 Q268.2,71.4 260.1,72.9 Q252.1,74.4 243.5,75.6 Q234.8,76.8 225.5,77.6 Q216.2,78.4 207.1,79.1 Q198.0,79.9 188.5,80.2 Q179.0,80.6 169.5,80.7 Q160.0,80.8 150.5,80.7 Q141.0,80.7 131.4,80.4 Q121.9,80.1 112.0,79.7 Q102.2,79.3 93.1,78.3 Q84.0,77.4 75.3,76.1 Q66.7,74.8 58.8,73.2 Q51.0,71.6 44.9,69.6 Q38.8,67.6 33.1,65.5 Q27.5,63.4 22.9,61.1 Q18.4,58.9 15.6,56.4 Q12.7,54.0 11.3,51.5 Q9.9,49.0 9.9,46.5 Q10.0,44.0 12.4,41.6 Q14.9,39.2 16.4,36.8 Q18.0,34.4 21.2,32.1 Q24.4,29.8 28.8,27.6 Q33.2,25.5 38.6,23.5 Q44.1,21.5 49.6,19.5 Q55.2,17.5 62.4,15.8 Q69.6,14.2 76.7,12.4 Q83.8,10.6 92.5,9.3 Q101.3,8.1 110.8,7.3 Q120.3,6.4 130.1,6.0 Q140.0,5.5 150.0,5.2 Q160.0,4.8 170.0,5.2 Q180.0,5.5 189.8,6.1 Q199.6,6.6 208.8,7.6 Q217.9,8.6 226.2,9.9 Q234.5,11.3 242.1,12.9 Q249.7,14.4 256.8,16.0 Q263.9,17.7 269.9,19.6 Q275.9,21.5 280.9,23.5 Q285.9,25.6 290.6,27.7 Q295.4,29.8 299.7,32.0 Q304.1,34.2 305.6,36.7 Q307.0,39.1 308.7,41.5Z';
 
 function Doodle({ size = 26 }: { size?: number }) {
   return (

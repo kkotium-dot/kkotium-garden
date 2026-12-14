@@ -78,7 +78,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var e=document.documentElement,d=localStorage.getItem('kk-decor'),p=localStorage.getItem('kk-palette');if(d&&d!=='calm')e.setAttribute('data-decor',d);if(p&&p!=='brand')e.setAttribute('data-palette',p);}catch(_){}})();",
+              "(function(){try{var e=document.documentElement,d=localStorage.getItem('kk-decor'),p=localStorage.getItem('kk-palette');if(d&&d!=='calm')e.setAttribute('data-decor',d);if(p&&p!=='brand')e.setAttribute('data-palette',p);if(localStorage.getItem('kk-theme')==='night')e.setAttribute('data-theme','night');}catch(_){}})();",
           }}
         />
       </head>
