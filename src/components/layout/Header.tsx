@@ -3,11 +3,10 @@
 // Row: Kkotti notice + hand line (left) · red text logo 150 (center) ·
 // search and view controls (right). Below: top menu.
 // The search field keeps its previous behaviour (input only, no handler).
-// ShellControls kept as it was. NotificationCenter (bell) is merged into the
+// The view menu (ShellControls) left the header in P4.3. NotificationCenter (bell) is merged into the
 // Kkotti list (P2.1 decision): same endpoints, same actions.
 
 import Link from 'next/link';
-import ShellControls from '@/components/layout/ShellControls';
 import KkottiNotice from '@/components/garden-shell/KkottiNotice';
 import GardenTopNav from '@/components/garden-shell/GardenTopNav';
 import ThemeToggle from '@/components/garden-shell/ThemeToggle';
@@ -36,7 +35,6 @@ export default function Header() {
           </label>
           <div className="gd-head__tools">
             <ThemeToggle />
-            <ShellControls />
           </div>
           <MobileDrawer />
         </div>

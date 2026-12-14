@@ -786,23 +786,23 @@ table, input, textarea, select, .kk-readable {
 ═══════════════════════════════════════════════════════════════ */
 .gd-head { position: relative; z-index: 70; flex-shrink: 0; background: var(--gd-pink); color: var(--gd-ink); }
 .gd-head__top {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end;
-  gap: 16px; padding: 18px 32px 22px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+  gap: 16px; padding: 18px 32px;
 }
-.gd-head__left { display: flex; align-items: flex-end; min-width: 0; }
+.gd-head__left { display: flex; align-items: center; min-width: 0; }
 .gd-head__logo { display: block; line-height: 0; }
 .gd-head__logo img { display: block; width: 128px; height: auto; }
 .gd-head__right { justify-self: end; display: flex; align-items: center; gap: 12px; min-width: 0; }
 .gd-head__search {
   display: flex; align-items: center; gap: 8px; width: 240px; min-width: 0;
-  border-bottom: 1px solid var(--gd-red); padding: 6px 0; color: var(--gd-red);
+  border-bottom: 1px solid var(--gd-ink); padding: 6px 0; color: var(--gd-ink);
 }
 .gd-head__search input {
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
-  font-size: 14px; font-weight: 500; color: var(--gd-red);
+  font-size: 14px; font-weight: 500; color: var(--gd-ink);
 }
 /* D1 inputs beat the legacy global grey placeholder rule (::placeholder #999 !important). */
-.gd-head input::placeholder, .gd-drawer input::placeholder { color: var(--gd-red) !important; opacity: .85; }
+.gd-head input::placeholder, .gd-drawer input::placeholder { color: rgba(32, 16, 16, .7) !important; opacity: 1; }
 .gd-head__search:focus-within { border-bottom-width: 2px; padding-bottom: 5px; }
 .gd-head__tools { display: flex; align-items: center; gap: 6px; }
 /* Day/night switch (P4.1 #6): dashed hand-drawn pill (start-button loop)
@@ -987,7 +987,7 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
 @media (max-width: 1023px) {
   /* Equal side columns keep the logo truly centred, so the Kkotti line
      ellipsizes instead of pushing the logo under the top-right banner. */
-  .gd-head__top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding: 10px 12px 8px; align-items: center; gap: 8px; }
+  .gd-head__top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding: 10px 12px; align-items: center; gap: 8px; }
   .gd-head__logo { justify-self: center; }
   .gd-head__logo img { width: 112px; }
   .gd-head__search, .gd-nav { display: none; }
