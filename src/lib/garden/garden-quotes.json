@@ -1,0 +1,43 @@
+{
+  "fallback": "From a small seed, a great garden.",
+  "day": [
+    "From a small seed, a great garden.",
+    "Sunshine is a free fertilizer.",
+    "Bloom where you're planted, then ship it.",
+    "Busy as a bee, sweet as honey.",
+    "Good things take thyme.",
+    "Today's to-do: photosynthesize.",
+    "Plant seeds, harvest orders.",
+    "Water your plants and your margins.",
+    "Less ordinary, more lovely.",
+    "Think outside the vase.",
+    "Grow through what you go through.",
+    "Petal to the metal!"
+  ],
+  "night": [
+    "Flowers grow in the dark too.",
+    "Roots work the night shift.",
+    "Moonlight is sunshine on a budget.",
+    "Stars are the garden's night lights.",
+    "Rest is part of the bloom.",
+    "Even the bees clocked out.",
+    "Dream big, sprout quietly.",
+    "Night-blooming jasmine never rushes."
+  ],
+  "special": {
+    "manyOrders": {
+      "minOrdersToShip": 5,
+      "text": "psst... a love letter just arrived"
+    },
+    "allDoneDay": {
+      "text": "all quiet in the garden"
+    },
+    "allDoneNight": {
+      "text": "the garden is asleep. you should be too."
+    },
+    "milestone": {
+      "text": "look who's blooming today!",
+      "when": "first sale, 100th order"
+    }
+  }
+}

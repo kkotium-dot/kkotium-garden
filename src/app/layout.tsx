@@ -34,6 +34,7 @@ import MobileTabBar from "@/components/layout/MobileTabBar";
 import ToastProvider from "@/components/providers/ToastProvider";
 import NewVersionBanner from "@/components/layout/NewVersionBanner";
 import GardenPageTitle from "@/components/garden-shell/GardenPageTitle";
+import ShellGate from "@/components/layout/ShellGate";
 
 // P4.1: verse band flower doodle (Main15 VERSE), drawn in SVG.
 function VerseDoodle({ rotate }: { rotate: number }) {
@@ -100,7 +101,7 @@ export default function RootLayout({
         }}
       >
         <ToastProvider />
-        <NewVersionBanner />
+        <ShellGate><NewVersionBanner /></ShellGate>
 
         {/* Phase 2-MOBILE-1: Sidebar hidden under lg (≤1023px), MobileTabBar
             shown instead. Desktop layout unchanged.
@@ -114,9 +115,9 @@ export default function RootLayout({
           {/* D1 Phase 2: the left Sidebar is replaced by the top menu in Header
               (and MobileDrawer below lg). Sidebar.tsx is kept for rollback. */}
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
-            <Header />
+            <ShellGate><Header /></ShellGate>
             <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: 'transparent', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <GardenPageTitle />
+              <ShellGate><GardenPageTitle /></ShellGate>
               {/* STUDIO_HEIGHT_INHERIT_FIX_2026-09-21 (#23 조사) — this div was
                   missing minHeight: 0. Inside a flex-column ancestor (main,
                   above), a flex item's default min-height is "auto", which
@@ -158,7 +159,7 @@ export default function RootLayout({
           </div>
         </div>
         {/* Phase 2-MOBILE-1: fixed bottom tab bar — only renders under lg. */}
-        <MobileTabBar />
+        <ShellGate><MobileTabBar /></ShellGate>
       </body>
     </html>
   );

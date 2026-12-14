@@ -1,0 +1,11 @@
+{
+  "windowTitle": "꽃틔움 정원 문",
+  "hand": "welcome back",
+  "sub": "정원 열쇠를 넣어 주세요",
+  "passwordLabel": "비밀번호",
+  "enter": "정원에 들어가기",
+  "busy": "문을 여는 중...",
+  "wrongKey": "열쇠가 맞지 않아요",
+  "notConfigured": "로그인 설정이 아직 없습니다. 관리자에게 문의하세요.",
+  "network": "연결에 실패했습니다. 잠시 후 다시 시도해 주세요."
+}

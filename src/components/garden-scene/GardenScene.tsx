@@ -9,6 +9,7 @@ import useSWR from 'swr';
 import { useDashboardStats } from '@/lib/hooks/useDashboardData';
 import { useTodayQueue } from '@/components/dashboard/useTodayQueue';
 import strings from './garden-scene.strings.ko.json';
+import { useGardenQuote } from '@/lib/garden/useGardenQuote';
 
 type ObjKey = keyof typeof strings.garden.objects;
 
@@ -99,6 +100,8 @@ export default function GardenScene() {
     bed: price?.success ? price.counts?.total ?? 0 : 0,
   };
   const todayCount = items.length;
+  // QUOTE-ROTATION: arch quote by KST date; state lines only once stats loaded.
+  const arcQuote = useGardenQuote({ todayCount: stats ? todayCount : undefined, ordersToShip: stats?.ordersToShip });
 
   return (
     <div className="gd-garden" role="group" aria-label={G.aria}>
@@ -107,7 +110,7 @@ export default function GardenScene() {
           <path id="gd-arc" d="M-220 392 A820 452 0 0 1 1420 392" />
         </defs>
         <text fontFamily="Playfair Display, serif" fontStyle="italic" fontSize="64" fill="#E62310">
-          <textPath href="#gd-arc" startOffset="50%" textAnchor="middle">{G.arc}</textPath>
+          <textPath href="#gd-arc" startOffset="50%" textAnchor="middle">{arcQuote}</textPath>
         </text>
       </svg>
       <img className="gd-garden__ground" src="/garden/d1/g_ground15.webp" alt="" style={{ left: '0%', top: '13.837%', width: '100%' }} />
