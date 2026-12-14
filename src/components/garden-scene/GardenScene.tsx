@@ -25,14 +25,16 @@ interface Placed {
 
 // Board v15 placement (percent of the stage).
 const OBJECTS: Placed[] = [
+  // P4.6 #4: the new gate wall stands taller; cart moved up-left (3.2, 3.2)
+  // and bed up (1.2) so neither piece nor its name tag sits under the wall.
   { key: 'willow', img: 'g_willow', left: 8.69, top: 9.348, width: 16.27, rot: -4 },
   { key: 'tub', img: 'g_tub', left: 22.143, top: 24.035, width: 14.444, rot: -2 },
   { key: 'house', img: 'g_house', left: 55.04, top: 12.343, width: 18.492, rot: 3 },
   { key: 'care', img: 'g_care', left: 70.635, top: 25.818, width: 15.556, rot: 4 },
   { key: 'fountain', img: 'g_fountain', left: 39.563, top: 28.208, width: 16.746, rot: 2 },
   { key: 'hive', img: 'g_hive', left: 11.349, top: 51.472, width: 10, rot: 5 },
-  { key: 'cart', img: 'g_cart', left: 23.413, top: 53.838, width: 12.063, rot: 6 },
-  { key: 'bed', img: 'g_bed', left: 60, top: 57.511, width: 13.651, rot: -4 },
+  { key: 'cart', img: 'g_cart', left: 20.213, top: 50.638, width: 12.063, rot: 6 },
+  { key: 'bed', img: 'g_bed', left: 60, top: 56.311, width: 13.651, rot: -4 },
   { key: 'barn', img: 'g_barn', left: 75.556, top: 47.264, width: 12.54, rot: 1 },
 ];
 // Hotspots drawn over the gate wall image.
