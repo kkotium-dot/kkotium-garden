@@ -1378,3 +1378,36 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
 .gd-care .gd-care__acts { flex-shrink: 1 !important; min-width: 0; row-gap: 8px; }
 /* P4.4: the 15% smaller garden is a wide-screen rule; phones keep full width. */
 @media (max-width: 1023px) { .gd-garden { width: 100%; } }
+
+/* P4.4 P4-CARE-SIDE B: PageCare15 side column as a band above the table. */
+.gd-care__side { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; color: var(--gd-ink); }
+.gd-care__price {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 6px 20px;
+  padding: 18px 24px; background: #fff;
+}
+.gd-care__hand { font-size: 30px; line-height: 1; color: var(--gd-ink); }
+.gd-care__big { font-size: 40px; line-height: 1; color: var(--gd-red); }
+.gd-care__pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.gd-care__pmeta p { flex-basis: 100%; margin: 0 0 2px; font-size: 13.5px; }
+.gd-care__ptag {
+  display: inline-block; font-family: var(--gd-font-mono); font-size: 11px; padding: 3px 10px;
+  border-radius: 999px; background: #fff; border: 1px dashed var(--gd-ink); white-space: nowrap;
+}
+.gd-care__ptag.is-red { border-color: var(--gd-red); color: var(--gd-red); }
+.gd-care__look {
+  display: inline-flex; align-items: center; height: 44px; padding: 0 24px; border-radius: 22px;
+  border: 1px solid var(--gd-ink); background: #fff; color: var(--gd-ink); font-size: 22px; text-decoration: none; white-space: nowrap;
+}
+.gd-care__look:hover { background: var(--gd-ink); color: var(--gd-blush); }
+.gd-care__zombie { border: 1px solid var(--gd-ink); background: #fff; }
+.gd-care__zh { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 20px 10px; border-bottom: 1px solid var(--gd-ink); }
+.gd-care__zh h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.gd-care__kv { display: flex; justify-content: space-between; padding: 8px 20px; border-bottom: 1px solid var(--gd-ink); font-size: 14px; color: var(--gd-ink); text-decoration: none; }
+.gd-care__kv:last-child { border-bottom: 0; }
+.gd-care__kv:hover { background: var(--gd-blush); }
+@media (max-width: 1023px) {
+  .gd-care__side { grid-template-columns: 1fr; gap: 12px; }
+  .gd-care__price { grid-template-columns: auto 1fr; padding: 14px 16px; }
+  .gd-care__pmeta, .gd-care__look { grid-column: 1 / -1; }
+  .gd-care__look { justify-content: center; }
+}
