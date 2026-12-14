@@ -231,7 +231,7 @@ function SidebarInner() {
       style={{
         width: 228,
         flexShrink: 0,
-        minHeight: '100vh',
+        minHeight: 'calc(100vh / var(--ui-scale, 1))',
         display: 'flex',
         flexDirection: 'column',
         background: '#fff',

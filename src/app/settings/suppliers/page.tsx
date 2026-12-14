@@ -296,7 +296,7 @@ export default function SuppliersPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent' }}>
+    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
       {/* Toast */}
       {toast && (
         <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-lg text-white text-sm font-medium ${toast.type === 'success' ? 'bg-green-500' : 'bg-red-500'}`}>
@@ -467,7 +467,7 @@ export default function SuppliersPage() {
       {/* Modal */}
       {modal.open && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[calc(90vh/var(--ui-scale,1))] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b sticky top-0 bg-white z-10">
               <h2 className="text-lg font-bold">{modal.mode === 'add' ? '공급사 추가' : '공급사 수정'}</h2>
               <button onClick={() => setModal(m => ({ ...m, open: false }))}><X className="w-5 h-5 text-gray-400" /></button>

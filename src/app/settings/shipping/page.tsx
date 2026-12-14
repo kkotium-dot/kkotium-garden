@@ -223,7 +223,7 @@ export default function ShippingPage() {
   const missingCount = templates.filter(t => t.active && !t.naverTemplateNo).length;
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent', padding: '28px 24px 56px' }}>
+    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent', padding: '28px 24px 56px' }}>
 
       {/* Toast */}
       {toast && (
@@ -535,7 +535,7 @@ export default function ShippingPage() {
         }}>
           <div style={{
             background: '#fff', borderRadius: 20, width: '100%', maxWidth: 500,
-            maxHeight: '90vh', overflowY: 'auto',
+            maxHeight: 'calc(90vh / var(--ui-scale, 1))', overflowY: 'auto',
             boxShadow: '0 24px 60px rgba(0,0,0,0.18)', border: '2px solid #F8DCE5',
           }}>
             {/* Modal header */}

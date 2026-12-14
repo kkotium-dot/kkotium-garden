@@ -993,7 +993,7 @@ function OrdersInner() {
         }} onClick={() => !confirming && setConfirmModal(null)}>
           <div style={{
             background: '#fff', borderRadius: 18, padding: 24, width: '100%', maxWidth: 520,
-            maxHeight: '80vh', display: 'flex', flexDirection: 'column',
+            maxHeight: 'calc(80vh / var(--ui-scale, 1))', display: 'flex', flexDirection: 'column',
             boxShadow: '0 8px 40px rgba(230,35,16,0.13)',
           }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -1193,7 +1193,7 @@ function OrdersInner() {
 export default function OrdersPage() {
   return (
     <Suspense fallback={
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(60vh / var(--ui-scale, 1))' }}>
         <RefreshCw size={22} style={{ color: '#FFB3CE', animation: 'spin 1s linear infinite' }} />
         <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
       </div>

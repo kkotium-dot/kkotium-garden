@@ -349,7 +349,7 @@ export default function SupplierLoginPage() {
   useEffect(() => { load(); }, []);
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent', padding: 24 }}>
+    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent', padding: 24 }}>
       <div style={{ maxWidth: 640, margin: '0 auto' }}>
         {/* Header */}
         <div style={{ marginBottom: 24 }}>

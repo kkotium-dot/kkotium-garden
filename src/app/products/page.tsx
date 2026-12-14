@@ -1604,7 +1604,7 @@ function NaverImportModal({ onClose, onImported }: { onClose: () => void; onImpo
     <div role="dialog" aria-modal="true" onClick={onClose}
       style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(15,23,42,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()}
-        style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 780, maxHeight: '88vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
+        style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 780, maxHeight: 'calc(88vh / var(--ui-scale, 1))', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
         {/* header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 20px', borderBottom: '1px solid #F8DCE5' }}>
           <Store size={18} style={{ color: '#F63B28' }} />
@@ -1836,7 +1836,7 @@ function NaverRegisterModal({
   return (
     <>
       <div className="fixed inset-0 bg-black/40 z-50" onClick={onClose} />
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg max-h-[80vh] overflow-y-auto">
+      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg max-h-[calc(80vh/var(--ui-scale,1))] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
             <Globe size={16} style={{ color: '#228f18' }} />
@@ -2065,7 +2065,7 @@ function ReadinessCheckModal({
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40">
       <div style={{
         background: '#fff', borderRadius: 20, width: '100%', maxWidth: 500,
-        maxHeight: '80vh', overflow: 'hidden', display: 'flex', flexDirection: 'column',
+        maxHeight: 'calc(80vh / var(--ui-scale, 1))', overflow: 'hidden', display: 'flex', flexDirection: 'column',
         border: '1.5px solid #F8DCE5', boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
       }}>
         {/* Header */}
@@ -3121,7 +3121,7 @@ function ProductsPageInner() {
   );
 
   return (
-    <div className="flex h-full" style={{ minHeight: '100vh', background: 'transparent' }}>
+    <div className="flex h-full" style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
       {/* R-3 (rev58 운영자 스크린샷) — 패널이 열리면 목록을 밀어내 순마진·판매가
           등 우측 컬럼이 패널 뒤로 가려지지 않게 한다(압축모드 대신 margin-right
           — 구현 단순 + 맥락 유지, #245). 패널 폭(min(720px,50vw))과 동일 값. */}
@@ -3780,7 +3780,7 @@ function ProductsPageInner() {
 export default function ProductsPage() {
   return (
     <Suspense fallback={
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh / var(--ui-scale, 1))' }}>
         <div style={{ width: 32, height: 32, border: '3px solid #FFB3CE', borderTop: '3px solid #F63B28', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
       </div>
     }>

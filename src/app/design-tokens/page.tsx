@@ -32,7 +32,7 @@ export default function DesignTokensPage() {
       style={{
         padding: "var(--space-8)",
         background: "var(--color-bg)",
-        minHeight: "100vh",
+        minHeight: "calc(100vh / var(--ui-scale, 1))",
         color: "var(--color-text)",
       }}
     >

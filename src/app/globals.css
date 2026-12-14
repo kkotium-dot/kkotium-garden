@@ -40,20 +40,27 @@ html {
   font-size: 15px;
 }
 
+/* P4.1 (#2): wide screens keep the 1440 proportions. --ui-scale =
+   clamp(1, viewport width / 1440, 1.5), set before paint by the root layout
+   script (and on resize); zoom scales header, menu, garden, desk and type
+   together. Viewport-height sizes divide by it (zoom scales vh too).
+   1024-1439 stays responsive (scale 1), below 1024 the drawer. */
+html { zoom: var(--ui-scale, 1); }
+
 body {
   color: var(--text-900);
   /* #222: neutral white canvas (gradient removed). Single reversible token —
      flip --page-bg to var(--brand-pink-wash) to restore the pink canvas. */
   background: var(--page-bg);
   background-attachment: fixed;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--ui-scale, 1));
   line-height: 1.55;
 }
 
 /* All page backgrounds: transparent so body gradient shows through */
 main {
   background: transparent !important;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--ui-scale, 1));
 }
 
 /* ── Remove ALL gray backgrounds — replace with transparent or pink-tint ── */
@@ -986,7 +993,7 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
   45% { transform: rotate(-8deg); } 60% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); }
 }
 @media (prefers-reduced-motion: reduce) { .gd-kk__flower.is-on, .gd-kk__icon.is-wiggle { animation: none; } }
-.gd-kk__list { width: 340px; max-height: min(560px, 70vh); display: flex; flex-direction: column; }
+.gd-kk__list { width: 340px; max-height: min(560px, calc(70vh / var(--ui-scale, 1))); display: flex; flex-direction: column; }
 .gd-kk__list .gd-kk__items { flex: 1; max-height: none; overflow-y: auto; }
 .gd-kk__sec { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 16px; border-bottom: 1px solid var(--gd-win-rule); }
 .gd-kk__meta { font-size: 11.5px; color: var(--gd-ink-62); }

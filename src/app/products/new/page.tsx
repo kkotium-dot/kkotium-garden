@@ -2905,7 +2905,7 @@ const handleGenerate = async () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent' }}>
+    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
       {/* Sticky header — kkotium design system */}
       <div style={{ background: '#fff', borderBottom: '2.5px solid #FFB3CE', position: 'sticky', top: 0, zIndex: 30 }}>
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -5184,7 +5184,7 @@ const handleGenerate = async () => {
           }}>
             <div style={{
               background: '#fff', borderRadius: 20, width: '100%', maxWidth: 480,
-              maxHeight: '85vh', overflowY: 'auto',
+              maxHeight: 'calc(85vh / var(--ui-scale, 1))', overflowY: 'auto',
               boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
               border: '2px solid #FFB3CE',
             }}>
@@ -5443,7 +5443,7 @@ const handleGenerate = async () => {
               their focus-rings/active borders side-clipped. Pin overflow-x to
               hidden (no horizontal scrollbar) and add small horizontal padding
               so ring-2/shadow has breathing room. Vertical scroll preserved. */}
-          <div style={{ flex: "0 0 38%", position: "sticky", top: 80, alignSelf: "flex-start", maxHeight: "calc(100vh - 100px)", overflowY: "auto", overflowX: "hidden", paddingLeft: 6, paddingRight: 6 }} className="space-y-4">
+          <div style={{ flex: "0 0 38%", position: "sticky", top: 80, alignSelf: "flex-start", maxHeight: "calc(100vh / var(--ui-scale, 1) - 100px)", overflowY: "auto", overflowX: "hidden", paddingLeft: 6, paddingRight: 6 }} className="space-y-4">
 
             {/* PLANT Tower (P1-e) — flat panels, native structure. The P1-b hero
                 metrics, SEO signal chips, and TowerSection collapse-wrapper were
@@ -5855,7 +5855,7 @@ const handleGenerate = async () => {
 export default function NewProductPage() {
   return (
     <Suspense fallback={
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh / var(--ui-scale, 1))' }}>
         <div style={{ width: 32, height: 32, border: '3px solid #FFB3CE', borderTop: '3px solid #F63B28', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
       </div>
     }>

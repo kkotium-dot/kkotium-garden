@@ -44,7 +44,7 @@ export default function AppShell({
     <div
       style={{
         display: "flex",
-        minHeight: "100vh",
+        minHeight: "calc(100vh / var(--ui-scale, 1))",
         // Phase 2-MOBILE-1: --shell-min-w is overridden to 0 under lg via
         // globals.css media query, so AppShell collapses gracefully on
         // narrow screens. Desktop still gets 1180.

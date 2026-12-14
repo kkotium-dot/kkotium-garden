@@ -364,7 +364,7 @@ export default function AutoFillModal({
         </div>
 
         {/* ── Body ────────────────────────────────────────────────────────── */}
-        <div style={{ padding: '16px 20px', maxHeight: '60vh', overflowY: 'auto' }}>
+        <div style={{ padding: '16px 20px', maxHeight: 'calc(60vh / var(--ui-scale, 1))', overflowY: 'auto' }}>
 
           {/* Loading */}
           {phase === 'loading' && (

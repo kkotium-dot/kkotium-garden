@@ -749,7 +749,7 @@ function CrawlPageInner() {
 
   // ──────────────────────────────────────────────────────────────────────────
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent', padding: 24, paddingBottom: 56 }}>
+    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent', padding: 24, paddingBottom: 56 }}>
       <div style={{ maxWidth: 980, margin: '0 auto' }}>
 
         {/* ── Header ── */}
@@ -2513,7 +2513,7 @@ function UnpublishedTidyPanel() {
       {confirmDelete && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}
           onClick={() => !deleting && setConfirmDelete(false)}>
-          <div style={{ background: '#fff', borderRadius: 18, padding: 22, width: '100%', maxWidth: 460, maxHeight: '80vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+          <div style={{ background: '#fff', borderRadius: 18, padding: 22, width: '100%', maxWidth: 460, maxHeight: 'calc(80vh / var(--ui-scale, 1))', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 16, color: '#b91c1c', marginBottom: 6 }}>
               <Trash2 size={16} /> {selectedRows.length}개 삭제할까요?
             </div>

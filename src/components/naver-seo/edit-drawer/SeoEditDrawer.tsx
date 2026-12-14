@@ -350,7 +350,7 @@ export default function SeoEditDrawer({
       <aside
         style={{
           width: isMobile ? "100vw" : "min(560px, 92vw)",
-          height: "100vh",
+          height: "calc(100vh / var(--ui-scale, 1))",
           background: "var(--color-bg)",
           borderLeft: isMobile ? "none" : "1px solid var(--color-border-strong)",
           boxShadow: isMobile ? "none" : "-12px 0 24px rgba(246, 59, 40, 0.08)",

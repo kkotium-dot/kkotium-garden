@@ -72,7 +72,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var e=document.documentElement,d=localStorage.getItem('kk-decor'),p=localStorage.getItem('kk-palette');if(d&&d!=='calm')e.setAttribute('data-decor',d);if(p&&p!=='brand')e.setAttribute('data-palette',p);if(localStorage.getItem('kk-theme')==='night')e.setAttribute('data-theme','night');}catch(_){}})();",
+              "(function(){try{var e=document.documentElement,d=localStorage.getItem('kk-decor'),p=localStorage.getItem('kk-palette');if(d&&d!=='calm')e.setAttribute('data-decor',d);if(p&&p!=='brand')e.setAttribute('data-palette',p);if(localStorage.getItem('kk-theme')==='night')e.setAttribute('data-theme','night');}catch(_){}var u=function(){var z=Math.min(1.5,Math.max(1,window.innerWidth/1440));document.documentElement.style.setProperty('--ui-scale',String(Math.round(z*1000)/1000));};u();window.addEventListener('resize',u);})();",
           }}
         />
       </head>
@@ -84,7 +84,7 @@ export default function RootLayout({
           fontFamily: 'var(--font-body)',
           background: 'var(--page-bg)',
           backgroundAttachment: 'fixed',
-          minHeight: '100vh',
+          minHeight: 'calc(100vh / var(--ui-scale, 1))',
         }}
       >
         <ToastProvider />
@@ -98,7 +98,7 @@ export default function RootLayout({
             height:100% instead of a calc(100vh - 매직넘버) — no magic number to
             drift when the header/footer height changes. Normal pages still
             scroll inside <main>. Footer (SD-01) untouched. */}
-        <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', height: 'calc(100vh / var(--ui-scale, 1))', overflow: 'hidden' }}>
           {/* D1 Phase 2: the left Sidebar is replaced by the top menu in Header
               (and MobileDrawer below lg). Sidebar.tsx is kept for rollback. */}
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>

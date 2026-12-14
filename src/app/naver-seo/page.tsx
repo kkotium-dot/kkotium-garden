@@ -181,7 +181,7 @@ function NaverSeoInner() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent', padding: '24px', paddingBottom: 56 }}>
+    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent', padding: '24px', paddingBottom: 56 }}>
 
       {/* Page header */}
       <div style={{ marginBottom: 20 }}>

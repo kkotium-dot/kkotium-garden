@@ -264,7 +264,7 @@ export function ShippingTemplateModal({ open, onClose, onSelect, onTemplateSaved
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg mx-0 sm:mx-4 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg mx-0 sm:mx-4 overflow-hidden flex flex-col max-h-[calc(92vh/var(--ui-scale,1))]">
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
