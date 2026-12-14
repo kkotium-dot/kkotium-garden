@@ -8,7 +8,12 @@
 //
 // Delegates to /api/naver/orders (the 3-endpoint last-changed flow, #192) with a
 // 48h lookback — wide enough to bridge the gap between the two daily runs so no
-// transition is missed. CRON_SECRET guarded (Vercel cron passes the Bearer header);
+// transition is missed.
+// ORDER-SYNC-MORNING (2026-12-14): a second schedule on the same path at 01:00
+// UTC (10:00 KST). All Naver calls leave through the home proxy on the owner's
+// Mac, which is often asleep at the 20:00 KST run (#23 investigation); the
+// morning run sits clear of daily/sourcing-daily (23:00 UTC) and
+// inventory-sync (00:00 UTC). Runs are told apart by x-vercel-cron-schedule. CRON_SECRET guarded (Vercel cron passes the Bearer header);
 // the sync route enforces the same secret when `manual` is absent.
 // ============================================================================
 
