@@ -250,7 +250,7 @@ export default function ShippingPage() {
                 </svg>
                 <Truck size={20} color="#fff" style={{ position: 'relative', zIndex: 1 }} />
               </div>
-              <h1 style={{ fontSize: 22, fontWeight: 900, color: '#1A1A1A', letterSpacing: '-0.3px', margin: 0 }}>배송 레시피</h1>
+              <h1 className="gd-dup-title" style={{ fontSize: 22, fontWeight: 900, color: '#1A1A1A', letterSpacing: '-0.3px', margin: 0 }}>배송 레시피</h1>
             </div>
             <button
               onClick={() => setModal({ open:true, mode:'add', data: { ...EMPTY_FORM, platformCode: fpc||'' } })}
