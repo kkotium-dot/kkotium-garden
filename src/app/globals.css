@@ -1236,7 +1236,15 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
 .gd-folds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 16px 16px; }
 .gd-fold { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; border-radius: 8px; font-size: 12px; color: var(--gd-ink); text-decoration: none; text-align: center; }
 .gd-fold svg { width: 100%; max-width: 84px; height: auto; }
-.gd-fold:hover, .gd-fold:focus-visible { background: var(--gd-blush); outline: none; }
+.gd-fold:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: 2px; }
+/* Mac name tag (P4.4 #5): centred, at most two lines, red tag when selected. */
+.gd-fold__name {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  max-width: 100%; padding: 1px 6px; border-radius: 6px; line-height: 1.3; text-align: center; word-break: keep-all;
+}
+.gd-fold svg { transition: filter .12s ease; }
+.gd-fold.is-sel svg { filter: brightness(.82); }
+.gd-fold.is-sel .gd-fold__name { background: var(--gd-red); color: #fff; }
 
 .gd-dash__more { display: flex; flex-direction: column; gap: 16px; }
 /* P4.1 (#5): lower dashboard cards follow the box rule: square, 1px ink,

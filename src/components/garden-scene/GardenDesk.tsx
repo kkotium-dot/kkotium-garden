@@ -8,7 +8,7 @@
 //   drawer    : the old quick actions and dedicated page links
 // No new judgement, no write.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { useDashboardStats } from '@/lib/hooks/useDashboardData';
@@ -249,6 +249,24 @@ function Folder({ n, red, id }: { n?: number; red: boolean; id: string }) {
 function Drawers() {
   const { data: stats } = useDashboardStats({ period: 'all' });
   const [tab, setTab] = useState<'quick' | 'pages'>('quick');
+  // Mac folder rule (P4.4 #5): first click selects (red name tag, darker
+  // folder), second click opens. Keyboard Enter opens at once. Esc or a click
+  // outside clears the selection.
+  const [sel, setSel] = useState<string | null>(null);
+  const foldsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sel) return;
+    const onDown = (e: PointerEvent) => {
+      if (!foldsRef.current?.contains(e.target as Node)) setSel(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(null); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [sel]);
   const W = D.drawer;
   const counts: Record<string, number | undefined> = {
     orders: stats ? stats.ordersToShip ?? 0 : undefined,
@@ -269,18 +287,27 @@ function Drawers() {
             role="tab"
             aria-selected={tab === k}
             className={tab === k ? 'is-on' : ''}
-            onClick={() => setTab(k)}
+            onClick={() => { setTab(k); setSel(null); }}
           >
             {W.tabs[k]} {(k === 'quick' ? W.quick : W.pages).length}
           </button>
         ))}
         <span className="gd-seg__rt">{W.right}</span>
       </div>
-      <div className="gd-folds" role="tabpanel">
+      <div className="gd-folds" role="tabpanel" ref={foldsRef}>
         {list.map((f, i) => (
-          <Link key={f.key} href={f.href} className="gd-fold">
+          <Link
+            key={f.key}
+            href={f.href}
+            className={`gd-fold${sel === f.key ? ' is-sel' : ''}`}
+            onClick={(e) => {
+              if (e.detail === 0 || sel === f.key) return;
+              e.preventDefault();
+              setSel(f.key);
+            }}
+          >
             <Folder n={counts[f.key]} red={i === 0} id={`gd-fold-${tab}-${i}`} />
-            <span>{f.label}</span>
+            <span className="gd-fold__name">{f.label}</span>
           </Link>
         ))}
       </div>
