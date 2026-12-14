@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   storedMarginPct, sellerShippingCost, shippingCostLabel, normalizeShippingFeeType,
   priceForTargetMargin, productMargin, shippingFeeTypeFormLabel,
-  discountWon, netSalePrice, productDiscount, sourcingShipping,
+  discountWon, netSalePrice, productDiscount, sourcingShipping, shippingScenarioMargins,
 } from './product-margin';
 import {
   getFeeRateByGrade, getMarginRatesByGrade, getOrderMgmtFeeRateByGrade,
@@ -142,3 +142,15 @@ assert.equal(sellerShippingCost(sourcingShipping(undefined)).supplierFeeUnverifi
 assert.equal(sellerShippingCost(sourcingShipping(2500)).supplierFeeUnverified, false);
 
 console.log('product-margin: all checks passed');
+
+// SHIP-MARGIN-3: alone = single rule; freeOver / mixed = seller pays the supplier fee in full.
+{
+  const ship = { shippingFeeType: 'conditional', shippingFee: 3000, supplierShippingFee: 3000, freeThreshold: 30000 };
+  const s = shippingScenarioMargins(8000, 15000, ship);
+  assert.equal(s.alone.shipping.payer, 'buyer');
+  assert.equal(s.freeOver.shipping.net, 3000);
+  assert.equal(s.mixed.shipping.net, 3000);
+  assert.ok(s.alone.profit > s.freeOver.profit);
+  assert.equal(Math.round(s.alone.profit - s.freeOver.profit), 3000 - Math.round(3000 * 0.01947));
+}
+console.log('SHIP-MARGIN-3 scenarios ok');

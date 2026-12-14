@@ -44,6 +44,7 @@ import InboxSummaryCard from '@/components/dashboard/cards/InboxSummaryCard';
 import ControlTowerSummaryCard from '@/components/dashboard/cards/ControlTowerSummaryCard';
 import PublishCompletionNudgeCard from '@/components/dashboard/cards/PublishCompletionNudgeCard';
 import { SystemHealthCard } from '@/components/dashboard/SystemHealthCard';
+import BundleBurdenLine from '@/components/dashboard/BundleBurdenLine';
 import GardenScene from '@/components/garden-scene/GardenScene';
 import GardenDesk, { GardenStrip, StartButton } from '@/components/garden-scene/GardenDesk';
 import gardenStrings from '@/components/garden-scene/garden-scene.strings.ko.json';
@@ -105,6 +106,7 @@ export default function DashboardPage() {
         <GardenDesk onRefresh={handleRefresh} refreshing={isRefreshing} />
 
         <div className="gd-dash__more">
+          <BundleBurdenLine />
           <SystemHealthCard />
           <div
             style={{
