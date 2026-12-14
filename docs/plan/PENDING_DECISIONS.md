@@ -183,3 +183,13 @@
 - 실측 발견: 본문 서체 = Gowun Dodum(Pretendard 아님) / 정원 최대 폭 1220 고정 → 큰 화면에서 작아 보임 / 제목 종이 흐림 → 원본 6000px에서 선명본 띠 제작 / Today's Garden·하단 카드 옛 디자인 → CODE_HANDOFF_2026-12-14_D1_P41.md
 - 데님(밤 배경 후보) 제미나이 표시 제거, 이음새 없는 타일로 저장. 원본 1413px라 큰 화면 전체 배경으로는 해상도 부족 → 3000px 이상 재요청
 - 취향 기록: docs/design/TASTE_PROFILE.md
+
+## 2026-12-14 19:50
+- 병합: #34(D1 P4.1 + P4-TITLE, #32 포함·닫음) 6e21836, #35(SHIP-MARGIN-3) 4db0d86. #35 전 store_settings.bundle_burden_budget 마이그레이션 적용(추가만)
+- 대기: #33 SEC-LOGIN — 대표님이 Vercel에 APP_PASSWORD·APP_SESSION_SECRET 입력 후 병합
+- 버그 원인 확정: 꼬띠 hover 흰 테두리 사라짐(filter 덮어쓰기) / 헤더 검색 회색(옛 전역 placeholder !important) → CODE_HANDOFF_2026-12-14_D1_P42.md
+- 컨셉보드 v1 공개: https://claude.ai/artifact/AGP12kDXriLzcYs4vvrEzy
+- 대표님 선택 대기: 스위치 A 이모지 / B 손그림(추천) / C 동전 / D 하늘 창문, 밤 배경 (가)(추천)/(나), 잠든 이름표 11, 인용구 낮 12·밤 8·특별 4, 실 레터링 자리
+- 밤 인용구 지난 승인본 원문 유실(#435) → 새 8종 재제안
+- Code 결정 답: P4-ICON = B(같이 숨김), P4-LEDGER = A(데이터 레인이 처분 사유별 개수 API), P4-NEXT = A(꽃밭 돌보기부터 시안대로), SEC-LOGIN 크론 Bearer 통과 = 유지(내부 자기호출), QUOTE 원문 = 승인 후 Desktop이 전달
+
