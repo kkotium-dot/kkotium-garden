@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { getNaverFeeRate, getNaverFeeRateByD1, getNaverFeeBreakdown, getMarginProfile, getMarginRatesByGrade, type SalesChannel, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
-import { sellerShippingCost, shippingCostLabel, productMargin, netSalePrice } from '@/lib/products/product-margin';
+import { sellerShippingCost, shippingCostLabel, productMargin } from '@/lib/products/product-margin';
 import { getReturnCareFee } from '@/lib/return-care-fees';
 import ElevatedDropdown from '@/components/common/ElevatedDropdown';
 import { NumberInput } from '@/components/common/NumberInput';
@@ -382,9 +382,10 @@ export function MarginCalculator({
     () => sellerShippingCost(
       { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee, freeThreshold: freeShippingThreshold, supplierShippingFeeKnown },
       feeBreakdown.orderManagementRate,
-      netSalePrice(local.salePrice, { unit: local.discountUnit === 'percent' ? 'PERCENT' : 'WON', value: local.instantDiscount }),
+      // MARGIN-LISTPRICE: the store's free-shipping check uses the list price (before the instant discount).
+      local.salePrice,
     ),
-    [shippingFeeType, local.shippingFee, supplierShippingFee, freeShippingThreshold, supplierShippingFeeKnown, feeBreakdown.orderManagementRate, local.salePrice, local.discountUnit, local.instantDiscount],
+    [shippingFeeType, local.shippingFee, supplierShippingFee, freeShippingThreshold, supplierShippingFeeKnown, feeBreakdown.orderManagementRate, local.salePrice],
   );
 
   // Core calculation
@@ -924,6 +925,9 @@ export function MarginCalculator({
                   <span>{shippingCostLabel(shipCost)}</span>
                   <span>{shipCost.net.toLocaleString()}원</span>
                 </div>
+                {(freeShippingThreshold ?? 0) > 0 && (
+                  <p className="text-[11px] text-gray-500 pl-2">무료배송 판정: 정가 합계 기준 (즉시할인 전 · 옵션가 포함 · 묶음그룹 합산) {Number(freeShippingThreshold).toLocaleString()}원 이상</p>
+                )}
                 {shipCost.quantityBased && (
                   <p className="text-[11px] text-gray-500 pl-2">수량별 배송비: 1개 주문 기준으로 계산했어요</p>
                 )}

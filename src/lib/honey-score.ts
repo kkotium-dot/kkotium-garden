@@ -108,8 +108,8 @@ function resolveCompetitionLevel(
 // MARGIN-FIX: seller's shipping cost — the single rule when the product's
 // shipping is known, else the legacy full charge (default 3000).
 function shippingCostOf(input: HoneyScoreInput): number {
-  // PAR-2: conditional free shipping is decided by the price after the instant discount.
-  if (input.shipping) return sellerShippingCost(input.shipping, input.orderMgmtFeeRate ?? DEFAULT_MARGIN_RATES.orderMgmtFeeRate, netSalePrice(input.salePrice, input.instantDiscount)).net;
+  // MARGIN-LISTPRICE: conditional free shipping is decided by the list price (before the instant discount).
+  if (input.shipping) return sellerShippingCost(input.shipping, input.orderMgmtFeeRate ?? DEFAULT_MARGIN_RATES.orderMgmtFeeRate, input.salePrice ?? 0).net;
   return input.shippingFee ?? 3000;
 }
 

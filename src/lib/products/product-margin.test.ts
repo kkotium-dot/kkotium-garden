@@ -103,16 +103,19 @@ assert.ok(productMargin(10000, fPct - 100, BUYER, undefined, pct).margin < 30);
 // PAR-2: conditional free shipping decided by the price after the discount.
 {
   const C = { shippingFeeType: 'conditional', shippingFee: 3000, supplierShippingFee: 3000, freeThreshold: 30000 };
-  // net 29,000 (< 30,000): buyer pays, single-order basis
-  const lo = productMargin(10000, 30000, C, undefined, 1000);
+  // MARGIN-LISTPRICE: list 29,900 (< 30,000): buyer pays, single-order basis
+  const lo = productMargin(10000, 29900, C);
   assert.equal(lo.shipping.payer, 'buyer');
   assert.equal(lo.shipping.net, 58);
-  // net 30,000 (>= 30,000): seller pays the supplier fee in full
-  const hi = productMargin(10000, 31000, C, undefined, 1000);
+  // List 31,000 with a 2,000 discount (buyer pays 29,000): the store still ships free.
+  const hi = productMargin(10000, 31000, C, undefined, 2000);
+  assert.equal(hi.netSale, 29000);
   assert.equal(hi.shipping.payer, 'seller');
   assert.equal(hi.shipping.thresholdMet, true);
   assert.equal(hi.shipping.net, 3000);
-  assert.equal(shippingCostLabel(hi.shipping), '배송비: 판매자 부담(무료 기준 충족) · 순 −3,000원');
+  assert.equal(shippingCostLabel(hi.shipping), '배송비: 판매자 부담(정가 합계 기준 무료) · 순 −3,000원');
+  // Exactly at the threshold counts as free.
+  assert.equal(productMargin(10000, 30000, C, undefined, 5000).shipping.thresholdMet, true);
   // Fit price search crosses the threshold correctly and stays minimal.
   const fit = priceForTargetMargin(20000, C, 30);
   assert.ok(productMargin(20000, fit, C).margin >= 30);

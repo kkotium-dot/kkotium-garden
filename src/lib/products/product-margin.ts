@@ -21,10 +21,13 @@
 // payment) and no sales fee.
 // Calculators that keep their own extra costs (return risk, packaging, ads) take
 // their shipping input from sellerShippingCost() so the shipping rule is shared.
-// PAR-2 (2026-12-13): conditional free shipping is decided by the price the
-// buyer pays. netSale (salePrice - instant discount) >= the free threshold ->
-// the buyer pays no shipping and the seller pays the supplier's fee in full;
-// below it -> the buyer pays (single-order basis, as before). Quantity-based
+// MARGIN-LISTPRICE (2026-12-14, cart test in SHIPPING_BUNDLE_POLICY_2026-12-13.md):
+// the store decides conditional free shipping on the LIST price (salePrice,
+// option price included, before the instant discount), summed over the bundle
+// group. listPrice >= the free threshold -> the buyer pays no shipping and the
+// seller pays the supplier's fee in full; below it -> the buyer pays
+// (single-order basis, as before). PAR-2 used the discounted price, which read
+// discounted products as 'buyer pays' when the store already ships them free. Quantity-based
 // store shipping (UNIT/RANGE_QUANTITY_PAID, form '수량별'/'구간별') stays 'paid'
 // on a one-item order and is flagged so calculators can say so.
 import { NAVER_DEFAULT_FEE_RATE, getOrderMgmtFeeRateByGrade } from '@/lib/naver-fee-rates-2026';
@@ -94,7 +97,7 @@ export interface ShippingCost {
   payer: ShippingPayer;
   /** Conditional free shipping, counted as a single order below the threshold (buyer pays). */
   singleOrderBasis: boolean;
-  /** Conditional free shipping with netSale >= threshold: the seller pays in full. */
+  /** Conditional free shipping with list price >= threshold: the seller pays in full. */
   thresholdMet: boolean;
   /** Store charges per quantity; the cost is for a one-item order. */
   quantityBased: boolean;
@@ -152,7 +155,8 @@ export function shippingFeeTypeFormLabel(t: string | null | undefined): '유료'
 export function sellerShippingCost(
   s: MarginShipping,
   orderMgmtFeeRate: number = DEFAULT_MARGIN_RATES.orderMgmtFeeRate,
-  netSale?: number | null,
+  /** List price of the order (salePrice + option price, before the instant discount). */
+  listPrice?: number | null,
 ): ShippingCost {
   const type = normalizeShippingFeeType(s.shippingFeeType);
   const fee = n0(s.shippingFee);
@@ -162,7 +166,7 @@ export function sellerShippingCost(
     supplierFeeUnverified: s.supplierShippingFeeKnown === false || s.supplierShippingFee == null,
   };
   const threshold = n0(s.freeThreshold);
-  const thresholdMet = type === 'conditional' && threshold > 0 && netSale != null && netSale >= threshold;
+  const thresholdMet = type === 'conditional' && threshold > 0 && listPrice != null && listPrice >= threshold;
   if ((type === 'paid' || type === 'conditional') && !thresholdMet) {
     const feeOnReceived = Math.round(fee * orderMgmtFeeRate);
     return {
@@ -183,7 +187,7 @@ export function sellerShippingCost(
 export function shippingCostLabel(c: ShippingCost): string {
   const amt = `${c.net > 0 ? '−' : c.net < 0 ? '+' : ''}${Math.abs(c.net).toLocaleString('ko-KR')}원`;
   const who = c.payer === 'buyer' ? '구매자 부담' : '판매자 부담';
-  const note = c.thresholdMet ? '(무료 기준 충족)' : c.singleOrderBasis ? '(단건 기준)' : c.quantityBased ? '(수량별 · 1개 기준)' : '';
+  const note = c.thresholdMet ? '(정가 합계 기준 무료)' : c.singleOrderBasis ? '(단건 기준)' : c.quantityBased ? '(수량별 · 1개 기준)' : '';
   return `배송비: ${who}${note} · 순 ${amt}`;
 }
 
@@ -257,7 +261,7 @@ export function productMargin(
   const sp = n0(supplierPrice);
   const disc = discountWon(salePrice, discount);
   const net = Math.max(0, n0(salePrice) - disc);
-  const ship = sellerShippingCost(shipping, rates.orderMgmtFeeRate, net);
+  const ship = sellerShippingCost(shipping, rates.orderMgmtFeeRate, n0(salePrice));
   const fee = net * rates.feeRate;
   const profit = net - sp - ship.net - fee;
   return { netSale: net, discount: disc, fee, shipping: ship, profit, margin: net > 0 ? (profit / net) * 100 : 0 };
