@@ -8,14 +8,12 @@
 // ============================================================================
 
 import { NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { chainRankOf } from '@/lib/products/supplier-chain';
 import { isClosedSourceCode } from '@/lib/products/seller-code-parse';
 import { isSourceGoneFromCount, outOfStockDaysSince } from '@/lib/products/source-gone';
 import { loadSnapshotSummaries } from '@/lib/products/snapshot-summary';
-import { parseStoredOptionStock } from '@/lib/option-stock-sync';
-import type { OptionStockSummary } from '@/lib/sources/option-stock';
+import { loadOptionStockByProduct, type OptionBadgeStock } from '@/lib/products/option-stock-load';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,13 +51,7 @@ export interface InventoryBadgeData {
   optionStock?: OptionBadgeStock | null;
 }
 
-export interface OptionBadgeStock extends OptionStockSummary {
-  checkedAt: string;
-}
-
-// Option reads older than this are not shown (the daily cron rotates; a
-// stale read could claim a sold-out option that is back).
-const OPTION_STOCK_MAX_AGE_MS = 7 * 86_400_000;
+export type { OptionBadgeStock };
 
 export async function GET() {
   // 1. Products with supplier_product_code (= DMM productNo mapped)
@@ -82,26 +74,11 @@ export async function GET() {
   // source-gone.ts (#271/#62); only the fetch changed.
   const snapshotByProduct = await loadSnapshotSummaries(productIds);
 
-  // 2-b. T — latest successful option read per product (optionStock is written
-  // onto an existing snapshot, usually not the newest one). Bounded by age.
-  const optionRows = await prisma.inventorySnapshot.findMany({
-    where: {
-      productId: { in: productIds },
-      polledAt: { gte: new Date(Date.now() - OPTION_STOCK_MAX_AGE_MS - 86_400_000) },
-      optionStock: { not: Prisma.DbNull },
-    },
-    orderBy: { polledAt: 'desc' },
-    select: { productId: true, productNo: true, optionStock: true },
-  });
-  const optionByProduct = new Map<string, { code: string; stock: OptionBadgeStock }>();
-  for (const r of optionRows) {
-    if (optionByProduct.has(r.productId)) continue;
-    const o = parseStoredOptionStock(r.optionStock);
-    if (!o || o.error || o.productNo !== r.productNo) continue;
-    if (Date.now() - Date.parse(o.checkedAt) > OPTION_STOCK_MAX_AGE_MS) continue;
-    const { total, soldOut, soldOutNames, allSoldOut, checkedAt } = o;
-    optionByProduct.set(r.productId, { code: o.productNo, stock: { total, soldOut, soldOutNames, allSoldOut, checkedAt } });
-  }
+  // 2-b. T — latest successful option read per product, for the code tracked
+  // now (option-stock-load.ts, shared with the dashboard ledger).
+  const trackedNo = new Map<string, string>();
+  snapshotByProduct.forEach((snap, id) => trackedNo.set(id, snap.productNo));
+  const optionByProduct = await loadOptionStockByProduct(trackedNo);
 
   // 3. Open alerts (resolvedAt IS NULL) per product
   const openAlerts = await prisma.lowStockAlert.findMany({
@@ -147,10 +124,7 @@ export async function GET() {
       trackedSupplyPrice: snap.supplierPrice ?? null,
       appSupplierPrice: product.supplierPrice > 0 ? product.supplierPrice : null,
       // Only when the read is for the code tracked now (chain switch resets it).
-      optionStock: (() => {
-        const o = optionByProduct.get(product.id);
-        return o && o.code === snap.productNo ? o.stock : null;
-      })(),
+      optionStock: optionByProduct.get(product.id) ?? null,
     };
   }
 
