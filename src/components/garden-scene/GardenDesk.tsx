@@ -137,13 +137,17 @@ function Ledger() {
     },
     { key: 'oos', ...K.oos, value: isLoading ? empty : `${oos}${kpiStrings.unit.count}`, down: false },
   ];
+  // P4.4 #7: the six Main15 status lines from summary.gardenLedger. null = that
+  // count failed to load and shows the empty mark instead of a zero.
   const R = D.ledger.rows;
-  const rows = [
-    { key: 'sourcing', label: R.sourcing, n: stats?.sourcingCount ?? 0, href: '/crawl' },
-    { key: 'draft', label: R.draft, n: stats?.draftProducts ?? 0, href: '/products' },
-    { key: 'active', label: R.active, n: stats?.activeProducts ?? 0, href: '/products' },
-    { key: 'zombie', label: R.zombie, n: stats?.zombieCount ?? 0, href: '/products/reactivation' },
-    { key: 'oos', label: R.oos, n: oos, href: '/products/out-of-stock' },
+  const GL = stats?.gardenLedger;
+  const rows: { key: string; label: string; n: number | null | undefined; href: string }[] = [
+    { key: 'supplierOut', label: R.supplierOut, n: GL?.supplierOut, href: '/products/out-of-stock' },
+    { key: 'saleEnded', label: R.saleEnded, n: GL?.saleEnded, href: '/products/out-of-stock' },
+    { key: 'closedSource', label: R.closedSource, n: GL?.closedSource, href: '/products/out-of-stock' },
+    { key: 'optionPartial', label: R.optionPartial, n: GL?.optionPartial, href: '/products/out-of-stock' },
+    { key: 'backupSupplier', label: R.backupSupplier, n: GL?.backupSupplier, href: '/products' },
+    { key: 'tidySuggest', label: R.tidySuggest, n: GL?.tidySuggest, href: '/crawl' },
   ];
 
   return (
@@ -165,7 +169,7 @@ function Ledger() {
             {rows.map((r) => (
               <Link key={r.key} href={r.href} className="gd-lr">
                 <span>{r.label}</span>
-                <span className="gd-mono">{r.n.toLocaleString('ko-KR')}</span>
+                <span className="gd-mono">{typeof r.n === 'number' ? r.n.toLocaleString('ko-KR') : empty}</span>
               </Link>
             ))}
           </div>

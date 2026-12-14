@@ -58,11 +58,12 @@
         "oos": { "en": "DECIDE", "ko": "처분 대기" }
       },
       "rows": {
-        "sourcing": "소싱 대기",
-        "draft": "등록 대기",
-        "active": "판매중",
-        "zombie": "좀비 감지",
-        "oos": "처분 결정 대기"
+        "supplierOut": "공급사 품절",
+        "saleEnded": "판매종료",
+        "closedSource": "공급처 폐쇄",
+        "optionPartial": "옵션 일부 품절",
+        "backupSupplier": "예비 공급처로 판매 중",
+        "tidySuggest": "미발행 정리 제안"
       }
     },
     "price": {
