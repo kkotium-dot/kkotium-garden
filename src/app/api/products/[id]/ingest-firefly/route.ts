@@ -63,7 +63,8 @@ function corsHeaders(origin: string | null) {
   return {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    // x-ingest-token: the app lock pass for this route (src/middleware.ts).
+    'Access-Control-Allow-Headers': 'Content-Type, x-ingest-token',
     'Vary': 'Origin',
   };
 }

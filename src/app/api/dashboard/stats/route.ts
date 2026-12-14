@@ -9,6 +9,7 @@ import { countDispositionPending } from '@/lib/products/disposition-load'; // si
 import { getTodayOrderSummary, isNaverAppStatusInvalid, NAVER_APP_STATUS_USER_MESSAGE, isNaverClientSecretInvalid, NAVER_CLIENT_SECRET_USER_MESSAGE } from '@/lib/naver/api-client';
 import { loadTuningScores } from '@/lib/products/tuning-signals';
 import { loadGardenLedgerCountsCached } from '@/lib/products/garden-ledger';
+import { loadGardenSignals } from '@/lib/garden/garden-signals.server';
 
 
 export const dynamic = 'force-dynamic';
@@ -48,6 +49,8 @@ export async function GET(request: NextRequest) {
     // P4-LEDGER: six status-line counts for Today's Garden (garden-ledger.ts,
     // existing verdicts only). Never throws; a failed part is null.
     const gardenLedger = await loadGardenLedgerCountsCached();
+    // P4.4: values for the garden's special lines (garden-signals.server.ts).
+    const gardenSignals = await loadGardenSignals();
 
     // 부활 대상 count (#62/#247) — SINGLE source with the hub revival filter.
     // Was a divergent ad-hoc query (ACTIVE + no-sale + 30d) that disagreed with
@@ -170,6 +173,7 @@ export async function GET(request: NextRequest) {
           sourcingCount,
           dispositionPending,
           gardenLedger,
+          gardenSignals: { ...gardenSignals, dispositionZero: dispositionPending === 0 },
           zombieCount,
           // ORDER-QUEUE-1 (#195): order-processing nudge counts (read-only)
           ordersToShip,

@@ -656,6 +656,17 @@ export interface DashboardStatsApiData {
     backupSupplier: number | null;
     tidySuggest: number | null;
   };
+  /** P4.4: values for the garden's special lines (garden-signals.server.ts). */
+  gardenSignals?: {
+    ordersLifetime: number | null;
+    ordersToday: number | null;
+    milestoneToday: boolean | null;
+    firstOrderToday: boolean | null;
+    allShippedToday: boolean | null;
+    weekRevenue: { thisWeek: number; lastWeekSameSpan: number; ahead: boolean } | null;
+    savedBySubstituteToday: number | null;
+    dispositionZero: boolean;
+  };
   draftProducts?: number;
   inactiveProducts?: number;
   avgScore?: number;
