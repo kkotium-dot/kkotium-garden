@@ -8,7 +8,7 @@
 //   drawer    : the old quick actions and dedicated page links
 // No new judgement, no write.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { useDashboardStats } from '@/lib/hooks/useDashboardData';
@@ -52,6 +52,12 @@ export function StartButton() {
 
 export function GardenStrip() {
   const { data: stats } = useDashboardStats({ period: 'all' });
+  // The date depends on the viewer's clock and time zone (the server runs in
+  // UTC), so it is filled in after mount; the first render stays fixed.
+  const [today, setToday] = useState('');
+  useEffect(() => {
+    setToday(new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }));
+  }, []);
   const naverDown = stats?.naverOrderStatus !== undefined && stats.naverOrderStatus !== 'ok';
   const counts = strings.strip.counts
     .replace('{oos}', String(stats?.dispositionPending ?? stats?.outOfStockProducts ?? 0))
@@ -60,7 +66,7 @@ export function GardenStrip() {
     .replace('{claim}', String(stats?.ordersClaim ?? 0));
   return (
     <div className="gd-strip">
-      <span>{new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })}</span>
+      <span>{today || kpiStrings.empty}</span>
       <span>{stats ? counts : kpiStrings.empty}</span>
       <span>{stats ? (naverDown ? strings.strip.naverDown : strings.strip.naverOk) : kpiStrings.empty}</span>
     </div>
