@@ -267,6 +267,36 @@ export function productMargin(
   return { netSale: net, discount: disc, fee, shipping: ship, profit, margin: net > 0 ? (profit / net) * 100 : 0 };
 }
 
+// SHIP-MARGIN-3 (2026-12-14, SHIPPING_BUNDLE_POLICY_2026-12-13.md, owner
+// approved): one product, three order shapes under the bundle policy (one MAX
+// group, conditional free on the list price sum).
+//   alone     : this product alone -> the single rule above (buyer pays below
+//               the threshold).
+//   freeOver  : bundle list price sum >= threshold -> buyer pays nothing, the
+//               seller pays this product's supplier fee in full.
+//   mixed     : with another supplier's product below the threshold -> the
+//               group charges the largest fee once; worst case for this
+//               product = the other product's fee is the one charged, so this
+//               product receives nothing and still pays its own supplier fee.
+export interface ShippingScenarioMargins {
+  alone: ProductMargin;
+  freeOver: ProductMargin;
+  mixed: ProductMargin;
+}
+
+export function shippingScenarioMargins(
+  supplierPrice: number | null | undefined,
+  salePrice: number | null | undefined,
+  shipping: MarginShipping,
+  rates: MarginRates = DEFAULT_MARGIN_RATES,
+  discount?: InstantDiscount,
+): ShippingScenarioMargins {
+  const sellerPays: MarginShipping = { ...shipping, shippingFeeType: 'free' };
+  const alone = productMargin(supplierPrice, salePrice, shipping, rates, discount);
+  const full = productMargin(supplierPrice, salePrice, sellerPays, rates, discount);
+  return { alone, freeOver: full, mixed: { ...full, shipping: { ...full.shipping, thresholdMet: false } } };
+}
+
 /** Stored Product.margin (%), rounded. 0 when either price is missing. */
 export function storedMarginPct(
   supplierPrice: number | null | undefined,

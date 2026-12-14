@@ -69,6 +69,7 @@ export async function GET() {
       domeggook_api_key_masked: maskedKey,
       domeggook_api_key_set: rawKey.length > 0,
       sellerGrade: String(settings.seller_grade ?? '영세'), // camelCase alias
+      bundleBurdenBudget: settings.bundle_burden_budget == null ? 20000 : Number(settings.bundle_burden_budget),
       // sourcing_seed_keywords 컬럼이 아직 배포 전이면 undefined — 빈 배열로
       // 정상 처리한다(값 없음). 조회 자체의 실패(컬럼 부재로 인한 쿼리 에러)는
       // 이 raw SELECT * 에서는 발생하지 않는다(존재하지 않는 컬럼은 그냥
@@ -103,6 +104,11 @@ export async function PATCH(req: NextRequest) {
       data.defaultExchangeFee = Number(body.defaultExchangeFee);
     if (body.sellerGrade !== undefined && isSellerGrade(body.sellerGrade))
       data.sellerGrade = body.sellerGrade;
+    // SHIP-MARGIN-3: monthly bundle shipping burden budget (won, 0 or more).
+    if (body.bundleBurdenBudget !== undefined) {
+      const v = Math.round(Number(body.bundleBurdenBudget));
+      if (Number.isFinite(v) && v >= 0) data.bundleBurdenBudget = v;
+    }
     // #250: seller-managed template-code lists (제공고시/AS).
     if (body.noticeTemplates !== undefined)
       data.noticeTemplates = sanitizeTemplates(body.noticeTemplates);

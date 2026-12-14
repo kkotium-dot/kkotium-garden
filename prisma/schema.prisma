@@ -540,6 +540,10 @@ model StoreSettings {
   // control tower badge. Written by cron/daily step S; no automatic fix (#409).
   // Migration: supabase/migrations/20261213200000_store_settings_shipping_drift.sql (ADD only).
   shippingDrift         Json     @default("{}") @map("shipping_drift")
+  // SHIP-MARGIN-3 (2026-12-14): monthly budget (won) for the bundle shipping extra
+  // burden (paid to suppliers - received). Over budget -> control tower badge.
+  // Migration: supabase/migrations/20261214180000_bundle_burden_budget.sql (ADD only).
+  bundleBurdenBudget    Int      @default(20000) @map("bundle_burden_budget")
   // P0-4 (2026-08-20): 운영자가 직접 추가하는 소싱 씨앗 키워드(string[]) — 아직
   // 취급 상품이 없는 신규 취급군도 포함할 수 있게. 기본값은 빈 배열이며, 비어
   // 있으면 Product 테이블에서 파생한 씨앗으로 폴백한다(seed-keywords.ts).

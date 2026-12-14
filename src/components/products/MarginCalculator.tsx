@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { getNaverFeeRate, getNaverFeeRateByD1, getNaverFeeBreakdown, getMarginProfile, getMarginRatesByGrade, type SalesChannel, formatFeeRate } from '@/lib/naver-fee-rates-2026';
 import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
-import { sellerShippingCost, shippingCostLabel, productMargin } from '@/lib/products/product-margin';
+import { sellerShippingCost, shippingCostLabel, productMargin, shippingScenarioMargins } from '@/lib/products/product-margin';
 import { getReturnCareFee } from '@/lib/return-care-fees';
 import ElevatedDropdown from '@/components/common/ElevatedDropdown';
 import { NumberInput } from '@/components/common/NumberInput';
@@ -470,6 +470,24 @@ export function MarginCalculator({
     return { margin: Math.round(m.margin * 10) / 10, profit: Math.round(m.profit) };
   }, [local.supplierPrice, local.salePrice, local.shippingFee, local.discountUnit, local.instantDiscount, shippingFeeType, supplierShippingFee, freeShippingThreshold, sellerGrade]);
 
+  // SHIP-MARGIN-3: the same single-rule margin under three order shapes.
+  const scenarios = useMemo(() => {
+    if (local.supplierPrice <= 0 || local.salePrice <= 0) return null;
+    const s = shippingScenarioMargins(
+      local.supplierPrice, local.salePrice,
+      { shippingFeeType, shippingFee: local.shippingFee, supplierShippingFee, freeThreshold: freeShippingThreshold },
+      getMarginRatesByGrade(sellerGrade),
+      { unit: local.discountUnit === 'percent' ? 'PERCENT' : 'WON', value: local.instantDiscount },
+    );
+    // Store default conditional-free threshold is 30,000 when the product has none yet.
+    const threshold = `${Math.round(((freeShippingThreshold ?? 0) > 0 ? Number(freeShippingThreshold) : 30000) / 10000)}만`;
+    return [
+      { key: 'alone', label: '혼자 주문', m: s.alone },
+      { key: 'free', label: `정가 ${threshold}↑ 무료`, m: s.freeOver },
+      { key: 'mixed', label: '다른 공급사와 함께 (최대 손실)', m: s.mixed },
+    ];
+  }, [local.supplierPrice, local.salePrice, local.shippingFee, local.discountUnit, local.instantDiscount, shippingFeeType, supplierShippingFee, freeShippingThreshold, sellerGrade]);
+
   const headlineMargin = baseMargin?.margin ?? breakdown.marginRate;
   const marginLevel = useMemo(
     () => MARGIN_LEVELS.find(l => headlineMargin >= l.min) || MARGIN_LEVELS[MARGIN_LEVELS.length - 1],
@@ -810,6 +828,20 @@ export function MarginCalculator({
               상품 목록·꿀통지수와 같은 기준 · 추가 비용(반품 위험·포장·광고·반품안심·리뷰) 반영 시 실전{' '}
               <span className="font-medium text-gray-700">{breakdown.marginRate.toFixed(1)}% · {breakdown.profit.toLocaleString()}원</span>
             </p>
+          )}
+
+          {scenarios && (
+            <div className="text-xs mb-2 border-t border-current/10 pt-1.5 space-y-0.5" aria-label="주문 형태별 마진">
+              {scenarios.map((row) => (
+                <div key={row.key} className="flex justify-between gap-2">
+                  <span className="text-gray-600">{row.label}</span>
+                  <span className={`font-medium ${row.m.profit < 0 ? 'text-red-700' : 'text-gray-800'}`}>
+                    {(Math.round(row.m.margin * 10) / 10).toFixed(1)}% · {Math.round(row.m.profit).toLocaleString()}원
+                    <span className="text-gray-400 font-normal"> (배송 순 {Math.round(row.m.shipping.net).toLocaleString()}원)</span>
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
 
           {/* Quick summary */}

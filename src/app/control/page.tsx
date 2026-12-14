@@ -8,6 +8,7 @@ import PublishControlTowerWidget from '@/components/dashboard/PublishControlTowe
 import ControlTowerMatrixWidget from '@/components/dashboard/ControlTowerMatrixWidget';
 import { Workflow } from 'lucide-react';
 import ShippingDriftBadge from '@/components/control/ShippingDriftBadge';
+import BundleBurdenBadge from '@/components/control/BundleBurdenBadge';
 import OrderSyncHealthBadge from '@/components/control/OrderSyncHealthBadge';
 
 export default function ControlPage() {
@@ -32,6 +33,7 @@ export default function ControlPage() {
       </div>
 
       <ShippingDriftBadge />
+      <BundleBurdenBadge />
       <OrderSyncHealthBadge />
       <PublishControlTowerWidget />
       <ControlTowerMatrixWidget />

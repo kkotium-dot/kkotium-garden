@@ -25,6 +25,9 @@
 //
 // Nothing is written: SELECT only, no Naver call.
 //
+// BUNDLE-SIM rule lives in src/lib/shipping/bundle-burden.ts (shared with the
+// monthly budget line, SHIP-MARGIN-3).
+//
 // Usage:
 //   npx tsx scripts/sim-bundle-shipping.ts              # last 90 days
 //   npx tsx scripts/sim-bundle-shipping.ts --days 30
@@ -34,24 +37,11 @@ import { loadEnvConfig } from '@next/env';
 
 loadEnvConfig(process.env.ENV_DIR || process.cwd(), true);
 
-const EXCLUDED = new Set(['CANCELLED', 'CANCEL_REQUESTED', 'RETURNED', 'RETURN_REQUESTED']);
-
 function arg(name: string, fallback: number): number {
   const i = process.argv.indexOf(name);
   return i >= 0 && process.argv[i + 1] ? Number(process.argv[i + 1]) : fallback;
 }
 const krw = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`;
-
-interface Item {
-  orderId: string;
-  name: string;
-  qty: number;
-  listPrice: number;
-  supplierId: string;
-  supplierName: string;
-  supplierFee: number;
-  actualFee: number;
-}
 
 async function main() {
   const days = arg('--days', 90);
@@ -79,66 +69,37 @@ async function main() {
     },
   });
   await prisma.$disconnect();
-  const byNo = new Map(products.map((p) => [p.naverProductId!, p]));
 
   console.log(`[sim-bundle-shipping] READ ONLY · 최근 ${days}일 · 조건부 무료 ${krw(threshold)} (정가 합계) · MAX 그룹 1개`);
   console.log(`상품주문 행 ${orders.length}개${allStatus ? ' (취소·반품 포함)' : ''}`);
 
-  const checkouts = new Map<string, Item[]>();
-  let excluded = 0;
-  const unmatched: string[] = [];
-  for (const o of orders) {
-    if (!allStatus && EXCLUDED.has(o.status)) { excluded++; continue; }
-    const p = o.productId ? byNo.get(o.productId) : undefined;
-    if (!p) { unmatched.push(`${o.id} ${o.productName ?? ''} (${o.productId ?? '상품번호 없음'})`); continue; }
-    const when = (o.paymentDate ?? o.createdAt).toISOString();
-    const key = [when, o.customerName, o.customerPhone, o.shippingAddress].join('|');
-    const qty = o.quantity ?? 1;
-    const list = checkouts.get(key) ?? [];
-    list.push({
-      orderId: o.id, name: p.name, qty, listPrice: p.salePrice * qty,
-      supplierId: p.supplierId, supplierName: p.supplier?.name ?? p.supplierId,
-      supplierFee: p.supplierShippingFee, actualFee: o.shippingFee ?? 0,
-    });
-    checkouts.set(key, list);
-  }
+  const { computeBundleBurden } = await import('../src/lib/shipping/bundle-burden');
+  const r = computeBundleBurden(
+    orders,
+    products.map((p) => ({ ...p, supplierName: p.supplier?.name ?? null })),
+    threshold,
+    { includeCancelled: allStatus },
+  );
 
-  let n = 0, multiSupplier = 0, freeCount = 0;
-  let sumReceived = 0, sumPaid = 0, sumActual = 0;
-  const rows: string[] = [];
-  for (const [key, items] of Array.from(checkouts.entries())) {
-    n++;
-    const listSum = items.reduce((s, i) => s + i.listPrice, 0);
-    const received = listSum >= threshold ? 0 : Math.max(...items.map((i) => i.supplierFee));
-    const perSupplier = new Map<string, number>();
-    for (const i of items) perSupplier.set(i.supplierId, Math.max(perSupplier.get(i.supplierId) ?? 0, i.supplierFee));
-    const paid = Array.from(perSupplier.values()).reduce((s, v) => s + v, 0);
-    const actual = items.reduce((s, i) => s + i.actualFee, 0);
-    if (perSupplier.size > 1) multiSupplier++;
-    if (received === 0) freeCount++;
-    sumReceived += received; sumPaid += paid; sumActual += actual;
-    if (detail) {
-      rows.push([
-        key.split('|')[0].slice(0, 16), items.length, perSupplier.size, krw(listSum),
-        krw(received), krw(paid), krw(paid - received), krw(actual),
-        items.map((i) => `${i.supplierName}:${i.name.slice(0, 14)}x${i.qty}`).join(' / '),
+  if (detail && r.checkouts.length) {
+    console.log('\n결제시각\t상품주문\t공급사\t정가합계\t받음(안)\t냄\t추가부담\t실제받음\t상품');
+    for (const c of r.checkouts) {
+      console.log([
+        c.at.toISOString().slice(0, 16), c.items.length, c.suppliers, krw(c.listSum),
+        krw(c.received), krw(c.paid), krw(c.extra), krw(c.actual),
+        c.items.map((i) => `${i.supplierName}:${i.name.slice(0, 14)}x${i.qty}`).join(' / '),
       ].join('\t'));
     }
   }
-
-  if (detail && rows.length) {
-    console.log('\n결제시각\t상품주문\t공급사\t정가합계\t받음(안)\t냄\t추가부담\t실제받음\t상품');
-    rows.forEach((r) => console.log(r));
-  }
-  console.log(`\n제외(취소·반품) ${excluded}행 · 앱 DB 상품 매칭 실패 ${unmatched.length}행`);
-  unmatched.slice(0, 10).forEach((u) => console.log(`  - ${u}`));
-  if (unmatched.length > 10) console.log(`  ... 외 ${unmatched.length - 10}행`);
-  console.log(`\n주문(결제 묶음) 수: ${n} · 공급사 2곳 이상 ${multiSupplier} · 무료 판정 ${freeCount}`);
-  console.log(`받았을 배송비 합계: ${krw(sumReceived)}`);
-  console.log(`공급사에 냈을 배송비 합계: ${krw(sumPaid)}`);
-  console.log(`추가 부담 합계(냄 - 받음): ${krw(sumPaid - sumReceived)}`);
-  console.log(`건당 평균 추가 부담: ${n ? krw((sumPaid - sumReceived) / n) : '-'}`);
-  console.log(`참고 · 실제 받은 배송비 합계(Order.shippingFee): ${krw(sumActual)} → 실제 기준 부담 ${krw(sumPaid - sumActual)}`);
+  console.log(`\n제외(취소·반품) ${r.excludedRows}행 · 앱 DB 상품 매칭 실패 ${r.unmatched.length}행`);
+  r.unmatched.slice(0, 10).forEach((u) => console.log(`  - ${u}`));
+  if (r.unmatched.length > 10) console.log(`  ... 외 ${r.unmatched.length - 10}행`);
+  console.log(`\n주문(결제 묶음) 수: ${r.count} · 공급사 2곳 이상 ${r.multiSupplier} · 무료 판정 ${r.freeCount}`);
+  console.log(`받았을 배송비 합계: ${krw(r.received)}`);
+  console.log(`공급사에 냈을 배송비 합계: ${krw(r.paid)}`);
+  console.log(`추가 부담 합계(냄 - 받음): ${krw(r.extra)}`);
+  console.log(`건당 평균 추가 부담: ${r.count ? krw(r.extra / r.count) : '-'}`);
+  console.log(`참고 · 실제 받은 배송비 합계(Order.shippingFee): ${krw(r.actual)} → 실제 기준 부담 ${krw(r.paid - r.actual)}`);
   console.log('\n읽기 전용: 아무것도 바꾸지 않았습니다.');
 }
 

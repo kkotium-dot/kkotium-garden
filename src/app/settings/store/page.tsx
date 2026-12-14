@@ -14,6 +14,7 @@ interface StoreSettings {
   defaultExchangeFee: number;
   domeggookApiKey: string;
   sellerGrade: SellerGrade;
+  bundleBurdenBudget: number;
 }
 
 const DEFAULTS: StoreSettings = {
@@ -26,6 +27,7 @@ const DEFAULTS: StoreSettings = {
   defaultExchangeFee: 6000,
   domeggookApiKey: '',
   sellerGrade: '영세',
+  bundleBurdenBudget: 20000,
 };
 
 const inp = 'w-full border border-stone-200 rounded-xl px-4 py-2.5 text-sm text-stone-800 placeholder-stone-300 focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent bg-white transition';
@@ -133,6 +135,7 @@ export default function StoreSettingsPage() {
             sellerGrade: (SELLER_GRADES as string[]).includes(d.settings.sellerGrade)
               ? d.settings.sellerGrade
               : DEFAULTS.sellerGrade,
+            bundleBurdenBudget: d.settings.bundleBurdenBudget ?? DEFAULTS.bundleBurdenBudget,
           });
           setSeedKeywords(Array.isArray(d.settings.sourcingSeedKeywords) ? d.settings.sourcingSeedKeywords : []);
         }
@@ -286,6 +289,24 @@ export default function StoreSettingsPage() {
               현재 설정: 판매가 <strong>{settings.freeShippingThreshold.toLocaleString()}원</strong> 이상 시 힌트 표시
             </p>
           </div>
+
+          <Field label="합배송 추가 부담 월 예산">
+            <div className="flex items-center gap-3">
+              <input
+                className={inp}
+                type="number"
+                min={0}
+                step={1000}
+                value={settings.bundleBurdenBudget}
+                onChange={e => update('bundleBurdenBudget', Number(e.target.value))}
+                placeholder="20000"
+              />
+              <span className="text-sm text-gray-600 shrink-0">원 / 월</span>
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              이번 달 공급사에 낸 배송비 - 손님에게 받은 배송비가 이 금액을 넘으면 관제탑에 배지가 떠요. 자동으로 바꾸지 않아요.
+            </p>
+          </Field>
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="기본 택배사">
