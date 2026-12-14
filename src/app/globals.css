@@ -1145,6 +1145,16 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
     drop-shadow(0 0 .35cqw #FF4FA6) drop-shadow(0 0 1.1cqw #FF6FB8);
 }
 .gd-kkotti:focus-visible { outline: none; }
+/* P4.6 #3: Kkotti moves like the garden objects. Hover/focus tilts 6deg
+   further, lifts and grows; press tips the other way and shrinks; 0.35s
+   bounce. Reduced motion keeps the glow only. */
+.gd-kkotti img { transition: transform .35s cubic-bezier(.3,1.6,.5,1), filter .25s; }
+.gd-kkotti:hover img, .gd-kkotti:focus-visible img { transform: rotate(var(--r)) rotate(-6deg) translateY(-.6cqw) scale(1.06); }
+.gd-kkotti:active img { transform: rotate(var(--r)) rotate(4deg) scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .gd-kkotti img { transition: filter .25s; }
+  .gd-kkotti:hover img, .gd-kkotti:focus-visible img, .gd-kkotti:active img { transform: rotate(var(--r)); }
+}
 .gd-kkotti__bub {
   position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -.9cqw); white-space: nowrap;
   display: inline-flex; align-items: center; gap: .6cqw;
