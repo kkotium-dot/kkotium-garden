@@ -1014,7 +1014,8 @@ table, input, textarea, select, .kk-readable {
   padding: 30px 24px 40px; background: var(--gd-pink); text-align: center;
 }
 .gd-verse p { margin: 0; font-family: var(--gd-font-serif); font-style: italic; font-size: 14px; line-height: 1.7; color: var(--gd-ink); }
-/* P4.4 #6 (Main15 seam): the work area above is flat #FFC2E3, the dashed cut
+/* P4.4 #6 (Main15 seam): the work area above is flat (#FFF3F9 on work screens,
+   #FFC2E3 on the dashboard desk, P4-WORKBG B), the dashed cut
    is a zero-height line sitting exactly on the pink-mid / pink boundary (SVG
    at top -7px), so no light gap shows under it. */
 .gd-work { background: var(--gd-blush); }
