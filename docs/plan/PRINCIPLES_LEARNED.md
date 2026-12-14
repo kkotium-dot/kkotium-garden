@@ -1892,3 +1892,12 @@ DB 실측: 발행 7개 전부 배송템플릿 미연결. 또한 할인·리뷰�
 ## #432 (2026-12-14) Code 회신은 항상 코드 블록 8줄 양식
 - 근거: 디자인 창 회신이 마크다운 서술형으로 와서 Desktop 인계가 끊김. 대표님 고정 규칙으로 지정.
 - 규칙: CLAUDE.md 핑퐁 절에 고정 규칙 명시. Desktop은 모든 Code 메시지 끝에 회신 블록 지시를 붙이고, 양식이 아니면 Desktop이 추려 정리한 뒤 다음 메시지에서 다시 요구한다.
+
+## #433 (2026-12-14) launchd 스크립트는 Desktop·Documents 밖에 둔다
+- 근거: proxy-autoheal launchd가 7월부터 종료 코드 126 — macOS 개인정보 보호(TCC)가 백그라운드 bash의 ~/Desktop 접근을 막아 'Operation not permitted'. 홈 프록시가 멈춰도 자동 복구가 한 번도 안 돌았다.
+- 조치: 스크립트를 ~/Library/Application Support/kkotium/ 로 복사, plist 경로 변경 후 재등록 → 종료 코드 0, 로그 OK(401). 저장소 원본을 고치면 복사본도 갱신해야 함.
+- 규칙: 맥 자동 실행물(launchd)은 보호 폴더 밖에 두고, 등록 후 launchctl list 종료 코드와 로그 한 줄을 확인한다.
+
+## #434 (2026-12-14) Vercel Hobby 운영 주소는 공개 — 개인용 앱은 앱 자체 로그인으로 잠근다
+- 근거: 운영 주소 /api/products가 로그인 없이 200. 공식 문서: Hobby의 Standard Protection은 미리보기만 잠그고 운영 도메인은 공개, 운영까지 잠그는 All Deployments는 Pro 이상.
+- 규칙: Next.js middleware로 비밀번호 로그인(서명 쿠키)을 모든 화면·API에 걸고, 크론은 CRON_SECRET로만 통과. robots noindex. 비밀번호는 Vercel 환경 변수에만.
