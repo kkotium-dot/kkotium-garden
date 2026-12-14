@@ -2920,8 +2920,8 @@ const handleGenerate = async () => {
                 <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
               </svg>
             </div>
-            <h1 className="font-display" style={{ fontSize: 16, fontWeight: 900, color: '#1A1A1A', margin: 0 }}>씨앗 심기</h1>
-            <span style={{ color: '#F8DCE5', fontSize: 16, margin: '0 2px' }}>|</span>
+            <h1 className="font-display gd-dup-title" style={{ fontSize: 16, fontWeight: 900, color: '#1A1A1A', margin: 0 }}>씨앗 심기</h1>
+            <span className="gd-dup-title" style={{ color: '#F8DCE5', fontSize: 16, margin: '0 2px' }}>|</span>
             <a href="/products" style={{ fontSize: 12, color: '#888', textDecoration: 'none' }}>← 목록으로</a>
           </div>
           <div className="flex items-center gap-2">
