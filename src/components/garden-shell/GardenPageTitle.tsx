@@ -10,7 +10,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { isCompactTitleRoute, isDashboardRoute, pageTitleFor } from './nav-model';
 
 // Pages restyled in Phase 4 (grows one page at a time).
-const H1_ROUTES = new Set<string>(['/products', '/orders', '/products/new']);
+const H1_ROUTES = new Set<string>(['/products', '/orders', '/products/new', '/studio']);
 
 function KoTitle({ text, pathname }: { text: string; pathname: string }) {
   return H1_ROUTES.has(pathname)

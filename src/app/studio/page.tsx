@@ -700,7 +700,7 @@ function StudioInner() {
         <Palette size={22} style={{ color: 'var(--gp-red-500)' }} strokeWidth={2.4} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <h1 className="gp-h1" style={{ margin: 0 }}>
+        <h1 className="gp-h1 gd-dup-title" style={{ margin: 0 }}>
           {strings.page.title}
         </h1>
         <p className="gp-caption" style={{ margin: '3px 0 0' }}>
