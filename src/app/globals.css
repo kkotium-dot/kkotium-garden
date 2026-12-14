@@ -948,7 +948,9 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
 ═══════════════════════════════════════════════════════════════ */
 .gd-dash { margin: -24px -16px -32px; color: var(--gd-ink); }
 @media (min-width: 1024px) { .gd-dash { margin: -24px -32px -32px; } }
-.gd-hero { background: var(--gd-pink); padding: 40px 24px 0; overflow: hidden; }
+/* The arc text rises above the garden box by about 4.7% of the garden width;
+   the top padding keeps at least 32px between the menu rule and the letters. */
+.gd-hero { background: var(--gd-pink); padding: calc(32px + min(1220px, 100vw - 48px) * 0.05) 24px 0; overflow: hidden; }
 
 .gd-garden { position: relative; width: min(1220px, 100%); aspect-ratio: 1260 / 860; margin: 0 auto; container-type: inline-size; }
 .gd-garden__arc { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -1108,7 +1110,7 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
   .gd-note { display: none; }
 }
 @media (max-width: 640px) {
-  .gd-hero { padding: 24px 8px 0; }
+  .gd-hero { padding: calc(32px + (100vw - 16px) * 0.05) 8px 0; }
   .gd-desk-wrap { padding: 28px 14px 40px; }
   .gd-strip { padding: 10px 16px; }
   .gd-card-h { flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px 14px 10px; }
