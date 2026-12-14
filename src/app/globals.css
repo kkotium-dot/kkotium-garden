@@ -797,6 +797,14 @@ table, input, textarea, select, .kk-readable {
 .gd-head__search input::placeholder { color: var(--gd-red); opacity: .85; }
 .gd-head__search:focus-within { border-bottom-width: 2px; padding-bottom: 5px; }
 .gd-head__tools { display: flex; align-items: center; gap: 6px; }
+.gd-head__sun {
+  display: inline-flex; padding: 4px; border: 0; background: transparent; cursor: pointer; line-height: 0;
+  transition: transform .2s;
+}
+.gd-head__sun img { display: block; width: 24px; height: 24px; }
+.gd-head__sun:hover, .gd-head__sun.is-open { transform: rotate(20deg); }
+.gd-head__sun:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .gd-head__sun { transition: none; } }
 
 /* Kkotti notice */
 .gd-kk { position: relative; display: flex; align-items: flex-end; gap: 8px; min-width: 0; color: var(--gd-red); }
@@ -834,7 +842,9 @@ table, input, textarea, select, .kk-readable {
    (transparent unless current) so the current item does not shift its row. */
 .gd-nav { position: relative; z-index: 30; margin-top: 10px; border-top: 2.5px solid var(--gd-red); border-bottom: 2.5px solid var(--gd-red); }
 .gd-nav--band { background: var(--gd-red); }
-.gd-nav__row { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 10px 16px; flex-wrap: wrap; }
+/* #431: one line or the drawer, never a wrap. 1024-1279 scales type and
+   spacing linearly (12px/8px/4px at 1024 up to the 1280 values below). */
+.gd-nav__row { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 10px 16px; flex-wrap: nowrap; }
 .gd-nav__item { position: relative; }
 .gd-nav__link {
   display: inline-flex; align-items: center; gap: 5px; padding: 8px 18px; white-space: nowrap;
@@ -876,6 +886,13 @@ table, input, textarea, select, .kk-readable {
 .gd-nav__dd a i { font-style: normal; font-family: var(--gd-font-mono); font-weight: 400; font-size: 10.5px; opacity: .7; }
 .gd-nav__dd a:hover, .gd-nav__dd a:focus-visible { background: var(--gd-ink); color: #fff; outline: none; }
 .gd-nav__dd a:hover i, .gd-nav__dd a:focus-visible i { opacity: 1; color: #fff; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .gd-nav__row { gap: clamp(4px, calc(3.90625vw - 36px), 14px); padding-left: clamp(8px, calc(3.125vw - 24px), 16px); padding-right: clamp(8px, calc(3.125vw - 24px), 16px); }
+  .gd-nav__link { gap: 4px; padding-left: clamp(8px, calc(3.90625vw - 32px), 18px); padding-right: clamp(8px, calc(3.90625vw - 32px), 18px); }
+  .gd-nav__en, .gd-nav__ko { font-size: clamp(12px, calc(0.78125vw + 4px), 14px); }
+  .gd-nav__en { letter-spacing: -.03em; }
+  .gd-nav__badge { min-width: 16px; height: 16px; padding: 0 4px; font-size: 9.5px; line-height: 16px; }
+}
 
 /* Mobile drawer (below lg) */
 .gd-drawer__open, .gd-drawer__close {
@@ -917,7 +934,9 @@ table, input, textarea, select, .kk-readable {
 main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 1; }
 
 @media (max-width: 1023px) {
-  .gd-head__top { grid-template-columns: auto 1fr auto; padding: 10px 12px 8px; align-items: center; gap: 8px; }
+  /* Equal side columns keep the logo truly centred, so the Kkotti line
+     ellipsizes instead of pushing the logo under the top-right banner. */
+  .gd-head__top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding: 10px 12px 8px; align-items: center; gap: 8px; }
   .gd-head__logo { justify-self: center; }
   .gd-head__logo img { width: 112px; }
   .gd-head__search, .gd-nav { display: none; }
