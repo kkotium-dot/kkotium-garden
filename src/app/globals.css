@@ -801,7 +801,8 @@ table, input, textarea, select, .kk-readable {
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
   font-size: 14px; font-weight: 500; color: var(--gd-red);
 }
-.gd-head__search input::placeholder { color: var(--gd-red); opacity: .85; }
+/* D1 inputs beat the legacy global grey placeholder rule (::placeholder #999 !important). */
+.gd-head input::placeholder, .gd-drawer input::placeholder { color: var(--gd-red) !important; opacity: .85; }
 .gd-head__search:focus-within { border-bottom-width: 2px; padding-bottom: 5px; }
 .gd-head__tools { display: flex; align-items: center; gap: 6px; }
 /* Day/night switch (P4.1 #6): dashed hand-drawn pill (start-button loop)
@@ -1082,7 +1083,11 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
   display: block; width: 100%; transform: rotate(var(--r));
   filter: drop-shadow(.2cqw 0 0 #fff) drop-shadow(-.2cqw 0 0 #fff) drop-shadow(0 .2cqw 0 #fff) drop-shadow(0 -.2cqw 0 #fff) drop-shadow(.2cqw .4cqw .3cqw rgba(58,20,32,.3));
 }
-.gd-kkotti:hover img, .gd-kkotti:focus-visible img { filter: drop-shadow(0 0 .35cqw #FF4FA6) drop-shadow(0 0 1.1cqw #FF6FB8); }
+/* Hover/focus keeps the four white cut-out outlines and adds the glow. */
+.gd-kkotti:hover img, .gd-kkotti:focus-visible img {
+  filter: drop-shadow(.2cqw 0 0 #fff) drop-shadow(-.2cqw 0 0 #fff) drop-shadow(0 .2cqw 0 #fff) drop-shadow(0 -.2cqw 0 #fff)
+    drop-shadow(0 0 .35cqw #FF4FA6) drop-shadow(0 0 1.1cqw #FF6FB8);
+}
 .gd-kkotti:focus-visible { outline: none; }
 .gd-kkotti__bub {
   position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -.9cqw); white-space: nowrap;
@@ -1230,3 +1235,92 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
   .gd-prh span:nth-child(4), .gd-pr > span:nth-child(4) { display: none; }
   .gd-price { padding: 18px 16px 20px; }
 }
+
+/* ── P4 PageCare15: /products (garden care) body. Scoped to .gd-care, which
+   the page sets only outside the draft view. Inline styles are legacy, so the
+   overrides carry !important. Behaviour is untouched. ── */
+.gd-care { background: var(--gd-pink-mid) !important; }
+.gd-care__rule { height: 1px !important; background: var(--gd-ink) !important; border-radius: 0 !important; }
+.gd-care .gd-care__acts > div { border: 0 !important; background: transparent !important; border-radius: 0 !important; gap: 6px; }
+.gd-care .gd-care__acts a, .gd-care .gd-care__acts button {
+  height: 38px; padding: 0 18px !important; border-radius: 19px !important;
+  border: 1px solid var(--gd-ink) !important; background: transparent !important;
+  color: var(--gd-ink) !important; font-size: 13px !important; font-weight: 600 !important;
+}
+.gd-care .gd-care__acts > div > button { height: 32px; padding: 0 14px !important; }
+.gd-care .gd-care__acts > div > button[style*="246, 59, 40"],
+.gd-care .gd-care__acts > div > button[style*="#F63B28"] { background: var(--gd-ink) !important; color: var(--gd-blush) !important; }
+.gd-care .gd-care__acts .gd-care__btn--red { background: var(--gd-red) !important; border-color: var(--gd-red) !important; color: #fff !important; }
+.gd-care .gd-care__acts a:hover, .gd-care .gd-care__acts button:hover:not(:disabled) { background: var(--gd-ink) !important; border-color: var(--gd-ink) !important; color: var(--gd-blush) !important; }
+.gd-care .gd-care__acts svg { color: currentColor !important; }
+
+.gd-care .gd-care__tabs { background: transparent !important; border: 0 !important; border-radius: 0 !important; gap: 22px; }
+.gd-care .gd-care__tabs button {
+  background: transparent !important; color: var(--gd-ink) !important;
+  padding: 0 0 4px !important; font-size: 13.5px !important; font-weight: 500 !important;
+  border-bottom: 1px solid transparent; border-radius: 0;
+}
+.gd-care .gd-care__tabs button[aria-pressed="true"] { border-bottom-color: var(--gd-ink); font-weight: 600 !important; }
+.gd-care .gd-care__tabs button > span:first-child { display: none; }
+.gd-care .gd-care__tabs button > span:last-child {
+  background: none !important; color: var(--gd-ink) !important; padding: 0 !important;
+  font-family: var(--gd-font-mono); font-weight: 400 !important; font-size: 12px !important;
+}
+.gd-care .gd-care__tabs button[aria-pressed="true"] > span:last-child { color: var(--gd-red) !important; }
+.gd-care .gd-care__btn {
+  height: 32px; border-radius: 16px !important; border: 1px solid var(--gd-ink) !important;
+  background: transparent !important; color: var(--gd-ink) !important;
+}
+.gd-care .gd-care__btn[aria-pressed="true"] { background: var(--gd-ink) !important; color: var(--gd-blush) !important; }
+.gd-care .gd-care__search input {
+  height: 38px; border-radius: 19px !important; border: 1px solid var(--gd-ink) !important;
+  background: transparent !important; box-shadow: none !important;
+}
+.gd-care .gd-care__search input::placeholder { color: rgba(32,16,16,.6) !important; }
+.gd-care .gd-care__search svg { color: var(--gd-ink) !important; }
+
+.gd-care .gd-care__sheet { background: #fff !important; border: 1px solid var(--gd-ink) !important; border-radius: 0 !important; }
+.gd-care .gd-care__th { background: #fff !important; border-bottom: 1px solid var(--gd-ink) !important; height: 40px; }
+.gd-care .gd-care__th + div { display: none; }
+.gd-care .gd-care__th span {
+  color: var(--gd-ink) !important; font-family: var(--gd-font-mono);
+  font-size: 10.5px !important; font-weight: 500 !important; letter-spacing: .1em;
+}
+.gd-care .gd-care__tr { min-height: 62px; border-bottom: 1px solid var(--gd-ink); }
+.gd-care .gd-care__tr:hover { background: var(--gd-blush) !important; }
+.gd-care .gd-care__secwrap { border-bottom: 0 !important; }
+.gd-care .gd-care__secwrap > div:last-child { border-top: 0 !important; }
+.gd-care .gd-care__sec { background: var(--gd-blush) !important; border-bottom: 1px solid var(--gd-ink); }
+.gd-care .gd-care__sec > span:first-child { display: none; }
+.gd-care .gd-care__sec > span:nth-child(2) { color: var(--gd-ink) !important; font-weight: 600; }
+.gd-care .gd-care__sec > span:last-child {
+  background: none !important; color: var(--gd-red) !important;
+  font-family: var(--gd-font-mono); font-weight: 400 !important;
+}
+.gd-care .gd-care__foot { background: #fff !important; border-top: 0 !important; color: rgba(32,16,16,.66) !important; font-family: var(--gd-font-mono); }
+.gd-care input[type="checkbox"] { accent-color: var(--gd-ink); }
+.gd-care .gd-care__btn span { background: none !important; color: inherit !important; }
+.gd-care .gd-care__div { display: none; }
+.gd-care .gd-care__chips > div > span:first-child { color: rgba(32,16,16,.66) !important; font-family: var(--gd-font-mono); font-weight: 400 !important; }
+.gd-care .gd-care__chips button {
+  background: #fff !important; color: var(--gd-ink) !important; border: 1px dashed var(--gd-ink) !important;
+  font-family: var(--gd-font-mono); font-weight: 400 !important;
+}
+.gd-care .gd-care__chips button[aria-pressed="true"] { background: var(--gd-ink) !important; color: var(--gd-blush) !important; border-style: solid !important; }
+.gd-care .gd-care__tag .rounded-lg, .gd-care .gd-care__tag .rounded-full, .gd-care .gd-care__tag [class*="rounded"] {
+  background: #fff !important; color: var(--gd-ink) !important; border: 1px dashed var(--gd-ink) !important;
+  border-radius: 999px !important; font-family: var(--gd-font-mono); font-size: 11px !important; font-weight: 400 !important;
+  padding: 3px 10px !important;
+}
+.gd-care .gd-care__tag [style*="246, 59, 40"], .gd-care .gd-care__tag [style*="#F63B28"] { color: var(--gd-red) !important; border-color: var(--gd-red) !important; }
+.gd-care .gd-care__tag [class*="rounded"] [class*="rounded-full"] { display: none; }
+.gd-care .gd-care__tag > div > span {
+  background: #fff !important; color: var(--gd-ink) !important; border: 1px dashed var(--gd-ink) !important;
+  font-family: var(--gd-font-mono); font-size: 11px !important; font-weight: 400 !important; padding: 3px 10px !important;
+}
+.gd-care .gd-care__tag > div > span > span[style*="50%"] { display: none; }
+.gd-care .gd-care__acts { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 1023px) {
+  .gd-care .gd-care__acts a, .gd-care .gd-care__acts button { height: 32px; padding: 0 12px !important; font-size: 12px !important; }
+}
+.gd-care .gd-care__acts { flex-shrink: 1 !important; min-width: 0; row-gap: 8px; }

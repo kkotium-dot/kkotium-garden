@@ -2904,7 +2904,7 @@ function ProductsPageInner() {
     return (
       <div key={p.id} id={`product-row-${p.id}`}>
         <div
-          className="grid items-center gap-2 px-4 py-3 cursor-pointer group transition-colors"
+          className="gd-care__tr grid items-center gap-2 px-4 py-3 cursor-pointer group transition-colors"
           style={{
             gridTemplateColumns: COL,
             minWidth: TABLE_MIN_WIDTH,
@@ -2938,7 +2938,7 @@ function ProductsPageInner() {
               />
             </div>
           </div>
-          <div className="flex justify-center"><StatusDot product={p} /></div>
+          <div className="gd-care__tag flex justify-center"><StatusDot product={p} /></div>
           {/* #281 컴팩트: 패널 열림 시 공급사·배송·마진·판매가 열을 숨긴다.
               (숨긴 정보는 패널 안에 전부 있으므로 손실 0) */}
           {!compact && (
@@ -2951,7 +2951,7 @@ function ProductsPageInner() {
             </div>
           )}
           {/* H-3: shipping is Care-only (garden = unpublished, no shipping yet) */}
-          {!compact && !isGarden && <div className="flex justify-start"><ShippingBadge product={p} /></div>}
+          {!compact && !isGarden && <div className="gd-care__tag flex justify-start"><ShippingBadge product={p} /></div>}
           {!compact && <MarginCell hs={p._hs} source={p.source} supplierPrice={p.supplierPrice} />}
           {/* Inline-editable sale price cell — double-click to edit */}
           {!compact && (
@@ -3022,14 +3022,14 @@ function ProductsPageInner() {
             <button onClick={() => deleteProduct(p.id)} className="p-1.5 rounded-lg transition text-red-300 hover:text-red-500 hover:bg-red-50" title="삭제"><Trash2 size={13} /></button>
           </div>
         </div>
-        {!isLast && <div style={{ height: 1, background: '#F8DCE5', margin: '0 16px' }} />}
+        {!isLast && <div className="gd-care__div" style={{ height: 1, background: '#F8DCE5', margin: '0 16px' }} />}
       </div>
     );
   };
 
   const TableHeader = () => (
     <>
-      <div className="grid items-center gap-2 px-4"
+      <div className="gd-care__th grid items-center gap-2 px-4"
         style={{ gridTemplateColumns: COL, minWidth: TABLE_MIN_WIDTH, background: '#FFF0F5', borderBottom: '2px solid #FFB3CE', paddingTop: 10, paddingBottom: 10 }}>
         <input type="checkbox"
           checked={selected.size === filtered.length && filtered.length > 0}
@@ -3060,8 +3060,8 @@ function ProductsPageInner() {
   const StatusSectionsView = () => (
     <div>
       {statusSections.map(({ key, label, dot, items }) => (
-        <div key={key} style={{ borderBottom: '1.5px solid #F8DCE5' }}>
-          <div className="flex items-center gap-2 px-4 py-2.5" style={{ background: '#FFF8FA' }}>
+        <div key={key} className="gd-care__secwrap" style={{ borderBottom: '1.5px solid #F8DCE5' }}>
+          <div className="gd-care__sec flex items-center gap-2 px-4 py-2.5" style={{ background: '#FFF8FA' }}>
             <span className={`w-2 h-2 rounded-full ${dot} shrink-0`} />
             <span className="text-sm font-bold text-gray-800">{label}</span>
             <span className="text-xs px-1.5 py-0.5 rounded-lg font-bold" style={{ background: '#F8DCE5', color: '#F63B28' }}>{items.length}</span>
@@ -3121,7 +3121,7 @@ function ProductsPageInner() {
   );
 
   return (
-    <div className="flex h-full" style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
+    <div className={`flex h-full${isGarden ? '' : ' gd-care'}`} style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
       {/* R-3 (rev58 운영자 스크린샷) — 패널이 열리면 목록을 밀어내 순마진·판매가
           등 우측 컬럼이 패널 뒤로 가려지지 않게 한다(압축모드 대신 margin-right
           — 구현 단순 + 맥락 유지, #245). 패널 폭(min(720px,50vw))과 동일 값. */}
@@ -3131,7 +3131,7 @@ function ProductsPageInner() {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ position: 'relative', width: 52, height: 52, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div className="gd-dup-title" style={{ position: 'relative', width: 52, height: 52, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width="52" height="52" viewBox="0 0 52 52" fill="none" style={{ position: 'absolute', top: 0, left: 0 }}>
                   {([0,60,120,180,240,300] as number[]).map((deg, i) => {
                     const r = deg * Math.PI / 180; const cx = 26 + Math.cos(r) * 11.4; const cy = 26 + Math.sin(r) * 11.4;
@@ -3147,7 +3147,7 @@ function ProductsPageInner() {
               </div>
               <h1 className="font-display gd-dup-title" style={{ fontSize: 22, fontWeight: 900, color: '#1A1A1A', margin: 0 }}>{pageTitle}</h1>
             </div>
-            <div className="flex items-center gap-2" style={{ flexShrink: 0 }}>
+            <div className="flex items-center gap-2 gd-care__acts" style={{ flexShrink: 0 }}>
               {/* View mode toggle */}
               <div className="flex rounded-xl overflow-hidden" style={{ border: '1.5px solid #F8DCE5', background: '#fff' }}>
                 <button onClick={() => setViewMode('list')}
@@ -3228,7 +3228,7 @@ function ProductsPageInner() {
                   {/* 연동 진입점 (#245 Phase 3, 작업 F 재이식) — 구 /products/link
                       라우트를 헤더 버튼→모달로 흡수(#256 단일 목록·별도 화면 폐기). */}
                   <button onClick={() => setShowImportModal(true)} title="네이버 스토어에서 상품 가져오기 (연동)"
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition"
+                    className="gd-care__btn--red flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition"
                     style={{ border: '1.5px solid #bfdbfe', background: '#EFF6FF', color: '#1d4ed8' }}>
                     <Link2 size={13} /> 네이버 상품 가져오기
                   </button>
@@ -3236,7 +3236,7 @@ function ProductsPageInner() {
               )}
             </div>
           </div>
-          <div style={{ height: 2.5, background: '#FFB3CE', borderRadius: 99, margin: '8px 0 6px' }} />
+          <div className="gd-care__rule" style={{ height: 2.5, background: '#FFB3CE', borderRadius: 99, margin: '8px 0 6px' }} />
           <p style={{ fontSize: 12, color: '#888', margin: 0 }}>전체 {raw.length}개 · 표시 {filtered.length}개</p>
           {/* 검수 안내 큐 (#307, 2026-07-23) — 미발행 상품은 "발행하러 가기"로
               재촉하지 않는다. 준비도 체크섬 통과 ≠ 발행 승인. 씨앗심기 검수
@@ -3302,9 +3302,9 @@ function ProductsPageInner() {
               </div>
             ) : (
               <>
-                <div className="flex rounded-xl overflow-x-auto lg:overflow-hidden" style={{ background: '#fff', border: '1.5px solid #F8DCE5' }}>
+                <div className="gd-care__tabs flex rounded-xl overflow-x-auto lg:overflow-hidden" style={{ background: '#fff', border: '1.5px solid #F8DCE5' }}>
                   {PRIMARY_TAB_KEYS.map(k => (
-                    <button key={k} onClick={() => { setTab(k); setSelected(new Set()); }}
+                    <button key={k} onClick={() => { setTab(k); setSelected(new Set()); }} aria-pressed={tab === k}
                       className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap"
                       style={{ background: tab === k ? '#F63B28' : 'transparent', color: tab === k ? '#fff' : '#6B6B6B' }}>
                       {tab === k
@@ -3324,8 +3324,8 @@ function ProductsPageInner() {
                     대기/품절/마진 낮음/동기화 필요)를 여기 수렴 (#256 밀도 완화).
                     작성중(정원 창고)은 사이드바 "꿀통 창고" 진입점 소관이라 여기선 제외. */}
                 <div className="relative">
-                  <button type="button" onClick={() => setShowMoreFilters(v => !v)}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap"
+                  <button type="button" onClick={() => setShowMoreFilters(v => !v)} aria-pressed={MORE_TAB_KEYS.includes(tab)}
+                    className="gd-care__btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap"
                     style={{
                       background: MORE_TAB_KEYS.includes(tab) ? '#F63B28' : '#fff',
                       color: MORE_TAB_KEYS.includes(tab) ? '#fff' : '#6B6B6B',
@@ -3370,7 +3370,7 @@ function ProductsPageInner() {
           </div>
 
           {/* Phase 2-MOBILE-3 M3: full-width on mobile, fixed cap on desktop. */}
-          <div className="relative w-full lg:min-w-[180px] lg:max-w-xs">
+          <div className="gd-care__search relative w-full lg:min-w-[180px] lg:max-w-xs">
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#D4B0BC' }} />
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="상품명, 상품코드(SKU) 검색"
               className="w-full pl-8 pr-4 py-2 text-sm rounded-xl transition"
@@ -3380,8 +3380,8 @@ function ProductsPageInner() {
             />
           </div>
 
-          <button onClick={() => setShowUploadReady(v => !v)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+          <button onClick={() => setShowUploadReady(v => !v)} aria-pressed={showUploadReady}
+            className="gd-care__btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
             style={{
               background: showUploadReady ? '#F63B28' : '#fff',
               color: showUploadReady ? '#fff' : '#6B6B6B',
@@ -3392,7 +3392,7 @@ function ProductsPageInner() {
 
           {/* C2: store status / supplier status chips (selling view only). */}
           {!isGarden && (
-            <div className="w-full flex flex-col gap-1.5">
+            <div className="gd-care__chips w-full flex flex-col gap-1.5">
               {([
                 ['스토어 상태', NAVER_CHIPS.map(c => ({ key: c.key, label: c.label, count: chipCounts.naver[c.key] })), naverChip, (k: string) => setNaverChip(k as NaverChip)],
                 ['공급처 상태', SUPPLIER_CHIPS.map(c => ({ key: c.key, label: c.label, count: chipCounts.supplier[c.key] })), supplierChip, (k: string) => setSupplierChip(k as SupplierChip)],
@@ -3400,7 +3400,7 @@ function ProductsPageInner() {
                 <div key={rowLabel} className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-[11px] font-bold w-16 shrink-0" style={{ color: '#B0A0A8' }}>{rowLabel}</span>
                   {items.map(it => (
-                    <button key={it.key} type="button" onClick={() => { onPick(it.key); setSelected(new Set()); }}
+                    <button key={it.key} type="button" onClick={() => { onPick(it.key); setSelected(new Set()); }} aria-pressed={active === it.key}
                       className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap"
                       style={{
                         background: active === it.key ? '#F63B28' : '#fff',
@@ -3447,7 +3447,7 @@ function ProductsPageInner() {
         {/* Phase 2-MOBILE-1c: desktop table (lg+) — unchanged behaviour.
             #222: readable (Pretendard) font on the data grid (table container
             anchor, so the page title above keeps its own font role). */}
-        <div className="hidden lg:block kk-readable" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 18, overflow: 'hidden' }}>
+        <div className="gd-care__sheet hidden lg:block kk-readable" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 18, overflow: 'hidden' }}>
           {/* #275 — 컬럼이 안 들어가면 조용히 붕괴시키지 말고 가로 스크롤로 넘긴다.
               헤더와 행이 같은 스크롤 컨테이너 안에 있어야 스크롤 시 정렬이 유지된다. */}
           <div style={{ overflowX: 'auto' }}>
@@ -3474,7 +3474,7 @@ function ProductsPageInner() {
           </div>
 
           {filtered.length > 0 && (
-            <div className="px-4 py-2.5 flex items-center justify-between text-xs"
+            <div className="gd-care__foot px-4 py-2.5 flex items-center justify-between text-xs"
               style={{ borderTop: '1px solid #F8DCE5', background: '#FFF8FA', color: '#B0A0A8' }}>
               <span>{filtered.length}개 표시</span>
               <ExcelExportButton mode="filter" filters={{ status: undefined }} buttonText="전체 엑셀 다운로드"

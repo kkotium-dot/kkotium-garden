@@ -565,7 +565,7 @@ function OrdersInner() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <ShoppingCart size={20} style={{ color: '#F63B28' }} />
+          <ShoppingCart className="gd-dup-title" size={20} style={{ color: '#F63B28' }} />
           <div>
             <h1 className="gd-dup-title" style={{ fontSize: 19, fontWeight: 900, color: '#1A1A1A', margin: 0 }}>주문 관리</h1>
             <p style={{ fontSize: 11, color: '#B0A0A8', margin: 0 }}>네이버 스마트스토어</p>

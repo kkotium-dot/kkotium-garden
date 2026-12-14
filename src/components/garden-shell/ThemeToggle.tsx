@@ -28,7 +28,7 @@ function Sun() {
 function Moon() {
   return (
     <svg className="gd-theme__moon" viewBox="0 0 28 28" width="16" height="16" aria-hidden="true">
-      <g fill="none" stroke="#F06BAA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <g fill="none" stroke="var(--gd-pink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M18.6 4.4A9.6 9.6 0 1 0 23.6 19 7.6 7.6 0 0 1 18.6 4.4z" />
       </g>
     </svg>

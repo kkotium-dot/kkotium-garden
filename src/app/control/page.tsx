@@ -17,7 +17,7 @@ export default function ControlPage() {
       {/* Page header */}
       <div style={{ marginBottom: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 12, background: '#FEF0F3' }}>
+          <div className="gd-dup-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 12, background: '#FEF0F3' }}>
             <Workflow size={22} strokeWidth={2.2} style={{ color: '#F63B28' }} />
           </div>
           <div>
