@@ -801,7 +801,8 @@ table, input, textarea, select, .kk-readable {
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
   font-size: 14px; font-weight: 500; color: var(--gd-red);
 }
-.gd-head__search input::placeholder { color: var(--gd-red); opacity: .85; }
+/* D1 inputs beat the legacy global grey placeholder rule (::placeholder #999 !important). */
+.gd-head input::placeholder, .gd-drawer input::placeholder { color: var(--gd-red) !important; opacity: .85; }
 .gd-head__search:focus-within { border-bottom-width: 2px; padding-bottom: 5px; }
 .gd-head__tools { display: flex; align-items: center; gap: 6px; }
 /* Day/night switch (P4.1 #6): dashed hand-drawn pill (start-button loop)
@@ -1082,7 +1083,11 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
   display: block; width: 100%; transform: rotate(var(--r));
   filter: drop-shadow(.2cqw 0 0 #fff) drop-shadow(-.2cqw 0 0 #fff) drop-shadow(0 .2cqw 0 #fff) drop-shadow(0 -.2cqw 0 #fff) drop-shadow(.2cqw .4cqw .3cqw rgba(58,20,32,.3));
 }
-.gd-kkotti:hover img, .gd-kkotti:focus-visible img { filter: drop-shadow(0 0 .35cqw #FF4FA6) drop-shadow(0 0 1.1cqw #FF6FB8); }
+/* Hover/focus keeps the four white cut-out outlines and adds the glow. */
+.gd-kkotti:hover img, .gd-kkotti:focus-visible img {
+  filter: drop-shadow(.2cqw 0 0 #fff) drop-shadow(-.2cqw 0 0 #fff) drop-shadow(0 .2cqw 0 #fff) drop-shadow(0 -.2cqw 0 #fff)
+    drop-shadow(0 0 .35cqw #FF4FA6) drop-shadow(0 0 1.1cqw #FF6FB8);
+}
 .gd-kkotti:focus-visible { outline: none; }
 .gd-kkotti__bub {
   position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -.9cqw); white-space: nowrap;
