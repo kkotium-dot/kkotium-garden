@@ -1319,3 +1319,8 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
   font-family: var(--gd-font-mono); font-size: 11px !important; font-weight: 400 !important; padding: 3px 10px !important;
 }
 .gd-care .gd-care__tag > div > span > span[style*="50%"] { display: none; }
+.gd-care .gd-care__acts { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 1023px) {
+  .gd-care .gd-care__acts a, .gd-care .gd-care__acts button { height: 32px; padding: 0 12px !important; font-size: 12px !important; }
+}
+.gd-care .gd-care__acts { flex-shrink: 1 !important; min-width: 0; row-gap: 8px; }
