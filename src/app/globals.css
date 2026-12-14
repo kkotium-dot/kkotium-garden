@@ -986,7 +986,7 @@ table, input, textarea, select, .kk-readable {
   background-image: url('/garden/d1/paper_pink_strip.webp');
   background-image: image-set(url('/garden/d1/paper_pink_strip.webp') 1x, url('/garden/d1/paper_pink_strip@2x.webp') 2x);
   background-position: center; background-size: cover; padding: 24px 32px 26px; display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; color: var(--gd-ink); }
-.gd-title__pills { display: inline-flex; gap: 6px; align-items: center; }
+.gd-title__pills { display: inline-flex; gap: 14px; align-items: center; padding-left: 4px; }
 /* P4.1: path pills = the start button's one-stroke loop (zone filled ink,
    screen ink line). */
 .gd-pill {
@@ -994,10 +994,13 @@ table, input, textarea, select, .kk-readable {
   font: 500 11px/1 var(--gd-font-mono); letter-spacing: .04em; color: var(--gd-ink); white-space: nowrap;
 }
 .gd-pill > span { position: relative; }
-.gd-pill__loop { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.gd-pill__loop path { fill: none; stroke: var(--gd-ink); stroke-width: 1; }
+/* P4.6 #2: open hand loop 3-4px outside the pill, stroke 1.5; the filled
+   pill's ink face sits 2-3px off register from the line. */
+.gd-pill__loop { position: absolute; inset: -4px -4px -3px -4px; width: calc(100% + 8px); height: calc(100% + 7px); overflow: visible; }
+.gd-pill__loop path { fill: none; stroke: var(--gd-ink); stroke-width: 1.5; stroke-linecap: round; }
+.gd-pill__face { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: translate(2.5px, 2px); }
+.gd-pill__face path { fill: var(--gd-ink); }
 .gd-pill--fill { color: #fff; letter-spacing: .12em; }
-.gd-pill--fill .gd-pill__loop path { fill: var(--gd-ink); }
 .gd-title__hand { font-size: 40px; line-height: 1; margin-top: 8px; -webkit-text-stroke: .15pt currentColor; }
 .gd-title__ko { margin: 2px 0 0; font-family: 'Pretendard', -apple-system, sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
 /* Compact strip for full-screen workspaces (studio, sow, edit): about 64px. */

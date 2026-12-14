@@ -7,7 +7,7 @@
 
 import { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { START_PATH } from './hand-paths';
+import { PILL_FACE, PILL_LOOP } from './hand-paths';
 import { isCompactTitleRoute, isDashboardRoute, pageTitleFor } from './nav-model';
 
 // Pages restyled in Phase 4 (grows one page at a time).
@@ -19,18 +19,27 @@ function KoTitle({ text, pathname }: { text: string; pathname: string }) {
     : <p className="gd-title__ko">{text}</p>;
 }
 
-function Loop() {
+// P4.6 #2: open one-stroke loop around the pill; the filled pill adds an ink
+// face set a little off register from the stroke.
+function Loop({ fill = false }: { fill?: boolean }) {
   return (
-    <svg className="gd-pill__loop" viewBox="0 0 320 88" preserveAspectRatio="none" aria-hidden="true">
-      <path d={START_PATH} vectorEffect="non-scaling-stroke" />
-    </svg>
+    <>
+      {fill && (
+        <svg className="gd-pill__face" viewBox="0 0 320 88" preserveAspectRatio="none" aria-hidden="true">
+          <path d={PILL_FACE} />
+        </svg>
+      )}
+      <svg className="gd-pill__loop" viewBox="0 0 320 88" preserveAspectRatio="none" aria-hidden="true">
+        <path d={PILL_LOOP} vectorEffect="non-scaling-stroke" />
+      </svg>
+    </>
   );
 }
 
 function Pills({ zone, screen }: { zone: string; screen: string }) {
   return (
     <span className="gd-title__pills">
-      <span className="gd-pill gd-pill--fill"><Loop /><span>{zone}</span></span>
+      <span className="gd-pill gd-pill--fill"><Loop fill /><span>{zone}</span></span>
       <span className="gd-pill"><Loop /><span>{screen}</span></span>
     </span>
   );
