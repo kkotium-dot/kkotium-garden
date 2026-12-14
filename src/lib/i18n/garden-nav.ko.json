@@ -1,5 +1,5 @@
 {
-  "$schema": "Garden nav labels — function-first primary (ko), metaphor secondary (sub). Single source of truth: src/components/layout/Sidebar.tsx renders directly from this file (no hardcoded NAV). 2026-07-09 ADHD-IA-REAUDIT (#233): 기능 우선 라벨(은유 괄호/보조)·상위 그룹 6·각 ≤5·유사 기능 병합(상품 만들기/공급사 관리/설정=children 하위탭). 라우트 100% 보존(리네임 0·리다이렉트 불요). New shell components import from here; do not inline Korean strings (rule #35). D1 Phase 2 (2026-12-13): top menu = 8 units. A section with navEn is one unit (label = navKo or label, dropdown = its items); otherwise each item with navEn is a unit (dropdown = its children). navEn = lowercase Plex Mono label.",
+  "$schema": "Garden nav labels — function-first primary (ko), metaphor secondary (sub). Single source of truth: src/components/layout/Sidebar.tsx renders directly from this file (no hardcoded NAV). 2026-07-09 ADHD-IA-REAUDIT (#233): 기능 우선 라벨(은유 괄호/보조)·상위 그룹 6·각 ≤5·유사 기능 병합(상품 만들기/공급사 관리/설정=children 하위탭). 라우트 100% 보존(리네임 0·리다이렉트 불요). New shell components import from here; do not inline Korean strings (rule #35). D1 Phase 2 (2026-12-13): top menu = 8 units. A section with navEn is one unit (label = navKo or label, dropdown = its items); otherwise each item with navEn is a unit (dropdown = its children). navEn = lowercase Plex Mono label. P3.1 (2026-12-14): pageTitles = title-zone names for non-menu routes.",
   "brand": {
     "primary": "KKOTIUM",
     "secondary": "GARDEN"
@@ -276,6 +276,64 @@
     "journal": {
       "ko": "가든 일지",
       "en": "Journal"
+    }
+  },
+  "pageTitles": {
+    "$note": "D1 P3.1: title-zone names for routes that are not menu entries (zone = section key, en = screen pill, ko = Korean title). Menu routes take their names from sections above.",
+    "/products/price-review": {
+      "zone": "products",
+      "en": "Price Review",
+      "ko": "가격 다시 보기"
+    },
+    "/products/out-of-stock": {
+      "zone": "products",
+      "en": "Disposition",
+      "ko": "처분 결정 대기함"
+    },
+    "/products/reactivation": {
+      "zone": "products",
+      "en": "Revival",
+      "ko": "좀비 부활소"
+    },
+    "/products/sourced": {
+      "zone": "products",
+      "en": "Sourced",
+      "ko": "소싱 상품 관리"
+    },
+    "/products/upload": {
+      "zone": "products",
+      "en": "CSV Upload",
+      "ko": "CSV 일괄 업로드"
+    },
+    "/upload": {
+      "zone": "products",
+      "en": "Upload",
+      "ko": "상품 업로드"
+    },
+    "/naver-seo": {
+      "zone": "products",
+      "en": "Search Trainer",
+      "ko": "검색 조련사"
+    },
+    "/settings/platforms": {
+      "zone": "supplier",
+      "en": "Platforms",
+      "ko": "거래처 명단"
+    },
+    "/settings/store": {
+      "zone": "settings",
+      "en": "Store",
+      "ko": "스토어 기본 설정"
+    },
+    "/admin/automation": {
+      "zone": "home",
+      "en": "Automation",
+      "ko": "자동화 관제"
+    },
+    "/workflow": {
+      "zone": "home",
+      "en": "Workflow",
+      "ko": "작업 흐름"
     }
   }
 }

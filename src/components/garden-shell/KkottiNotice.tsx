@@ -3,10 +3,12 @@
 // - Icon: red line envelope with a solid red flower on its top-right corner.
 // - One red hand-written line that follows the app state (top priority only).
 // - Mac banner slides in top-right on a new state, hides after ~6s.
-// - Clicking the icon lists recent Kkotti notices (read state in
-//   localStorage only) and the app notifications that used to sit behind the
-//   bell (NotificationCenter, same /api/notifications endpoints: poll every
-//   30s, click = mark read, mark all read).
+// - Clicking the icon opens one Mac window list (P3.1): Kkotti's own notices
+//   (read state in localStorage) and the app notifications that used to sit
+//   behind the bell (same /api/notifications endpoints: poll every 30s, row
+//   click = mark read + go to its screen, mark all read). Unread count sits on
+//   the red flower of the envelope; the flower pulses and the envelope wiggles
+//   when the count goes up (the bell's old effect).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -25,6 +27,7 @@ interface ServerNotification {
   message: string;
   time: string;
   read: boolean;
+  href?: string;
 }
 
 interface RecentNotice {
@@ -37,6 +40,7 @@ interface RecentNotice {
 const L = strings.kkotti;
 const N = strings.kkotti.notices;
 const POLL_MS = 30_000;
+const LIST_PREVIEW = 6;
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -72,15 +76,16 @@ function relTime(at: number): string {
   return L.daysAgo.replace('{n}', String(Math.round(hr / 24)));
 }
 
-export function KkottiIcon({ size = 34 }: { size?: number }) {
+export function KkottiIcon({ size = 34, count = 0 }: { size?: number; count?: number }) {
+  const label = count > 9 ? '9+' : String(count);
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false" overflow="visible">
       <g fill="none" stroke="var(--gd-red)" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
         <rect x="3" y="12" width="28" height="20" />
         <path d="M3 12l14 11 14-11" />
         <path d="M3 32l10-9M31 32l-10-9" />
       </g>
-      <g fill="var(--gd-red)">
+      <g fill="var(--gd-red)" className={count > 0 ? 'gd-kk__flower is-on' : 'gd-kk__flower'}>
         <circle cx="32" cy="5.2" r="3.2" />
         <circle cx="36.6" cy="8.6" r="3.2" />
         <circle cx="34.9" cy="14" r="3.2" />
@@ -88,6 +93,11 @@ export function KkottiIcon({ size = 34 }: { size?: number }) {
         <circle cx="27.4" cy="8.6" r="3.2" />
         <circle cx="32" cy="10" r="3.4" />
       </g>
+      {count > 0 && (
+        <text x="32" y="13.6" textAnchor="middle" fill="#fff" fontFamily="IBM Plex Mono, monospace" fontWeight="700" fontSize={label.length > 1 ? 8.4 : 10.5}>
+          {label}
+        </text>
+      )}
     </svg>
   );
 }
@@ -99,6 +109,9 @@ export default function KkottiNotice({ compact = false }: { compact?: boolean })
   const [recent, setRecent] = useState<RecentNotice[]>([]);
   const [server, setServer] = useState<ServerNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  const [showAll, setShowAll] = useState(false);
+  const [wiggle, setWiggle] = useState(false);
+  const lastUnread = useRef(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -147,6 +160,17 @@ export default function KkottiNotice({ compact = false }: { compact?: boolean })
     }
   };
 
+  // Count went up -> the envelope wiggles once (the bell's old cue).
+  useEffect(() => {
+    if (unread > lastUnread.current) {
+      setWiggle(true);
+      const t = setTimeout(() => setWiggle(false), 900);
+      lastUnread.current = unread;
+      return () => clearTimeout(t);
+    }
+    lastUnread.current = unread;
+  }, [unread]);
+
   // New state -> banner once per id.
   useEffect(() => {
     if (!status.ready || status.level === 'quiet') return;
@@ -185,14 +209,13 @@ export default function KkottiNotice({ compact = false }: { compact?: boolean })
     <div ref={wrapRef} className="gd-kk">
       <button
         type="button"
-        className="gd-kk__icon"
+        className={`gd-kk__icon${wiggle ? ' is-wiggle' : ''}`}
         aria-label={unread > 0 ? `${L.iconAria} · ${N.unread.replace('{n}', String(unread))}` : L.iconAria}
         aria-expanded={listOpen}
         aria-haspopup="dialog"
         onClick={() => setListOpen((v) => !v)}
       >
-        <KkottiIcon />
-        {unread > 0 && <span className="gd-kk__dot" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
+        <KkottiIcon count={unread} />
       </button>
       {!compact && (
         <span className="gd-kk__line gd-hw" aria-live="polite">
@@ -207,41 +230,48 @@ export default function KkottiNotice({ compact = false }: { compact?: boolean })
             <span className="gd-win__title">{L.listTitle}</span>
           </div>
           <div className="gd-kk__sec">
-            <span className="gd-eyebrow">{N.server}</span>
             <span className="gd-kk__meta">{unread > 0 ? N.unread.replace('{n}', String(unread)) : N.allRead}</span>
             {unread > 0 && <button type="button" className="gd-kk__all" onClick={markAll}>{N.markAll}</button>}
           </div>
-          {server.length === 0 ? (
+          {recent.length + server.length === 0 ? (
             <p className="gd-kk__empty">{N.serverEmpty}</p>
           ) : (
             <ul className="gd-kk__items">
-              {server.map((n) => (
-                <li key={n.id} className={`gd-win__row${n.read ? '' : ' is-unread'}`}>
-                  <button type="button" className="gd-kk__srv" onClick={() => { if (!n.read) markRead(n.id); }}>
-                    <b>{n.title}</b>
-                    <span>{n.message}</span>
-                    <span className="gd-mono">{n.time}</span>
-                  </button>
-                </li>
-              ))}
+              {[
+                ...recent.map((n) => {
+                  const live = status.ready && status.level !== 'quiet' && n.id === status.id;
+                  return (
+                    <li key={`k-${n.id}-${n.at}`} className={`gd-win__row${live ? ' is-unread' : ' is-read'}`}>
+                      <Link href={L.levels[n.level].href} className="gd-kk__row" onClick={() => setListOpen(false)}>
+                        <b>{koLine(n.level, n.count)}</b>
+                        <span className="gd-mono">{relTime(n.at)}</span>
+                      </Link>
+                    </li>
+                  );
+                }),
+                ...server.map((n) => (
+                  <li key={`s-${n.id}`} className={`gd-win__row${n.read ? ' is-read' : ' is-unread'}`}>
+                    <Link
+                      href={n.href || '#'}
+                      className="gd-kk__row"
+                      onClick={(e) => {
+                        if (!n.read) markRead(n.id);
+                        if (!n.href) e.preventDefault();
+                        else setListOpen(false);
+                      }}
+                    >
+                      <b>{n.title}</b>
+                      <span className="gd-mono">{n.time}</span>
+                    </Link>
+                  </li>
+                )),
+              ].slice(0, showAll ? undefined : LIST_PREVIEW)}
             </ul>
           )}
-          <div className="gd-kk__sec">
-            <span className="gd-eyebrow">{N.kkotti}</span>
-          </div>
-          {recent.length === 0 ? (
-            <p className="gd-kk__empty">{L.listEmpty}</p>
-          ) : (
-            <ul className="gd-kk__items">
-              {recent.map((n) => (
-                <li key={n.id + n.at} className="gd-win__row">
-                  <Link href={L.levels[n.level].href} onClick={() => setListOpen(false)}>
-                    <b>{koLine(n.level, n.count)}</b>
-                    <span className="gd-mono">{relTime(n.at)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          {recent.length + server.length > LIST_PREVIEW && (
+            <button type="button" className="gd-kk__more" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+              {showAll ? N.showLess : N.showAll}
+            </button>
           )}
         </div>
       )}

@@ -97,34 +97,45 @@ interface Match {
 /** Best match for the current route: exact (incl. tab) beats longest prefix. */
 function bestMatch(pathname: string, tabQuery: string | null): Match | null {
   let best: Match | null = null;
-  const consider = (unit: TopUnit, link: NavLink, sub?: string) => {
+  // A child shares its parent's href (e.g. /crawl): the child is the screen
+  // name, so it wins an exact tie (+0.5).
+  const consider = (unit: TopUnit, link: NavLink, sub: string | undefined, child: boolean) => {
     const p = pathOf(link.href);
     let score = -1;
-    if (isHrefActive(link.href, pathname, tabQuery)) score = 10_000 + p.length;
-    else if (p !== '/' && pathname.startsWith(`${p}/`)) score = p.length;
+    if (isHrefActive(link.href, pathname, tabQuery)) score = 10_000 + p.length + (child ? 0.5 : 0);
+    // Prefix matches use plain paths only: a tab link (/products?tab=draft)
+    // must not claim every /products/... page.
+    else if (p !== '/' && link.href === p && pathname.startsWith(`${p}/`)) score = p.length;
     if (score > (best?.score ?? -1)) best = { unit, link, sub, score };
   };
   for (const section of gardenNav.sections) {
     for (const item of section.items) {
       const unit = TOP_UNITS.find((u) => u.key === (section.navEn ? section.key : item.key));
       if (!unit) continue;
-      consider(unit, { key: item.key, href: item.href, ko: item.ko, en: item.en }, item.sub);
-      for (const c of item.children ?? []) consider(unit, { key: c.key, href: c.href, ko: c.ko, en: c.en }, item.sub);
+      consider(unit, { key: item.key, href: item.href, ko: item.ko, en: item.en }, item.sub, false);
+      for (const c of item.children ?? []) consider(unit, { key: c.key, href: c.href, ko: c.ko, en: c.en }, item.sub, true);
     }
   }
   return best;
 }
 
 export function activeUnitKey(pathname: string, tabQuery: string | null): string | null {
-  return bestMatch(pathname, tabQuery)?.unit.key ?? null;
+  const m = bestMatch(pathname, tabQuery);
+  if (m) return m.unit.key;
+  // Non-menu page: light its zone's unit when that zone is a single unit.
+  const zone = gardenNav.pageTitles[pathname]?.zone;
+  const units = zone ? TOP_UNITS.filter((u) => u.sectionKey === zone) : [];
+  return units.length === 1 ? units[0].key : null;
 }
 
 export interface PageTitle {
-  crumb: string;
+  /** Zone pill: section key in capitals, e.g. PRODUCTS. */
+  zone: string;
+  /** Screen pill: the screen's English name, e.g. Crawl. */
+  screen: string;
   ko: string;
   /** Lowercase Latin only — safe for the hand font (letters and ! . : ?). */
   hand: string;
-  sub?: string;
 }
 
 export function handSafe(text: string): string {
@@ -132,14 +143,17 @@ export function handSafe(text: string): string {
 }
 
 export function pageTitleFor(pathname: string, tabQuery: string | null): PageTitle | null {
+  const extra = gardenNav.pageTitles[pathname];
+  if (extra) {
+    return { zone: extra.zone.toUpperCase(), screen: extra.en, ko: extra.ko, hand: handSafe(extra.en) };
+  }
   const m = bestMatch(pathname, tabQuery);
   if (!m) return null;
-  const trail = m.unit.ko === m.link.ko ? [m.link.ko] : [m.unit.ko, m.link.ko];
   return {
-    crumb: [m.unit.sectionKey.toUpperCase(), ...trail].join(' / '),
+    zone: m.unit.sectionKey.toUpperCase(),
+    screen: m.link.en,
     ko: m.link.ko,
     hand: handSafe(m.link.en),
-    sub: m.sub,
   };
 }
 

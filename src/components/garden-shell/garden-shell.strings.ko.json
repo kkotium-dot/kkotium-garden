@@ -49,12 +49,12 @@
       }
     },
     "notices": {
-      "kkotti": "꼬띠가 본 정원",
-      "server": "받은 알림",
       "serverEmpty": "알림이 없습니다",
       "unread": "읽지 않은 알림 {n}개",
       "allRead": "모든 알림 확인됨",
-      "markAll": "전체 읽음"
+      "markAll": "전체 읽음",
+      "showAll": "모든 알림 보기",
+      "showLess": "접기"
     }
   }
 }
