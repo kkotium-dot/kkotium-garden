@@ -159,7 +159,7 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
 
   return (
     <div className={`kk-login${night ? ' is-night' : ''}${shake ? ' is-wrong' : ''}`}>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
       {STARS.map(([x, y, s], i) => (
         <svg key={i} className="kk-login__star" viewBox="0 0 10 10" width={s} height={s} style={{ left: `${x}%`, top: `${y}%` }} aria-hidden="true">
           <path d={STAR} />
