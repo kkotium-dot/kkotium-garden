@@ -8,7 +8,7 @@
 //   drawer    : the old quick actions and dedicated page links
 // No new judgement, no write.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { useDashboardStats } from '@/lib/hooks/useDashboardData';
@@ -137,13 +137,17 @@ function Ledger() {
     },
     { key: 'oos', ...K.oos, value: isLoading ? empty : `${oos}${kpiStrings.unit.count}`, down: false },
   ];
+  // P4.4 #7: the six Main15 status lines from summary.gardenLedger. null = that
+  // count failed to load and shows the empty mark instead of a zero.
   const R = D.ledger.rows;
-  const rows = [
-    { key: 'sourcing', label: R.sourcing, n: stats?.sourcingCount ?? 0, href: '/crawl' },
-    { key: 'draft', label: R.draft, n: stats?.draftProducts ?? 0, href: '/products' },
-    { key: 'active', label: R.active, n: stats?.activeProducts ?? 0, href: '/products' },
-    { key: 'zombie', label: R.zombie, n: stats?.zombieCount ?? 0, href: '/products/reactivation' },
-    { key: 'oos', label: R.oos, n: oos, href: '/products/out-of-stock' },
+  const GL = stats?.gardenLedger;
+  const rows: { key: string; label: string; n: number | null | undefined; href: string }[] = [
+    { key: 'supplierOut', label: R.supplierOut, n: GL?.supplierOut, href: '/products/out-of-stock' },
+    { key: 'saleEnded', label: R.saleEnded, n: GL?.saleEnded, href: '/products/out-of-stock' },
+    { key: 'closedSource', label: R.closedSource, n: GL?.closedSource, href: '/products/out-of-stock' },
+    { key: 'optionPartial', label: R.optionPartial, n: GL?.optionPartial, href: '/products/out-of-stock' },
+    { key: 'backupSupplier', label: R.backupSupplier, n: GL?.backupSupplier, href: '/products' },
+    { key: 'tidySuggest', label: R.tidySuggest, n: GL?.tidySuggest, href: '/crawl' },
   ];
 
   return (
@@ -165,7 +169,7 @@ function Ledger() {
             {rows.map((r) => (
               <Link key={r.key} href={r.href} className="gd-lr">
                 <span>{r.label}</span>
-                <span className="gd-mono">{r.n.toLocaleString('ko-KR')}</span>
+                <span className="gd-mono">{typeof r.n === 'number' ? r.n.toLocaleString('ko-KR') : empty}</span>
               </Link>
             ))}
           </div>
@@ -249,6 +253,24 @@ function Folder({ n, red, id }: { n?: number; red: boolean; id: string }) {
 function Drawers() {
   const { data: stats } = useDashboardStats({ period: 'all' });
   const [tab, setTab] = useState<'quick' | 'pages'>('quick');
+  // Mac folder rule (P4.4 #5): first click selects (red name tag, darker
+  // folder), second click opens. Keyboard Enter opens at once. Esc or a click
+  // outside clears the selection.
+  const [sel, setSel] = useState<string | null>(null);
+  const foldsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sel) return;
+    const onDown = (e: PointerEvent) => {
+      if (!foldsRef.current?.contains(e.target as Node)) setSel(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(null); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [sel]);
   const W = D.drawer;
   const counts: Record<string, number | undefined> = {
     orders: stats ? stats.ordersToShip ?? 0 : undefined,
@@ -269,18 +291,27 @@ function Drawers() {
             role="tab"
             aria-selected={tab === k}
             className={tab === k ? 'is-on' : ''}
-            onClick={() => setTab(k)}
+            onClick={() => { setTab(k); setSel(null); }}
           >
             {W.tabs[k]} {(k === 'quick' ? W.quick : W.pages).length}
           </button>
         ))}
         <span className="gd-seg__rt">{W.right}</span>
       </div>
-      <div className="gd-folds" role="tabpanel">
+      <div className="gd-folds" role="tabpanel" ref={foldsRef}>
         {list.map((f, i) => (
-          <Link key={f.key} href={f.href} className="gd-fold">
+          <Link
+            key={f.key}
+            href={f.href}
+            className={`gd-fold${sel === f.key ? ' is-sel' : ''}`}
+            onClick={(e) => {
+              if (e.detail === 0 || sel === f.key) return;
+              e.preventDefault();
+              setSel(f.key);
+            }}
+          >
             <Folder n={counts[f.key]} red={i === 0} id={`gd-fold-${tab}-${i}`} />
-            <span>{f.label}</span>
+            <span className="gd-fold__name">{f.label}</span>
           </Link>
         ))}
       </div>

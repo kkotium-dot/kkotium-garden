@@ -25,6 +25,7 @@ import { hasSalesAssets } from '@/lib/products/sales-assets';
 import NameDiagnosisBadge, { type NameBadgeData } from '@/components/products/NameDiagnosisBadge';
 import TuningBadge, { type TuningBadgeData } from '@/components/products/TuningBadge';
 import MarketAnalysisCard from '@/components/products/MarketAnalysisCard';
+import CareSideStrip from '@/components/products/CareSideStrip';
 import InventoryBadge, { inventoryBadgeRank, OptionSoldOutBadge } from '@/components/products/InventoryBadge';
 import { hasPartialOptionSoldOut, type OptionStockSummary } from '@/lib/sources/option-stock';
 import BadgeRail, { type BadgeRailItem } from '@/components/common/BadgeRail';
@@ -3266,6 +3267,8 @@ function ProductsPageInner() {
             </button>
           </div>
         )}
+
+        {!isGarden && <CareSideStrip zombie={counts.revival} reactivation={counts.reactivation} />}
 
         {/* Toolbar */}
         {/* Phase 2-MOBILE-3 M2/M3: mobile stacks toolbar vertically so the

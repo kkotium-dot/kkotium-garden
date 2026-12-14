@@ -1,0 +1,22 @@
+{
+  "$schema": "P4.4 garden care strip (PageCare15 side column laid out as a band above the table, P4-CARE-SIDE B).",
+  "price": {
+    "hand": "price check",
+    "sub": "마진이 목표보다 낮은 발행 상품",
+    "warn": "경고",
+    "suggest": "제안",
+    "cta": "look closer",
+    "href": "/products/price-review"
+  },
+  "zombie": {
+    "title": "좀비 부활소",
+    "eyebrow": "ZOMBIE",
+    "found": "좀비꽃 발견",
+    "reactivate": "재활성화 필요",
+    "decide": "처분 결정 대기함",
+    "foundHref": "/products/reactivation",
+    "reactivateHref": "/products/reactivation",
+    "decideHref": "/products/out-of-stock"
+  },
+  "empty": "—"
+}
