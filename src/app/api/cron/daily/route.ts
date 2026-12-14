@@ -334,7 +334,11 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // ── D-3: Competition monitoring (daily scan) ─────────────────────────
     try {
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
-      const compRes = await fetch(`${baseUrl}/api/competition`, { method: 'POST' });
+      // SEC-LOGIN: the app-wide lock lets this self-call through on the cron Bearer.
+      const compRes = await fetch(`${baseUrl}/api/competition`, {
+        method: 'POST',
+        headers: process.env.CRON_SECRET ? { Authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
+      });
       const compData = await compRes.json();
       results.competitionAlerts = compData.alertCount ?? 0;
       results.competitionChecked = compData.totalChecked ?? 0;
