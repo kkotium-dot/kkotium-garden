@@ -14,10 +14,10 @@ const KST_MS = 9 * 3_600_000;
 const DAY_MS = 86_400_000;
 
 // Statuses meaning the order left the warehouse or no longer needs shipping.
-const NOT_SHIPPED = ['PENDING', 'PAID', 'CANCEL_REQUESTED'];
-const CANCELLED = ['CANCELLED'];
+export const NOT_SHIPPED = ['PENDING', 'PAID', 'CANCEL_REQUESTED'];
+export const CANCELLED = ['CANCELLED'];
 // Events meaning a backup or substitute supplier kept a product on sale.
-const SAVED_EVENTS = ['SUPPLIER_CHAIN_FALLBACK', 'SUPPLIER_REPLACED'];
+export const SAVED_EVENTS = ['SUPPLIER_CHAIN_FALLBACK', 'SUPPLIER_REPLACED'];
 
 export interface GardenSignals {
   /** Paid orders ever (KPI rule). */

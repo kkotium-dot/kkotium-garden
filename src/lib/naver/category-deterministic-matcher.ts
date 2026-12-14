@@ -340,6 +340,17 @@ function headNounWeight(
  * deduplicated by (d1,d2,d3), capped to `limit`. Empty array = genuinely no
  * lexical overlap found (caller should fall through to AI).
  */
+// Top levels that sell to one audience, with the words that name it. Used to
+// keep a same-named general item from losing to the audience-scoped one when
+// the product name does not mention that audience (CAT-REGRESSION).
+const AUDIENCE_SCOPED_D1: Record<string, readonly string[]> = {
+  '\uCD9C\uC0B0/\uC721\uC544': [ // 출산/육아
+    '\uC720\uC544', '\uC544\uB3D9', '\uC544\uAE30', '\uBCA0\uC774\uBE44', '\uD0A4\uC988', // 유아 아동 아기 베이비 키즈
+    '\uC2E0\uC0DD\uC544', '\uC5B4\uB9B0\uC774', '\uD1A0\uB4E4\uB7EC', '\uC784\uC0B0\uBD80', // 신생아 어린이 토들러 임산부
+    '\uCD9C\uC0B0', '\uC721\uC544', '\uC8FC\uB2C8\uC5B4', // 출산 육아 주니어
+  ],
+};
+
 export function matchDeterministicCategories(
   productName: string,
   limit = 3,
@@ -561,6 +572,28 @@ export function matchDeterministicCategories(
     if (!rival) continue;
     const corroborated = m.d2.length >= MIN_TERM_LEN && haystacks.some((h) => h.includes(m.d2));
     if (!corroborated) m.homonymUnconfirmed = true;
+  }
+
+  // CAT-REGRESSION (2026-12-15): an audience-scoped top level (출산/육아) is the
+  // answer only when the name says who it is for. "우아한 헤어핀 액세서리"
+  // has no baby or child word, yet 출산/육아>유아동잡화>헤어액세서리>헤어핀
+  // (d4 leaf, 105) out-scored the same-named 패션잡화>헤어액세서리>헤어핀
+  // (d3 leaf, 90) on depth alone. Rule, from the master only: when a candidate
+  // under an audience-scoped d1 has a same-named rival under another d1 and the
+  // name carries none of that d1's audience words, it ranks just below the
+  // best such rival. "유아용 헤어핀" keeps 출산/육아. Applies only to a
+  // candidate already flagged homonymUnconfirmed above.
+  for (const m of allCandidates) {
+    // Only an already-flagged homonym (same-named node in another d1, no
+    // d2 context in the name): other audience-scoped wins stay as they were.
+    if (!m.homonymUnconfirmed) continue;
+    const words = AUDIENCE_SCOPED_D1[m.d1];
+    if (!words) continue;
+    if (haystacks.some((h) => words.some((w) => h.includes(w)))) continue;
+    const rivals = allCandidates.filter((o) => o !== m && o.d1 !== m.d1 && o.matchedTerm === m.matchedTerm);
+    if (rivals.length === 0) continue;
+    const best = Math.max(...rivals.map((o) => o.score));
+    if (m.score >= best) m.score = best - 1;
   }
 
   const sortedCandidates = Array.from(byKey.values()).sort((a, b) => b.score - a.score);

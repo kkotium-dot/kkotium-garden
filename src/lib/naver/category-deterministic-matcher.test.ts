@@ -323,4 +323,16 @@ check('"반지" -> 확신 유지(회귀가드)', () => {
   assert.equal(isDeterministicLowConfidence(matches), false);
 });
 
+// CAT-REGRESSION (2026-12-15): an audience-scoped homonym needs an audience
+// word in the name (REGRESSION_SAMPLE_SET group B).
+check('"우아한 헤어핀 액세서리" -> 패션잡화 (no child word)', () => {
+  const [top] = matchDeterministicCategories('우아한 헤어핀 액세서리', 3);
+  assert.equal(top.d1, '패션잡화');
+  assert.equal(isDeterministicLowConfidence(matchDeterministicCategories('우아한 헤어핀 액세서리', 3)), false);
+});
+check('"유아용 헤어핀" -> 출산/육아 (child word present)', () => {
+  const [top] = matchDeterministicCategories('유아용 헤어핀', 3);
+  assert.equal(top.d1, '출산/육아');
+});
+
 console.log(`\n${passed}/${passed} passed ✅\n`);

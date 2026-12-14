@@ -656,6 +656,19 @@ export interface DashboardStatsApiData {
     backupSupplier: number | null;
     tidySuggest: number | null;
   };
+  /** P4.6: Tonight's Garden card values (today-close.server.ts). null = that value failed to load. */
+  todayClose?: {
+    date: string;
+    salesToday: number | null;
+    salesSameWeekdayLastWeek: number | null;
+    ordersToday: number | null;
+    firstOrderAt: string | null;
+    shippedToday: number | null;
+    ordersToShipToday: number | null;
+    decisionsPending: number | null;
+    rescuedToday: number | null;
+    tomorrow: Array<{ key: 'toShip' | 'substitute' | 'marginWarn'; count: number }>;
+  };
   /** P4.4: values for the garden's special lines (garden-signals.server.ts). */
   gardenSignals?: {
     ordersLifetime: number | null;
