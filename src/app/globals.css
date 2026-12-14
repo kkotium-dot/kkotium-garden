@@ -1017,7 +1017,7 @@ table, input, textarea, select, .kk-readable {
 /* P4.4 #6 (Main15 seam): the work area above is flat #FFC2E3, the dashed cut
    is a zero-height line sitting exactly on the pink-mid / pink boundary (SVG
    at top -7px), so no light gap shows under it. */
-.gd-work { background: var(--gd-pink-mid); }
+.gd-work { background: var(--gd-blush); }
 .gd-verse { position: relative; }
 .gd-cut.gd-verse__cut { height: 0; background: none; position: relative; z-index: 5; flex-shrink: 0; margin: 0; }
 .gd-cut.gd-verse__cut::after {
@@ -1291,7 +1291,7 @@ main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 
 /* ── P4 PageCare15: /products (garden care) body. Scoped to .gd-care, which
    the page sets only outside the draft view. Inline styles are legacy, so the
    overrides carry !important. Behaviour is untouched. ── */
-.gd-care { background: var(--gd-pink-mid) !important; }
+.gd-care { background: var(--gd-blush) !important; }
 .gd-care__rule { height: 1px !important; background: var(--gd-ink) !important; border-radius: 0 !important; }
 .gd-care .gd-care__acts > div { border: 0 !important; background: transparent !important; border-radius: 0 !important; gap: 6px; }
 .gd-care .gd-care__acts a, .gd-care .gd-care__acts button {
