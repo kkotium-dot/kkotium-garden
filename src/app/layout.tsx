@@ -137,7 +137,7 @@ export default function RootLayout({
                   unaffected — flex:1 + minHeight:0 on a scrolling child is
                   the standard, harmless pattern already used one level up. */}
               <div
-                className="px-4 lg:px-8 pt-6 pb-8"
+                className="gd-work px-4 lg:px-8 pt-6 pb-8"
                 style={{ flex: '1 0 auto', minWidth: 0 }}
               >
                 {children}

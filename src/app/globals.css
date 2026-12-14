@@ -776,7 +776,8 @@ table, input, textarea, select, .kk-readable {
    Usage: <div class="gd-cut" aria-hidden="true" /> */
 .gd-cut {
   height: 14px; width: 100%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q53 6.5 106 7.2 Q144 9.0 182 8.0 Q238 4.8 294 7.1 Q338 5.4 381 8.4 Q451 4.1 520 8.2 Q575 6.2 629 6.3 Q686 6.7 743 7.6 Q799 4.7 856 7.9 Q925 10.0 994 7.4 Q1026 3.8 1058 5.8 Q1125 5.7 1193 6.6 Q1259 5.8 1325 7.2 Q1372 4.2 1420 7.3 Q1484 4.8 1547 6.1' fill='none' stroke='%23201010' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='10 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  --gd-cut-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q53 6.5 106 7.2 Q144 9.0 182 8.0 Q238 4.8 294 7.1 Q338 5.4 381 8.4 Q451 4.1 520 8.2 Q575 6.2 629 6.3 Q686 6.7 743 7.6 Q799 4.7 856 7.9 Q925 10.0 994 7.4 Q1026 3.8 1058 5.8 Q1125 5.7 1193 6.6 Q1259 5.8 1325 7.2 Q1372 4.2 1420 7.3 Q1484 4.8 1547 6.1' fill='none' stroke='%23201010' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='10 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background: var(--gd-cut-img) center / 100% 100% no-repeat;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1012,7 +1013,17 @@ table, input, textarea, select, .kk-readable {
   display: flex; align-items: center; justify-content: center; gap: 14px; flex-shrink: 0;
   padding: 30px 24px 40px; background: var(--gd-pink); text-align: center;
 }
-.gd-verse p { margin: 0; font-family: var(--gd-font-serif); font-style: italic; font-size: 14px; line-height: 1.7; color: var(--gd-red); }
+.gd-verse p { margin: 0; font-family: var(--gd-font-serif); font-style: italic; font-size: 14px; line-height: 1.7; color: var(--gd-ink); }
+/* P4.4 #6 (Main15 seam): the work area above is flat #FFC2E3, the dashed cut
+   is a zero-height line sitting exactly on the pink-mid / pink boundary (SVG
+   at top -7px), so no light gap shows under it. */
+.gd-work { background: var(--gd-pink-mid); }
+.gd-verse { position: relative; }
+.gd-cut.gd-verse__cut { height: 0; background: none; position: relative; z-index: 5; flex-shrink: 0; margin: 0; }
+.gd-cut.gd-verse__cut::after {
+  content: ''; position: absolute; left: 0; right: 0; top: -7px; height: 14px;
+  background: var(--gd-cut-img) center / 100% 100% no-repeat;
+}
 main > .gd-cut { flex-shrink: 0; margin-top: -7px; position: relative; z-index: 1; }
 
 @media (max-width: 1023px) {
