@@ -29,7 +29,7 @@
       },
       "orders": {
         "hand": "psst... a love letter just arrived",
-        "ko": "새 주문 {count}건이 도착했어요",
+        "ko": "발송할 주문 {count}건이 있어요",
         "href": "/orders?status=PAID"
       },
       "today": {
@@ -47,6 +47,14 @@
         "ko": "",
         "href": "/dashboard"
       }
+    },
+    "notices": {
+      "serverEmpty": "알림이 없습니다",
+      "unread": "읽지 않은 알림 {n}개",
+      "allRead": "모든 알림 확인됨",
+      "markAll": "전체 읽음",
+      "showAll": "모든 알림 보기",
+      "showLess": "접기"
     }
   }
 }

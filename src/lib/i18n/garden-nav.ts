@@ -48,8 +48,16 @@ export interface MobileTabItem {
   icon: string;
 }
 
+export interface PageTitleEntry {
+  zone: string;
+  en: string;
+  ko: string;
+}
+
 export interface GardenNavDict {
   brand: { primary: string; secondary: string };
+  /** D1 P3.1: title-zone names for non-menu routes, keyed by exact path. */
+  pageTitles: Record<string, PageTitleEntry>;
   sections: GardenNavSection[];
   mascot: { ko: string; en: string; note: string };
   mobileTabs: { items: MobileTabItem[]; more: string };
@@ -59,6 +67,9 @@ const dict = raw as unknown as GardenNavDict;
 
 export const gardenNav: GardenNavDict = {
   brand: dict.brand,
+  pageTitles: Object.fromEntries(
+    Object.entries(dict.pageTitles ?? {}).filter(([k]) => k.startsWith('/')),
+  ) as Record<string, PageTitleEntry>,
   sections: dict.sections,
   mascot: dict.mascot,
   mobileTabs: dict.mobileTabs,

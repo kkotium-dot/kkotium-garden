@@ -1,12 +1,12 @@
 'use client';
 // Header — D1 Phase 2 shell (2026-12-13, docs/handoff/CODE_HANDOFF_2026-12-13_D1.md).
 // Row: Kkotti notice + hand line (left) · red text logo 150 (center) ·
-// search, view controls, notification center (right). Below: top menu.
+// search and view controls (right). Below: top menu.
 // The search field keeps its previous behaviour (input only, no handler).
-// ShellControls and NotificationCenter are kept as they were (same function).
+// ShellControls kept as it was. NotificationCenter (bell) is merged into the
+// Kkotti list (P2.1 decision): same endpoints, same actions.
 
 import Link from 'next/link';
-import NotificationCenter from '@/components/notifications/NotificationCenter';
 import ShellControls from '@/components/layout/ShellControls';
 import KkottiNotice from '@/components/garden-shell/KkottiNotice';
 import GardenTopNav from '@/components/garden-shell/GardenTopNav';
@@ -35,7 +35,6 @@ export default function Header() {
           </label>
           <div className="gd-head__tools">
             <ShellControls />
-            <NotificationCenter />
           </div>
           <MobileDrawer />
         </div>

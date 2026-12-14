@@ -26,115 +26,17 @@
 // ============================================================================
 
 import Link from 'next/link';
-import useSWR from 'swr';
 import {
-  ListChecks, Truck, RotateCcw, PackageX, Wrench, ArrowRight, Sparkles, ChevronRight, X, BadgePercent,
+  ListChecks, ArrowRight, Sparkles, ChevronRight, X,
 } from 'lucide-react';
 import strings from './TodayQueue.strings.ko.json';
-import { useDashboardStats } from '@/lib/hooks/useDashboardData';
+import { useTodayQueue } from './useTodayQueue';
 import KkottiMascot from '@/components/brand/KkottiMascot';
 import { useKkottiAppearance } from '@/components/brand/useKkottiAppearance';
 
-// Control-tower matrix counts — reuses the exact SWR key the matrix widget
-// already mounts on this page, so this is a cache read (no extra request).
-interface MatrixCountsResponse {
-  success?: boolean;
-  counts?: { risk?: number; attention?: number; caution?: number; ok?: number; none?: number };
-}
-const matrixFetcher = (url: string): Promise<MatrixCountsResponse> =>
-  fetch(url).then((r) => r.json());
-
-// PRICE-REVIEW (2026-12-13): '가격 다시 보기' counts (app DB read only).
-interface PriceReviewSummary {
-  success?: boolean;
-  counts?: { total?: number; warn?: number; suggest?: number; supplyUp?: number };
-}
-
-interface QueueItem {
-  key: 'ship' | 'claim' | 'oos' | 'intervention' | 'priceReview';
-  icon: typeof Truck;
-  label: string;
-  hint: string;
-  count: number;
-  href: string;
-  // Semantic tone — red only for real-urgency items (research checklist ④).
-  color: string;
-  bg: string;
-  border: string;
-}
-
 export default function TodayQueue() {
-  const { data: stats } = useDashboardStats({ period: 'all' });
-  const { data: matrix } = useSWR<MatrixCountsResponse>(
-    '/api/products/asset-jobs-matrix',
-    matrixFetcher,
-    { refreshInterval: 60_000, revalidateOnFocus: true, dedupingInterval: 10_000, keepPreviousData: true },
-  );
-  // 꼬띠 appears on the calm empty state only (spec §5 1st placement · #228).
-  // Dismissible + never returns once dismissed for this context.
-  const { data: priceReview } = useSWR<PriceReviewSummary>(
-    '/api/products/price-review?summary=1',
-    matrixFetcher as (url: string) => Promise<PriceReviewSummary>,
-    { refreshInterval: 300_000, revalidateOnFocus: false, dedupingInterval: 60_000, keepPreviousData: true },
-  );
   const kkotti = useKkottiAppearance('today-queue-empty');
-
-  const shipCount   = stats?.ordersToShip ?? 0;
-  const claimCount  = stats?.ordersClaim ?? 0;
-  // #290/#278 — status가 아니라 **판정**으로 센다. 공급처가 끊긴 상품은 앱
-  // status가 ACTIVE로 남아 status 집계(outOfStockProducts)에서 빠지는데,
-  // 그게 가장 급한 처분 대상이다. 서버가 대기함과 같은 규칙으로 계산해 준다.
-  // 구버전 API 응답(필드 부재) 대비로 status 집계를 fallback으로 둔다(#82).
-  const oosCount    = stats?.dispositionPending ?? stats?.outOfStockProducts ?? 0;
-  // Intervention = products blocked and waiting on the operator (risk tier).
-  const riskCount   = matrix?.success ? (matrix.counts?.risk ?? 0) : 0;
-  // PRICE-REVIEW: products under the margin target. Red when any is a warning
-  // (margin < floor or profit per order < minimum), pink otherwise.
-  const prTotal     = priceReview?.success ? (priceReview.counts?.total ?? 0) : 0;
-  const prWarn      = priceReview?.success ? (priceReview.counts?.warn ?? 0) : 0;
-
-  // Priority order — most time-critical first.
-  const allItems: QueueItem[] = [
-    {
-      key: 'ship', icon: Truck,
-      label: strings.items.ship.label, hint: strings.items.ship.hint,
-      count: shipCount, href: '/orders?status=PAID',
-      color: 'var(--danger)', bg: 'var(--danger-bg)', border: 'var(--danger)',
-    },
-    {
-      key: 'claim', icon: RotateCcw,
-      label: strings.items.claim.label, hint: strings.items.claim.hint,
-      count: claimCount, href: '/orders',
-      color: 'var(--danger)', bg: 'var(--danger-bg)', border: 'var(--danger)',
-    },
-    {
-      key: 'oos', icon: PackageX,
-      label: strings.items.oos.label, hint: strings.items.oos.hint,
-      // 품절/단절은 "되살릴까"가 아니라 "어떻게 처분할까"의 문제다. 부활소가
-      // 아니라 처분 결정 대기함으로 보낸다(#285 — 행동과 화면 목적을 맞춘다).
-      count: oosCount, href: '/products/out-of-stock',
-      color: 'var(--danger)', bg: 'var(--danger-bg)', border: 'var(--danger)',
-    },
-    {
-      key: 'intervention', icon: Wrench,
-      label: strings.items.intervention.label, hint: strings.items.intervention.hint,
-      count: riskCount, href: '/studio',
-      color: 'var(--info)', bg: 'var(--info-bg)', border: 'var(--info)',
-    },
-    {
-      key: 'priceReview', icon: BadgePercent,
-      label: strings.items.priceReview.label,
-      hint: prWarn > 0
-        ? strings.items.priceReview.hintWarn.replace('{warn}', String(prWarn))
-        : strings.items.priceReview.hint,
-      count: prTotal, href: '/products/price-review',
-      color: prWarn > 0 ? 'var(--danger)' : '#E0457B',
-      bg: prWarn > 0 ? 'var(--danger-bg)' : '#FFF0F5',
-      border: prWarn > 0 ? 'var(--danger)' : '#F7B6CC',
-    },
-  ];
-  const items = allItems.filter((i) => i.count > 0);
-  const total = items.reduce((sum, i) => sum + i.count, 0);
+  const { items, total } = useTodayQueue();
 
   // ── Empty state — calm, one gentle next action (research checklist ⑦) ──
   if (items.length === 0) {

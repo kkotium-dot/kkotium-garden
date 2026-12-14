@@ -2,11 +2,13 @@
 // D1 Phase 2 — top menu (handoff section 2 item 3, board v15 nav).
 // Eight units from garden-nav.ko.json. Lowercase English in Plex Mono 600;
 // Korean on hover / keyboard focus. Both labels share one grid cell so the
-// wider one fixes the width (no jitter). Current unit = ellipse. Dashboard =
-// lined bar, work pages = red band. Dropdowns open on hover/focus-within,
-// Escape closes and returns focus to the unit link.
+// wider one fixes the width (no jitter). Current unit = 1px ellipse. Dashboard
+// = lined bar, work pages = red band; both share one geometry so labels do not
+// move between them. Dropdown: hover opens (150ms close delay), clicking the
+// unit pins it open (click again / outside / Escape closes), choosing an item
+// closes it. Keyboard focus also opens it.
 
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useSidebarStats } from '@/lib/hooks/useDashboardData';
@@ -22,6 +24,8 @@ function Chevron() {
   );
 }
 
+const CLOSE_DELAY_MS = 150;
+
 function UnitItem({ unit, current, badge, pathname, tabQuery }: {
   unit: TopUnit;
   current: boolean;
@@ -29,22 +33,58 @@ function UnitItem({ unit, current, badge, pathname, tabQuery }: {
   pathname: string;
   tabQuery: string | null;
 }) {
+  // hover: pointer over the unit or its dropdown (closes 150ms after leaving).
+  // pinned: the unit link was clicked; stays open until clicked again, an
+  // outside click, Escape, or a dropdown item is chosen.
+  const [hover, setHover] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [closed, setClosed] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const linkRef = useRef<HTMLAnchorElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasMenu = unit.links.length > 0;
+
+  const clearTimer = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => clearTimer, []);
+
+  useEffect(() => {
+    if (!pinned) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setPinned(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [pinned]);
+
+  const closeAll = () => {
+    clearTimer();
+    setHover(false);
+    setPinned(false);
+  };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape' && hasMenu) {
+      closeAll();
       setClosed(true);
       linkRef.current?.focus();
     }
   };
 
+  const open = hasMenu && !closed && (hover || pinned);
+
   return (
     <div
-      className={`gd-nav__item${current ? ' is-current' : ''}${hasMenu ? ' has-menu' : ''}${closed ? ' is-closed' : ''}`}
+      ref={wrapRef}
+      className={`gd-nav__item${current ? ' is-current' : ''}${hasMenu ? ' has-menu' : ''}${open ? ' is-open' : ''}${closed ? ' is-closed' : ''}`}
       onKeyDown={onKeyDown}
-      onMouseLeave={() => setClosed(false)}
+      onMouseEnter={() => { clearTimer(); setHover(true); }}
+      onMouseLeave={() => {
+        clearTimer();
+        timer.current = setTimeout(() => { setHover(false); setClosed(false); }, CLOSE_DELAY_MS);
+      }}
       onFocus={(e) => { if ((e.target as Node) === linkRef.current) setClosed(false); }}
     >
       <Link
@@ -54,6 +94,8 @@ function UnitItem({ unit, current, badge, pathname, tabQuery }: {
         aria-label={badge > 0 ? `${unit.ko} ${badge}` : unit.ko}
         aria-current={current ? 'page' : undefined}
         aria-haspopup={hasMenu ? 'true' : undefined}
+        aria-expanded={hasMenu ? open : undefined}
+        onClick={() => { if (hasMenu) { setClosed(false); setPinned((v) => !v); } }}
       >
         <span className="gd-nav__label" aria-hidden="true">
           <span className="gd-nav__en">{unit.navEn}</span>
@@ -70,6 +112,7 @@ function UnitItem({ unit, current, badge, pathname, tabQuery }: {
               href={l.href}
               role="menuitem"
               aria-current={isHrefActive(l.href, pathname, tabQuery) ? 'page' : undefined}
+              onClick={() => { closeAll(); linkRef.current?.blur(); (document.activeElement as HTMLElement | null)?.blur(); }}
             >
               <b>{l.ko}</b>
               <i>{l.en}</i>
