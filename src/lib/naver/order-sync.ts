@@ -486,3 +486,34 @@ export async function syncNaverOrders(opts: NaverOrderSyncOptions): Promise<Nave
     return { status: 500, body: { success: false, error: msg } };
   }
 }
+
+/** Thrown by syncNaverOrdersWithin when the budget runs out. */
+export class OrderSyncTimeoutError extends Error {
+  constructor(ms: number) {
+    super(`order sync timed out after ${ms}ms`);
+    this.name = 'OrderSyncTimeoutError';
+  }
+}
+
+/**
+ * DAILY-SYNC-BUDGET (2026-12-17): syncNaverOrders with a time limit, for the
+ * crons. The Naver order call has no timeout of its own; a proxy that hangs
+ * used to run the whole function into maxDuration, which kills it before
+ * cron_invocation_log gets an outcome (cron/daily 12-15 08:57: all null).
+ * On timeout this rejects so the caller can record it and go on. The sync
+ * itself is not cancelled; anything it writes later is an ordinary upsert.
+ */
+export async function syncNaverOrdersWithin(
+  opts: NaverOrderSyncOptions,
+  ms: number,
+): Promise<NaverOrderSyncResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new OrderSyncTimeoutError(ms)), ms);
+  });
+  try {
+    return await Promise.race([syncNaverOrders(opts), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
