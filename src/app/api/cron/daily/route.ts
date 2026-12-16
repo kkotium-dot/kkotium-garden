@@ -19,7 +19,7 @@ import {
 import { refreshCategoryTrendCache } from '@/lib/naver/category-trend-cache';
 import { scoreProduct, computeOpsDigestSignals, computeRecommendation } from '@/lib/notifications/daily-signals';
 import { withCronLogging } from '@/lib/cron/with-logging';
-import { syncNaverOrders } from '@/lib/naver/order-sync';
+import { syncNaverOrdersWithin, OrderSyncTimeoutError } from '@/lib/naver/order-sync';
 import { runStockOutAlertCheck } from '@/lib/cron/stock-alert-check';
 import { runDailyNaverImport } from '@/lib/products/import-naver';
 import { loadPriceReview } from '@/lib/products/price-review.server';
@@ -36,6 +36,9 @@ export const maxDuration = 60;
 const NAVER_IMPORT_BUDGET_MS = 15_000;
 // PAR-1: store sample for the shipping drift check (about 16 GETs at 2 RPS).
 const SHIPPING_DRIFT_BUDGET_MS = 8_000;
+// DAILY-SYNC-BUDGET: the 24h order sync gets at most 20s; past that it is
+// recorded as naverSyncError and the later steps still run.
+const ORDER_SYNC_BUDGET_MS = 20_000;
 
 // ── Auth guard ──────────────────────────────────────────────────────────────
 function isAuthorized(req: NextRequest): boolean {
@@ -272,7 +275,7 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // Naver API call when not set (dev with registered home IP).
     try {
       // ORDER-SYNC-HOP (2026-12-14): in-process call, not an HTTP self-request.
-      const { body: syncData } = await syncNaverOrders({ hours: 24 });
+      const { body: syncData } = await syncNaverOrdersWithin({ hours: 24 }, ORDER_SYNC_BUDGET_MS);
       results.naverSync = {
         ok:      syncData.success ?? false,
         synced:  syncData.synced  ?? 0,
@@ -281,7 +284,9 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
         period:  syncData.period  ?? null,
       };
     } catch (syncErr) {
-      results.naverSyncError = syncErr instanceof Error ? syncErr.message.slice(0, 80) : String(syncErr);
+      results.naverSyncError = syncErr instanceof OrderSyncTimeoutError
+        ? `timeout ${ORDER_SYNC_BUDGET_MS}ms`
+        : syncErr instanceof Error ? syncErr.message.slice(0, 80) : String(syncErr);
     }
 
     // ── C-10: Order-confirmation reminder (D-AUTO-1, 2026-12-10) ─────────
