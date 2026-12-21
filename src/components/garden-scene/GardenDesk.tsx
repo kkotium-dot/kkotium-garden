@@ -164,7 +164,7 @@ function Ledger() {
 
   return (
     <section className="gd-ledger gd-desk__c5" aria-label={L.title}>
-      <ReceiptShell tone="day" art="kkotti">
+      <ReceiptShell tone="day">
         <div className="gd-rc__title"><ReceiptTitle text={L.title} /></div>
         <ReceiptCells cells={cells} />
         <ReceiptList

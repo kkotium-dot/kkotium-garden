@@ -5,7 +5,7 @@
 // strip, four cells (SALES, ORDERS, SHIPPED, DECIDE), a TODAY list (first
 // order, sales against the same weekday last week, products saved today,
 // shipments left) and three TOMORROW check lines, tonight's line signed
-// 'xo kkotti', the moon in the polaroid. One button: close the day (folds the
+// 'xo kkotti'. One button: close the day (folds the
 // card until the next KST day, saved on this device only).
 // Values come from summary.todayClose (data lane). Nothing that reads the
 // clock or storage runs before mount (#427).
@@ -121,7 +121,7 @@ export default function TonightCard() {
       <p className="gd-tonight__stamp">{stamp}</p>
       <img className="gd-tonight__yarn" src="/garden/d1/night/yarn_think_outside_the_vase.webp" alt={S.yarnAlt} width={1218} height={541} />
       <div className="gd-tonight__rc">
-        <ReceiptShell tone="night" art="moon">
+        <ReceiptShell tone="night">
           <div className="gd-rc__title"><ReceiptTitle text={S.title} /></div>
           <ReceiptCells cells={cells(close)} />
           <ReceiptList

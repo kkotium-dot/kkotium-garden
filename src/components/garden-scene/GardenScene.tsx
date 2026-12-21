@@ -27,6 +27,7 @@ interface Placed {
   height?: number;
   rot?: number;
   outline?: boolean;
+  clipToGrass?: boolean;
   z?: number;
   visible?: boolean;
 }
@@ -172,10 +173,22 @@ export default function GardenScene() {
         </text>
       </svg>
       <img className="gd-garden__ground" src="/garden/d1/g_ground15.webp" alt="" style={{ left: '0%', top: '13.837%', width: '100%' }} />
-      {OBJECTS.filter((o) => o.visible !== false).map((o) => (
+      {OBJECTS.filter((o) => o.visible !== false && !o.clipToGrass).map((o) => (
         <GardenObject key={o.key} o={o} badge={badges[o.key as ObjKey] ?? 0} />
       ))}
-      {GATE.visible !== false && (
+      {/* Pieces marked clipToGrass are cut at the grass line by one masked layer. */}
+      <div className="gd-garden__clip">
+        {OBJECTS.filter((o) => o.visible !== false && o.clipToGrass).map((o) => (
+          <GardenObject key={o.key} o={o} badge={badges[o.key as ObjKey] ?? 0} />
+        ))}
+        {GATE.visible !== false && GATE.clipToGrass && (
+          <img className={`gd-garden__gate${GATE.outline ? ' gd-ol' : ''}`} src={srcOf(GATE)} alt="" style={posStyle(GATE)} />
+        )}
+        {FLAMINGO.visible !== false && FLAMINGO.clipToGrass && (
+          <img className={`gd-garden__deco${FLAMINGO.outline ? ' gd-ol' : ''}`} src={srcOf(FLAMINGO)} alt="" style={posStyle(FLAMINGO)} />
+        )}
+      </div>
+      {GATE.visible !== false && !GATE.clipToGrass && (
         <img className={`gd-garden__gate${GATE.outline ? ' gd-ol' : ''}`} src={srcOf(GATE)} alt="" style={posStyle(GATE)} />
       )}
       {HOTSPOTS.filter((o) => o.visible !== false).map((o) => (
@@ -195,7 +208,7 @@ export default function GardenScene() {
         </span>
       </a>
       )}
-      {FLAMINGO.visible !== false && (
+      {FLAMINGO.visible !== false && !FLAMINGO.clipToGrass && (
         <img className={`gd-garden__deco${FLAMINGO.outline ? ' gd-ol' : ''}`} src={srcOf(FLAMINGO)} alt="" style={posStyle(FLAMINGO)} />
       )}
       {SATIN.visible !== false && (

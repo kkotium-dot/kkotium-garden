@@ -4,8 +4,7 @@
 // evenly cut holes on all four sides, inner white paper with a 1px ink line,
 // pink title strip, four cells between two 1.5px black rules, a pink ledger
 // paper with light red lines for the list, then the day's line and a
-// signature. Lace sits behind the left edge and a polaroid at the bottom
-// right. Colours are the app's four (red, pink, pink-mid, ink) plus white.
+// signature. Lace sits behind the right edge (P4.8: header paper_a, rows paper_b, no polaroid). Colours are the app's four (red, pink, pink-mid, ink) plus white.
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -91,27 +90,14 @@ export function ReceiptFoot({ line, sign }: { line: string; sign: string }) {
   );
 }
 
-/** Polaroid: a small white print with the symbol (or the moon) and a silver star. */
-export function ReceiptPolaroid({ art }: { art: 'kkotti' | 'moon' }) {
-  return (
-    <span className={`gd-rc__pola is-${art}`} aria-hidden="true">
-      <span className="gd-rc__shot">
-        <img className="gd-rc__art" src={art === 'moon' ? '/garden/d1/sky/sky_moon.webp' : '/garden/d1/symbol-color.svg'} alt="" draggable={false} />
-        <img className="gd-rc__star" src="/garden/d1/sky/star_a.webp" alt="" draggable={false} />
-      </span>
-    </span>
-  );
-}
-
-/** Wrapper: stamp paper + inner paper; lace and polaroid are siblings so the perforation mask never clips them. */
-export function ReceiptShell({ tone, children, art, lace = true }: { tone: 'day' | 'night'; children: ReactNode; art: 'kkotti' | 'moon'; lace?: boolean }) {
+/** Wrapper: stamp paper + inner paper; the lace is a sibling so the perforation mask never clips it. */
+export function ReceiptShell({ tone, children, lace = true }: { tone: 'day' | 'night'; children: ReactNode; lace?: boolean }) {
   return (
     <div className={`gd-rcw is-${tone}`}>
       {lace && <img className="gd-rcw__lace" src="/garden/d1/g_lace.webp" alt="" draggable={false} />}
       <div className="gd-rc">
         <div className="gd-rc__in">{children}</div>
       </div>
-      <ReceiptPolaroid art={art} />
     </div>
   );
 }

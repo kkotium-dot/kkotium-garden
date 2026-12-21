@@ -78,8 +78,10 @@ const CSS = `
 .kk-login__input:focus { box-shadow: inset 0 0 0 1px var(--gd-ink); }
 .kk-login__err { min-height: 18px; margin: 6px 0 0; font-family: var(--gd-font-serif); font-style: italic; font-size: 13px; color: var(--gd-red); }
 .kk-login__err.is-ok { color: var(--gd-ink); }
-.kk-login__btn { margin-top: 8px; width: 100%; height: 44px; border: 1px solid var(--gd-ink); border-radius: 22px; background: var(--gd-red);
+.kk-login__btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; width: 100%; height: 44px; border: 1px solid var(--gd-ink); border-radius: 22px; background: var(--gd-red);
   color: #fff; font-family: var(--gd-font-hand); font-size: 22px; cursor: pointer; }
+.kk-login__btnkey { flex-shrink: 0; transform: rotate(-35deg); transition: transform .5s cubic-bezier(.3,1.2,.5,1); }
+.kk-login__btn:active .kk-login__btnkey, .kk-login__btn.is-busy .kk-login__btnkey { transform: rotate(325deg); }
 .kk-login__btn:disabled { background: var(--gd-pink); color: var(--gd-ink); cursor: default; }
 .kk-login__card { position: relative; }
 .kk-login__card::before { content: ''; position: absolute; inset: 0; clip-path: ${TORN};
@@ -128,7 +130,7 @@ const CSS = `
 }
 @media (prefers-reduced-motion: reduce) {
   .kk-login__sun img, .kk-login__moon, .kk-login__star, .kk-login.is-wrong .kk-login__slot > form, .kk-login.is-wrong .kk-login__keyimg { animation: none; }
-  .kk-login__gate--l, .kk-login__gate--r, .kk-login__keyimg { transition: none; }
+  .kk-login__gate--l, .kk-login__gate--r, .kk-login__keyimg, .kk-login__btnkey { transition: none; }
 }
 `;
 
@@ -231,8 +233,12 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
         />
       </div>
       <p id="kk-login-err" className={`kk-login__err${welcome ? ' is-ok' : ''}`} role="alert">{welcome ? S.welcome : error}</p>
-      <button type="submit" className="kk-login__btn" disabled={busy || !password}>
-        {busy ? S.busy : S.enter}
+      <button type="submit" className={`kk-login__btn${busy ? ' is-busy' : ''}`} disabled={busy || !password}>
+        <svg className="kk-login__btnkey" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="7.5" cy="7.5" r="4" />
+          <path d="M10.5 10.5 21 21M17 17l3-3M14 14l2.5-2.5" />
+        </svg>
+        <span>{busy ? S.busy : S.enter}</span>
       </button>
     </div>
   );
@@ -267,9 +273,9 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
         </div>
         <div className="kk-login__stage">
           <div className="kk-login__gatewrap" aria-hidden="true">
-            <img className="kk-login__gate kk-login__gate--posts" src="/garden/d1/g_gate_kkotium.webp" alt="" width={819} height={614} draggable={false} />
-            <img className="kk-login__gate kk-login__gate--l" src="/garden/d1/g_gate_kkotium.webp" alt="" draggable={false} />
-            <img className="kk-login__gate kk-login__gate--r" src="/garden/d1/g_gate_kkotium.webp" alt="" draggable={false} />
+            <img className="kk-login__gate kk-login__gate--posts" src="/garden/d1/g_gate_kkotium_foil.webp" alt="" width={819} height={614} draggable={false} />
+            <img className="kk-login__gate kk-login__gate--l" src="/garden/d1/g_gate_kkotium_foil.webp" alt="" draggable={false} />
+            <img className="kk-login__gate kk-login__gate--r" src="/garden/d1/g_gate_kkotium_foil.webp" alt="" draggable={false} />
           </div>
           <div className="kk-login__slot">
             {night ? (
