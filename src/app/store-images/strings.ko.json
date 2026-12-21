@@ -1,0 +1,25 @@
+{
+  "title": "스토어 이미지 만들기",
+  "subtitle": "카카오톡 채널 메시지에 쓸 이미지를 상품 정보로 채워 PNG로 저장해요. 이미지는 브라우저에서만 만들어지고 서버에 저장되지 않아요.",
+  "daysLabel": "신상품 기준(최근 일수)",
+  "reload": "신상품 다시 불러오기",
+  "loading": "불러오는 중…",
+  "error": "불러오지 못했어요",
+  "emptyList": "고른 상품이 없어요. 신상품을 불러오거나 이름으로 찾아 넣어 주세요.",
+  "emptyAuto": "최근 {days}일 안에 등록된 판매중 상품이 없어요.",
+  "searchPlaceholder": "상품 이름으로 찾아서 넣기",
+  "searchNone": "찾은 상품이 없어요(대표 이미지가 있는 상품만 나와요).",
+  "add": "넣기",
+  "added": "넣음",
+  "remove": "빼기",
+  "format": {
+    "wide": "와이드 이미지형 800x600",
+    "carousel": "캐러셀 카드 800x400",
+    "listItem": "와이드 리스트 2~5번째 800x800"
+  },
+  "save": "PNG 저장",
+  "saveAll": "모두 PNG로 저장",
+  "selected": "고른 상품 {n}개",
+  "fileName": "kakao_{format}_{name}.png",
+  "imageMissing": "대표 이미지를 불러오지 못해 빈 칸으로 그렸어요."
+}
