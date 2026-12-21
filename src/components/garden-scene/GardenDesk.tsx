@@ -1,6 +1,7 @@
 'use client';
 // D1 Phase 3 — start button, status strip and the desk (board v15 Main15).
-// Data is read from the same sources the old dashboard widgets used:
+// Data is read from the same sources the old dashboard widgets used
+// (P4.7: the ledger is the Today's Garden receipt, see GardenReceipt.tsx):
 //   five      : useTodayQueue (TodayQueue rule, same links)
 //   ledger    : KpiStrip sources (metrics-timeseries, dashboard stats)
 //               + pipeline counts the old PipelineCard showed
@@ -11,13 +12,15 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { useDashboardStats } from '@/lib/hooks/useDashboardData';
+import { useDashboardStats, useProfitability } from '@/lib/hooks/useDashboardData';
+import { useGardenQuote } from '@/lib/garden/useGardenQuote';
 import { useTodayQueue } from '@/components/dashboard/useTodayQueue';
 import queueStrings from '@/components/dashboard/TodayQueue.strings.ko.json';
 import kpiStrings from '@/components/dashboard/KpiStrip.strings.ko.json';
 import type { PriceReviewItem } from '@/lib/products/price-review';
 import strings from './garden-scene.strings.ko.json';
 import { START_PATH } from '@/components/garden-shell/hand-paths';
+import { ReceiptShell, ReceiptTitle, ReceiptCells, ReceiptList, ReceiptFoot, type ReceiptCell, type ReceiptRow } from './GardenReceipt';
 
 const D = strings.desk;
 
@@ -104,77 +107,75 @@ function FiveSheet() {
   );
 }
 
-// ── Ledger (stamp + lace) ───────────────────────────────────────────────────
+// ── Ledger (Today's Garden receipt) ─────────────────────────────────────────
 interface TimeseriesPoint { date: string; revenue: number; orderCount: number }
 interface TimeseriesResponse { success?: boolean; series?: TimeseriesPoint[] }
 const tsFetcher = (url: string): Promise<TimeseriesResponse> => fetch(url).then((r) => r.json());
-const fmtWon = (n: number): string => (n >= 10000 ? `${(n / 10000).toFixed(1)}만원` : `${n.toLocaleString()}원`);
+interface PriceSummary { success?: boolean; counts?: { total?: number } }
+const priceSummaryFetcher = (url: string): Promise<PriceSummary> => fetch(url).then((r) => r.json());
 
 function Ledger() {
-  const { data: stats, isLoading } = useDashboardStats({ period: 'all' });
-  // Same key and options as KpiStrip, so this is a shared SWR cache entry.
+  const { data: stats } = useDashboardStats({ period: 'all' });
+  const { data: profit } = useProfitability();
+  // Same key and options as KpiStrip / GardenScene, so these are shared SWR cache entries.
   const { data: ts } = useSWR<TimeseriesResponse>('/api/dashboard/metrics-timeseries?days=14', tsFetcher, {
     refreshInterval: 60_000,
     revalidateOnFocus: true,
     dedupingInterval: 10_000,
     keepPreviousData: true,
   });
+  const { data: price } = useSWR<PriceSummary>('/api/products/price-review?summary=1', priceSummaryFetcher, {
+    refreshInterval: 300_000,
+    revalidateOnFocus: false,
+    dedupingInterval: 60_000,
+    keepPreviousData: true,
+  });
+  const line = useGardenQuote({ ordersToShip: stats?.ordersToShip });
   const series = ts?.success ? ts.series ?? [] : [];
   const today = series.length ? series[series.length - 1] : null;
-  const naverDown = stats?.naverOrderStatus !== undefined && stats.naverOrderStatus !== 'ok';
-  const settlement = stats?.todayPaidAmount ?? 0;
-  const oos = stats?.dispositionPending ?? stats?.outOfStockProducts ?? 0;
   const empty = kpiStrings.empty;
-  const K = D.ledger.kpi;
+  const L = D.ledger;
 
-  const kpis = [
-    { key: 'revenue', ...K.revenue, value: today ? fmtWon(today.revenue) : empty, down: false },
-    { key: 'orders', ...K.orders, value: today ? `${today.orderCount}${kpiStrings.unit.count}` : empty, down: false },
-    {
-      key: 'settlement', ...K.settlement,
-      value: isLoading ? empty : naverDown ? empty : settlement > 0 ? fmtWon(settlement) : empty,
-      down: !isLoading && naverDown,
-    },
-    { key: 'oos', ...K.oos, value: isLoading ? empty : `${oos}${kpiStrings.unit.count}`, down: false },
+  const cells: ReceiptCell[] = [
+    { label: L.cells.listed, value: stats?.activeProducts != null ? stats.activeProducts.toLocaleString('ko-KR') : empty },
+    { label: L.cells.margin, value: profit ? `${profit.summary.avgMarginNormal.toFixed(1)}%` : empty },
+    { label: L.cells.orders, value: today ? today.orderCount.toLocaleString('ko-KR') : empty },
+    { label: L.cells.fee, value: profit ? `${profit.feeComparison.normalRate.toFixed(2)}%` : empty },
   ];
-  // P4.4 #7: the six Main15 status lines from summary.gardenLedger. null = that
-  // count failed to load and shows the empty mark instead of a zero.
-  const R = D.ledger.rows;
+
+  // The six status lines from summary.gardenLedger. null = that count failed
+  // to load and shows the empty mark instead of a zero.
+  const R = L.rows;
   const GL = stats?.gardenLedger;
-  const rows: { key: string; label: string; n: number | null | undefined; href: string }[] = [
-    { key: 'supplierOut', label: R.supplierOut, n: GL?.supplierOut, href: '/products/out-of-stock' },
-    { key: 'saleEnded', label: R.saleEnded, n: GL?.saleEnded, href: '/products/out-of-stock' },
-    { key: 'closedSource', label: R.closedSource, n: GL?.closedSource, href: '/products/out-of-stock' },
-    { key: 'optionPartial', label: R.optionPartial, n: GL?.optionPartial, href: '/products/out-of-stock' },
-    { key: 'backupSupplier', label: R.backupSupplier, n: GL?.backupSupplier, href: '/products' },
-    { key: 'tidySuggest', label: R.tidySuggest, n: GL?.tidySuggest, href: '/crawl' },
+  const status: ReceiptRow[] = [
+    { key: 'supplierOut', label: R.supplierOut, value: GL?.supplierOut ?? empty, href: '/products/out-of-stock' },
+    { key: 'saleEnded', label: R.saleEnded, value: GL?.saleEnded ?? empty, href: '/products/out-of-stock' },
+    { key: 'closedSource', label: R.closedSource, value: GL?.closedSource ?? empty, href: '/products/out-of-stock' },
+    { key: 'optionPartial', label: R.optionPartial, value: GL?.optionPartial ?? empty, href: '/products/out-of-stock' },
+    { key: 'backupSupplier', label: R.backupSupplier, value: GL?.backupSupplier ?? empty, href: '/products' },
+    { key: 'tidySuggest', label: R.tidySuggest, value: GL?.tidySuggest ?? empty, href: '/crawl' },
+  ];
+  const ship = stats?.ordersToShip;
+  const review = price?.success ? price.counts?.total ?? 0 : null;
+  const todayRows: ReceiptRow[] = [
+    { key: 'ship', label: L.today.ship, value: ship ?? empty, href: '/orders', hot: (ship ?? 0) > 0 },
+    { key: 'price', label: L.today.price, value: review ?? empty, href: '/products/price-review', hot: (review ?? 0) > 0 },
   ];
 
   return (
-    <section className="gd-ledger gd-desk__c5" aria-label={D.ledger.title}>
-      <img className="gd-ledger__lace" src="/garden/d1/g_lace.webp" alt="" />
-      <div className="gd-stamp">
-        <div className="gd-stamp__in">
-          <div className="gd-stamp__h gd-script">{D.ledger.title}</div>
-          <div className="gd-kpi">
-            {kpis.map((k) => (
-              <div key={k.key}>
-                <span className="gd-eyebrow">{k.en}</span>
-                <b className="gd-mono">{k.down ? kpiStrings.naverDown : k.value}</b>
-                <span className="gd-kpi__ko">{k.ko}</span>
-              </div>
-            ))}
-          </div>
-          <div className="gd-st-rows">
-            {rows.map((r) => (
-              <Link key={r.key} href={r.href} className="gd-lr">
-                <span>{r.label}</span>
-                <span className="gd-mono">{typeof r.n === 'number' ? r.n.toLocaleString('ko-KR') : empty}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
+    <section className="gd-ledger gd-desk__c5" aria-label={L.title}>
+      <ReceiptShell tone="day" art="kkotti">
+        <div className="gd-rc__title"><ReceiptTitle text={L.title} /></div>
+        <ReceiptCells cells={cells} />
+        <ReceiptList
+          empty={empty}
+          sections={[
+            { title: L.status, rows: status },
+            { title: L.today.title, rows: todayRows },
+          ]}
+        />
+        <ReceiptFoot line={line} sign={L.sign} />
+      </ReceiptShell>
     </section>
   );
 }

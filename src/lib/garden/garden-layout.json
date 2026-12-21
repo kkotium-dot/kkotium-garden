@@ -1,0 +1,32 @@
+{
+  "outlineThicknessCqw": 0.2,
+  "objects": [
+    { "key": "willow", "img": "g_willow", "raw": "willow", "left": 8.69, "top": 9.348, "width": 16.27, "rot": -4, "outline": false, "z": 1, "visible": true },
+    { "key": "tub", "img": "g_tub", "raw": "tub", "left": 22.143, "top": 24.035, "width": 14.444, "rot": -2, "outline": false, "z": 1, "visible": true },
+    { "key": "house", "img": "g_house", "raw": "house", "left": 55.04, "top": 12.343, "width": 18.492, "rot": 3, "outline": false, "z": 1, "visible": true },
+    { "key": "care", "img": "g_care", "raw": "care", "left": 70.635, "top": 25.818, "width": 15.556, "rot": 4, "outline": false, "z": 1, "visible": true },
+    { "key": "fountain", "img": "g_fountain", "raw": "fountain", "left": 39.563, "top": 28.208, "width": 16.746, "rot": 2, "outline": false, "z": 1, "visible": true },
+    { "key": "hive", "img": "g_hive", "raw": "hive", "left": 11.349, "top": 51.472, "width": 10, "rot": 5, "outline": false, "z": 1, "visible": true },
+    { "key": "cart", "img": "g_cart", "raw": "cart", "left": 20.213, "top": 50.638, "width": 12.063, "rot": 6, "outline": false, "z": 1, "visible": true },
+    { "key": "bed", "img": "g_bed", "left": 60, "top": 56.311, "width": 13.651, "rot": -4, "outline": false, "z": 1, "visible": true },
+    { "key": "barn", "img": "g_barn", "raw": "barn", "left": 75.556, "top": 47.264, "width": 12.54, "rot": 1, "outline": false, "z": 1, "visible": true }
+  ],
+  "gate": { "img": "g_gate_kkotium", "raw": "gate", "left": 37, "top": 58, "width": 26, "rot": 0, "outline": false, "z": 2, "visible": true },
+  "hotspots": [
+    { "key": "gate", "left": 42.9, "top": 62.7, "width": 15.9, "height": 21.4, "z": 3, "visible": true },
+    { "key": "letters", "left": 37, "top": 70.4, "width": 4, "height": 7.4, "z": 3, "visible": true }
+  ],
+  "kkotti": { "left": 37.937, "top": 11.628, "width": 12.54, "rot": -5, "outline": true, "z": 4, "visible": true },
+  "flamingo": { "img": "g_flamingo", "left": 88.492, "top": 41.981, "width": 8.73, "rot": 0, "outline": false, "z": 1, "visible": true },
+  "satin": { "img": "g_satin", "left": 79.206, "top": 76.512, "width": 16.984, "rot": 6, "outline": false, "z": 2, "visible": true },
+  "sun": { "left": 89.5, "top": -6, "width": 9.5, "rot": 0, "z": 0, "visible": true, "spinSeconds": 40 },
+  "moon": { "left": 1.5, "top": 1, "width": 7.5, "rot": -8, "z": 0, "visible": true },
+  "stars": [
+    { "img": "star_a", "left": 14, "top": 4, "width": 3, "delay": 0 },
+    { "img": "star_c", "left": 46, "top": 2.5, "width": 2.2, "delay": 0.7 },
+    { "img": "star_b", "left": 78, "top": 5, "width": 2.6, "delay": 1.3 },
+    { "img": "star_d", "left": 93, "top": 22, "width": 2, "delay": 0.4 },
+    { "img": "star_e", "left": 3, "top": 30, "width": 2, "delay": 1.0 },
+    { "img": "star_a", "left": 64, "top": 3, "width": 2.4, "delay": 1.7 }
+  ]
+}
