@@ -6,25 +6,42 @@
   "orders": "ORDERS",
   "shipped": "SHIPPED",
   "decide": "DECIDE",
-  "vsLastWeek": "지난주 {day} 대비",
-  "lastWeekNone": "지난주 {day} 매출 없음",
-  "firstAt": "첫 주문 {time}",
-  "noOrder": "오늘 주문 없음",
-  "shippedSub": "완료 / 오늘 주문",
-  "rescued": "오늘 살린 상품 {n}개",
-  "decideSub": "처분 대기",
   "tomorrow": "TOMORROW",
   "tomorrowNone": "내일 미뤄 둔 일이 없어요",
   "todo": {
-    "toShip": { "label": "남은 발송 {n}건", "href": "/orders" },
-    "substitute": { "label": "품절 대체 찾기 {n}개", "href": "/products/out-of-stock" },
-    "marginWarn": { "label": "마진 경고 {n}개", "href": "/products/price-review" }
+    "toShip": {
+      "label": "남은 발송 {n}건",
+      "href": "/orders"
+    },
+    "substitute": {
+      "label": "품절 대체 찾기 {n}개",
+      "href": "/products/out-of-stock"
+    },
+    "marginWarn": {
+      "label": "마진 경고 {n}개",
+      "href": "/products/price-review"
+    }
   },
   "sign": "xo kkotti",
   "close": "하루 닫기",
-  "save": "이미지로 저장",
   "closedLine": "the garden is asleep. you should be too.",
   "reopen": "다시 열기",
-  "fileName": "tonights-garden-{date}.png",
-  "weekdays": ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"]
+  "weekdays": [
+    "일요일",
+    "월요일",
+    "화요일",
+    "수요일",
+    "목요일",
+    "금요일",
+    "토요일"
+  ],
+  "today": "TODAY",
+  "firstOrder": "첫 주문",
+  "firstOrderNone": "오늘 주문 없음",
+  "vsLabel": "지난주 {day} 대비",
+  "vsNone": "지난주 {day} 매출 없음",
+  "rescuedLabel": "오늘 살린 상품",
+  "toShipLabel": "남은 발송",
+  "unitCount": "개",
+  "unitCase": "건"
 }
