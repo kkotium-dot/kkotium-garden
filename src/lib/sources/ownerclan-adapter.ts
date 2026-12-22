@@ -769,6 +769,56 @@ export async function diagnoseOwnerClan(sampleKey: string | null, searchKeyword:
   return out;
 }
 
+/**
+ * 12-22: per-step timing of the read paths the crons use, with no retry, no
+ * queue and no short budget, so prod can be compared with the Mac. Read-only.
+ */
+export interface OwnerClanProbeStep { step: string; httpStatus: number | null; ms: number; items: number | null; error?: string }
+
+export async function probeOwnerClan(keys: string[], timeoutMs = 60_000): Promise<OwnerClanProbeStep[]> {
+  const steps: OwnerClanProbeStep[] = [];
+  let t0 = Date.now();
+  let token: string;
+  try {
+    token = await getToken();
+    steps.push({ step: 'auth', httpStatus: 200, ms: Date.now() - t0, items: null });
+  } catch (e) {
+    steps.push({ step: 'auth', httpStatus: null, ms: Date.now() - t0, items: null, error: describeSourceError(e, 300) });
+    return steps;
+  }
+  const bulk = 'query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key price status production metadata options { price quantity optionAttributes { name value } } } }';
+  const one = 'query($key: ID!) { item(key: $key) { key status } }';
+  const calls: Array<[string, string, Record<string, unknown>]> = [
+    [`itemsByKeys x${keys.length}`, bulk, { keys }],
+    ['itemsByKeys x1', bulk, { keys: keys.slice(0, 1) }],
+    ['item x1 (key status only)', one, { key: keys[0] }],
+  ];
+  for (const [step, query, variables] of calls) {
+    await sleep(OWC_MIN_GAP_MS);
+    const url = new URL(GRAPHQL_URL);
+    url.searchParams.set('query', query);
+    url.searchParams.set('variables', JSON.stringify(variables));
+    t0 = Date.now();
+    const out: OwnerClanProbeStep = { step, httpStatus: null, ms: 0, items: null };
+    try {
+      const res = await fetch(url.toString(), { method: 'GET', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(timeoutMs) });
+      out.httpStatus = res.status;
+      const body = await res.text();
+      if (!res.ok) out.error = excerpt(body);
+      else {
+        const json = JSON.parse(body) as { data?: { itemsByKeys?: unknown[]; item?: unknown }; errors?: Array<{ message: string }> };
+        out.items = json.data?.itemsByKeys?.length ?? (json.data?.item ? 1 : 0);
+        if (json.errors?.length) out.error = redactSecrets(json.errors.map((x) => x.message).join('; ')).slice(0, 300);
+      }
+    } catch (e) {
+      out.error = describeSourceError(e, 300);
+    }
+    out.ms = Date.now() - t0;
+    steps.push(out);
+  }
+  return steps;
+}
+
 async function diagnoseSearch(token: string, keyword: string): Promise<NonNullable<OwnerClanDiagnosis['search']>> {
   const url = new URL(GRAPHQL_URL);
   url.searchParams.set('query', ALL_ITEMS_SEARCH_QUERY);
