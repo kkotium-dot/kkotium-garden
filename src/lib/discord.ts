@@ -78,6 +78,7 @@ export async function sendDiscord(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5_000),
     });
     return { ok: res.ok, status: res.status };
   } catch (e) {
