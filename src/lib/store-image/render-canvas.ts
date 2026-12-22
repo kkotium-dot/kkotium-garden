@@ -1,12 +1,17 @@
 // src/lib/store-image/render-canvas.ts
 // Store image maker: draws one product into a canvas for a Kakao format, in the
 // look of concept board v8 #kakao (receipt ticket, pink paper with a card
-// number, numbered square for the wide list). Browser only.
+// number, numbered square for the wide list), plus the three single images:
+// wide list first cell, shipping notice ticket and tear-off coupon. Browser only.
 import {
   STORE_IMAGE_FORMATS,
   formatWon,
   proxiedImageUrl,
   wrapLines,
+  isNoticeFormat,
+  type NoticeFormatKey,
+  type NoticeInput,
+  type ProductFormatKey,
   type StoreImageFormatKey,
   type StoreImageProduct,
 } from './formats';
@@ -21,13 +26,19 @@ const DIVIDER = '#F6779F';
 
 const PAPER_A = '/garden/d1/paper_a.webp';
 const PAPER_B = '/garden/d1/paper_b.webp';
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@600&family=IBM+Plex+Mono:wght@600&family=Pinyon+Script&family=Special+Elite&display=swap';
+const PAPER_RED = '/garden/d1/red_paper.webp';
+const PAPER_NIGHT = '/garden/d1/night_ink_paper_sm.webp';
+const PAPER_CANVAS = '/garden/d1/paper_canvas_strip.webp';
+const KEY_IMG = '/garden/d1/key.webp';
+const PINK2 = '#FFC2E3';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@600&family=IBM+Plex+Mono:wght@600&family=Pinyon+Script&family=Special+Elite&family=Playfair+Display:ital,wght@1,500&display=swap';
 
 const SERIF = '"Cormorant SC", serif';
 const SCRIPT = '"Pinyon Script", cursive';
 const TYPE = '"Special Elite", monospace';
 const MONO = '"IBM Plex Mono", monospace';
 const DISPLAY = '"KK Jheri", "Pinyon Script"';
+const ITALIC = '"Playfair Display", serif';
 
 // Canvas text does not trigger web font loading, so load everything up front.
 let fontsPromise: Promise<void> | null = null;
@@ -49,6 +60,7 @@ function ensureFonts(): Promise<void> {
       document.fonts.load(`30px ${SCRIPT}`),
       document.fonts.load(`20px ${TYPE}`),
       document.fonts.load(`600 20px ${MONO}`),
+      document.fonts.load(`italic 500 20px ${ITALIC}`),
     ]);
   })();
   return fontsPromise;
@@ -124,9 +136,44 @@ function nameLines(x: Ctx, name: string, ax: number, y: number, maxW: number, si
   return y;
 }
 
-/** 800x600: a tilted receipt ticket with the product on it. */
-function drawWide(x: Ctx, p: StoreImageProduct, img: HTMLImageElement | null, a: HTMLImageElement | null, b: HTMLImageElement | null, number: number) {
-  paper(x, b, 0, 0, 800, 600);
+/** Serif capitals with one red script initial, centred on cx. */
+function header(x: Ctx, [before, initial, after]: [string, string, string], cx: number, y: number) {
+  const parts: [string, string, string][] = [
+    [before, `600 44px ${SERIF}`, INK],
+    [initial, `64px ${SCRIPT}`, RED],
+    [after, `600 44px ${SERIF}`, INK],
+  ];
+  const widths = parts.map(([t, f]) => { x.font = f; return x.measureText(t).width; });
+  let hx = cx - widths.reduce((s, w) => s + w, 0) / 2;
+  x.textAlign = 'left';
+  parts.forEach(([t, f, c], i) => {
+    x.font = f;
+    x.fillStyle = c;
+    x.fillText(t, hx, y);
+    hx += widths[i];
+  });
+}
+
+/** Round red number stamp centred on (cx, cy). */
+function stamp(x: Ctx, cx: number, cy: number, number: number) {
+  x.save();
+  x.translate(cx, cy);
+  x.rotate((12 * Math.PI) / 180);
+  x.beginPath();
+  x.arc(0, 0, 38, 0, Math.PI * 2);
+  x.fillStyle = RED;
+  x.fill();
+  x.fillStyle = WHITE;
+  x.textAlign = 'center';
+  x.font = `600 18px ${MONO}`;
+  x.fillText('NO.', 0, -4);
+  x.fillText(String(number).padStart(2, '0'), 0, 18);
+  x.restore();
+}
+
+/** 800x600: a tilted receipt ticket with the product on it, on the red paper. */
+function drawWide(x: Ctx, p: StoreImageProduct, img: HTMLImageElement | null, a: HTMLImageElement | null, red: HTMLImageElement | null, number: number) {
+  paper(x, red, 0, 0, 800, 600);
   x.save();
   x.translate(400, 300);
   x.rotate((-2 * Math.PI) / 180);
@@ -139,21 +186,7 @@ function drawWide(x: Ctx, p: StoreImageProduct, img: HTMLImageElement | null, a:
 
   paper(x, a, 16, 16, 688, 92);
   x.strokeRect(16, 16, 688, 92);
-  // Header: serif capitals with one red script initial.
-  const parts: [string, string, string][] = [
-    ['NEW IN THE ', `600 44px ${SERIF}`, INK],
-    ['G', `64px ${SCRIPT}`, RED],
-    ['ARDEN', `600 44px ${SERIF}`, INK],
-  ];
-  const widths = parts.map(([t, f]) => { x.font = f; return x.measureText(t).width; });
-  let hx = 360 - widths.reduce((s, w) => s + w, 0) / 2;
-  x.textAlign = 'left';
-  parts.forEach(([t, f, c], i) => {
-    x.font = f;
-    x.fillStyle = c;
-    x.fillText(t, hx, 78);
-    hx += widths[i];
-  });
+  header(x, ['NEW IN THE ', 'G', 'ARDEN'], 360, 78);
 
   photo(x, img, 32, 132, 348);
 
@@ -179,18 +212,7 @@ function drawWide(x: Ctx, p: StoreImageProduct, img: HTMLImageElement | null, a:
   x.textAlign = 'right';
   x.fillText('kkotium', 688, 500);
 
-  // Round number stamp on the top right corner.
-  x.translate(704, 8);
-  x.rotate((12 * Math.PI) / 180);
-  x.beginPath();
-  x.arc(0, 0, 38, 0, Math.PI * 2);
-  x.fillStyle = RED;
-  x.fill();
-  x.fillStyle = WHITE;
-  x.textAlign = 'center';
-  x.font = `600 18px ${MONO}`;
-  x.fillText('NO.', 0, -4);
-  x.fillText(String(number).padStart(2, '0'), 0, 18);
+  stamp(x, 704, 8, number);
   x.restore();
 }
 
@@ -220,17 +242,154 @@ function drawListItem(x: Ctx, img: HTMLImageElement | null, b: HTMLImageElement 
   numberTag(x, String(number).padStart(2, '0'), 64, 64, 64, 'left');
 }
 
-export async function renderStoreImage(
-  canvas: HTMLCanvasElement,
-  p: StoreImageProduct,
-  key: StoreImageFormatKey,
-  position: { number: number; total: number },
-): Promise<void> {
+/** 800x400: first cell of the wide list, night tone. */
+function drawListHead(x: Ctx, night: HTMLImageElement | null) {
+  if (night) drawCover(x, night, 0, 0, 800, 400);
+  else { x.fillStyle = INK; x.fillRect(0, 0, 800, 400); }
+  x.textAlign = 'center';
+  x.font = `120px ${SCRIPT}`;
+  x.fillStyle = PINK;
+  x.fillText('Weekly', 400, 210);
+  x.font = `italic 500 54px ${ITALIC}`;
+  x.fillStyle = PINK2;
+  x.fillText('garden picks', 400, 290);
+}
+
+/** 800x600: shipping notice as a receipt ticket ("ON ITS WAY"). */
+function drawShipping(x: Ctx, v: NoticeInput, a: HTMLImageElement | null, b: HTMLImageElement | null) {
+  paper(x, b, 0, 0, 800, 600);
+  x.save();
+  x.translate(400, 300);
+  x.rotate((-3 * Math.PI) / 180);
+  x.translate(-312, -216);
+  x.fillStyle = WHITE;
+  x.fillRect(0, 0, 624, 432);
+  x.strokeStyle = INK;
+  x.lineWidth = 2;
+  x.strokeRect(0, 0, 624, 432);
+  paper(x, a, 0, 0, 624, 112);
+  x.strokeRect(0, 0, 624, 112);
+  header(x, ['ON ITS ', 'W', 'AY'], 312, 76);
+
+  const rows: [string, string][] = [
+    ['ORDER', v.orderItem.trim()],
+    ['SHIPPED', v.shippedOn.trim()],
+    ['FROM', 'KKOTIUM GARDEN'],
+    ['NOTE', 'handle with love'],
+  ];
+  rows.forEach(([label, value], i) => {
+    const top = 112 + i * 80;
+    if (i) {
+      x.fillStyle = DIVIDER;
+      x.fillRect(0, top, 624, 2);
+    }
+    x.font = `26px ${TYPE}`;
+    x.fillStyle = INK;
+    x.textAlign = 'left';
+    x.fillText(label, 32, top + 49);
+    x.font = `26px ${TYPE}, ${bodyFont()}`;
+    x.textAlign = 'right';
+    const [line = ''] = wrapLines((s) => x.measureText(s).width, value, 390, 1);
+    x.fillText(line, 592, top + 49);
+  });
+  stamp(x, 616, 4, 1);
+  x.restore();
+}
+
+/** 800x600: tear-off seed coupon on pink canvas paper. */
+function drawCoupon(x: Ctx, v: NoticeInput, canvasPaper: HTMLImageElement | null, key: HTMLImageElement | null) {
+  if (canvasPaper) drawCover(x, canvasPaper, 0, 0, 800, 600);
+  else { x.fillStyle = PINK2; x.fillRect(0, 0, 800, 600); }
+
+  // Ticket halves with a punched notch where they meet, over an ink drop shadow.
+  const top = 132;
+  const h = 336;
+  const cut = 540;
+  const half = (left: number, right: number, dy: number) => {
+    x.beginPath();
+    if (left < cut) {
+      x.moveTo(left + 20, top + dy);
+      x.lineTo(cut - 18, top + dy);
+      x.arc(cut, top + dy, 18, Math.PI, Math.PI / 2, true);
+      x.lineTo(cut, top + h - 18 + dy);
+      x.arc(cut, top + h + dy, 18, -Math.PI / 2, Math.PI, true);
+      x.lineTo(left + 20, top + h + dy);
+      x.arcTo(left, top + h + dy, left, top + h - 20 + dy, 20);
+      x.arcTo(left, top + dy, left + 20, top + dy, 20);
+    } else {
+      x.moveTo(cut + 18, top + dy);
+      x.arcTo(right, top + dy, right, top + 20 + dy, 20);
+      x.arcTo(right, top + h + dy, right - 20, top + h + dy, 20);
+      x.lineTo(cut + 18, top + h + dy);
+      x.arc(cut, top + h + dy, 18, 0, -Math.PI / 2, true);
+      x.lineTo(cut, top + 18 + dy);
+      x.arc(cut, top + dy, 18, Math.PI / 2, 0, true);
+    }
+    x.closePath();
+  };
+  for (const [fill, dy] of [[INK, 8], [RED, 0]] as const) {
+    half(64, cut, dy);
+    x.fillStyle = fill;
+    x.fill();
+  }
+  for (const [fill, dy] of [[INK, 8], [PINK3, 0]] as const) {
+    half(cut, 736, dy);
+    x.fillStyle = fill;
+    x.fill();
+  }
+  x.save();
+  x.setLineDash([12, 10]);
+  x.strokeStyle = INK;
+  x.lineWidth = 3;
+  x.beginPath();
+  x.moveTo(cut, top + 22);
+  x.lineTo(cut, top + h - 22);
+  x.stroke();
+  x.restore();
+
+  x.textAlign = 'left';
+  x.font = `600 24px ${MONO}`;
+  x.fillStyle = PINK2;
+  x.fillText('SEED COUPON', 104, 214);
+  x.font = `112px ${DISPLAY}, cursive`;
+  x.fillStyle = WHITE;
+  x.fillText(`${Number(v.percent) || 0}% OFF`, 104, 344, 400);
+  x.font = `24px ${TYPE}, ${bodyFont()}`;
+  x.fillStyle = PINK2;
+  x.fillText(v.period.trim(), 104, 412, 400);
+
+  if (key) {
+    const kh = 130;
+    const kw = (kh * key.naturalWidth) / key.naturalHeight;
+    x.drawImage(key, 638 - kw / 2, 188, kw, kh);
+  }
+  x.textAlign = 'center';
+  x.font = `24px ${TYPE}`;
+  x.fillStyle = INK;
+  x.fillText('TEAR', 638, 368);
+  x.fillText('HERE', 638, 398);
+}
+
+export type RenderJob =
+  | { key: ProductFormatKey; product: StoreImageProduct; number: number; total: number }
+  | { key: NoticeFormatKey; notice: NoticeInput };
+
+export async function renderStoreImage(canvas: HTMLCanvasElement, job: RenderJob): Promise<void> {
+  const { key } = job;
   const f = STORE_IMAGE_FORMATS[key];
-  const [img, a, b] = await Promise.all([
-    loadImage(proxiedImageUrl(p.imageUrl)),
-    loadImage(PAPER_A),
-    loadImage(PAPER_B),
+  const assets: Record<StoreImageFormatKey, string[]> = {
+    wide: [PAPER_A, PAPER_RED],
+    carousel: [PAPER_B],
+    listItem: [PAPER_B],
+    listHead: [PAPER_NIGHT],
+    shipping: [PAPER_A, PAPER_B],
+    coupon: [PAPER_CANVAS, KEY_IMG],
+  };
+  const [[img, a, b]] = await Promise.all([
+    Promise.all([
+      'product' in job ? loadImage(proxiedImageUrl(job.product.imageUrl)) : Promise.resolve(null),
+      ...assets[key].map(loadImage),
+    ]),
     ensureFonts(),
   ]);
   // Size and draw after every await, so two renders never interleave on one canvas.
@@ -238,9 +397,15 @@ export async function renderStoreImage(
   canvas.height = f.height;
   const x = canvas.getContext('2d');
   if (!x) throw new Error('no canvas context');
-  if (key === 'wide') drawWide(x, p, img, a, b, position.number);
-  else if (key === 'carousel') drawCarousel(x, p, img, b, position.number, position.total);
-  else drawListItem(x, img, b, position.number);
+  if ('product' in job) {
+    if (job.key === 'wide') drawWide(x, job.product, img, a, b, job.number);
+    else if (job.key === 'carousel') drawCarousel(x, job.product, img, a, job.number, job.total);
+    else drawListItem(x, img, a, job.number);
+  } else if (isNoticeFormat(key)) {
+    if (key === 'listHead') drawListHead(x, a);
+    else if (key === 'shipping') drawShipping(x, job.notice, a, b);
+    else drawCoupon(x, job.notice, a, b);
+  }
 }
 
 export function saveCanvasPng(canvas: HTMLCanvasElement, fileName: string): Promise<void> {

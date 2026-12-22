@@ -1,9 +1,12 @@
 // src/lib/store-image/formats.ts
-// Store image maker v1: the three Kakao channel message image formats and the
-// pure helpers that map a product to what a canvas needs. No DOM, no DB.
+// Store image maker v1: the Kakao channel message image formats and the pure
+// helpers that map a product to what a canvas needs. No DOM, no DB.
 // Sizes follow the Kakao Business guide (docs/design/STORE_IMAGE_MAKER_DESIGN_2026-12-21.md).
 
-export type StoreImageFormatKey = 'wide' | 'carousel' | 'listItem';
+export type ProductFormatKey = 'wide' | 'carousel' | 'listItem';
+/** Single images that are not one-per-product. */
+export type NoticeFormatKey = 'listHead' | 'shipping' | 'coupon';
+export type StoreImageFormatKey = ProductFormatKey | NoticeFormatKey;
 
 export interface StoreImageFormat {
   key: StoreImageFormatKey;
@@ -15,9 +18,45 @@ export const STORE_IMAGE_FORMATS: Record<StoreImageFormatKey, StoreImageFormat> 
   wide: { key: 'wide', width: 800, height: 600 },
   carousel: { key: 'carousel', width: 800, height: 400 },
   listItem: { key: 'listItem', width: 800, height: 800 },
+  listHead: { key: 'listHead', width: 800, height: 400 },
+  shipping: { key: 'shipping', width: 800, height: 600 },
+  coupon: { key: 'coupon', width: 800, height: 600 },
 };
 
-export const STORE_IMAGE_FORMAT_ORDER: StoreImageFormatKey[] = ['wide', 'carousel', 'listItem'];
+export const STORE_IMAGE_FORMAT_ORDER: StoreImageFormatKey[] = ['wide', 'carousel', 'listHead', 'listItem', 'shipping', 'coupon'];
+
+export function isNoticeFormat(k: StoreImageFormatKey): k is NoticeFormatKey {
+  return k === 'listHead' || k === 'shipping' || k === 'coupon';
+}
+
+/** What the seller types for the shipping notice and the coupon. */
+export interface NoticeInput {
+  orderItem: string;
+  shippedOn: string;
+  percent: string;
+  period: string;
+}
+
+export const EMPTY_NOTICE: NoticeInput = { orderItem: '', shippedOn: '', percent: '', period: '' };
+
+/** A notice is saved only with real values, never with blanks. */
+export function isNoticeReady(k: NoticeFormatKey, v: NoticeInput): boolean {
+  if (k === 'shipping') return !!v.orderItem.trim() && !!v.shippedOn.trim();
+  if (k === 'coupon') {
+    const n = Number(v.percent);
+    return Number.isInteger(n) && n >= 1 && n <= 99 && !!v.period.trim();
+  }
+  return true;
+}
+
+/** Carousel cards are numbered within groups of this size (STORE-IMG-1 = A). */
+export const CAROUSEL_GROUP = 6;
+
+/** Number of card `index` (0-based) inside its group, and that group's size. */
+export function cardPosition(index: number, count: number, group = CAROUSEL_GROUP): { number: number; total: number } {
+  const start = Math.floor(index / group) * group;
+  return { number: index - start + 1, total: Math.min(group, count - start) };
+}
 
 export interface StoreImageProduct {
   id: string;
