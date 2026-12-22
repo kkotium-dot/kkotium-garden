@@ -1266,8 +1266,8 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 /* P4.7 #3/#4 receipt (Today's Garden and Tonight's Garden). Order outside in:
    white stamp paper with holes evenly on all four sides (mask = round-tiled
    radial holes + a linear fill of the middle) > inner white paper with a 1px
-   ink line > pink title strip > four cells between 1.5px black rules > pink
-   ledger paper with light red lines > the day's line and a signature. */
+   ink line > pink title strip > four cells between 1.5px black rules > light pink
+   ledger paper with light red lines (edge to edge, one vertical rule) > the day's line and a signature. */
 .gd-ledger { position: relative; }
 .gd-rcw { position: relative; padding: 0 0 8px; color: var(--gd-ink); --rc-line: color-mix(in srgb, #E62310 34%, #FFA2D7); }
 .gd-rcw__lace { position: absolute; right: 0; top: 50%; height: 78%; width: auto; transform: translate(34%, -50%) rotate(3deg) scaleX(-1); z-index: 0; pointer-events: none; }
@@ -1282,28 +1282,31 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
   margin: 0; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 30px; line-height: 1; letter-spacing: .06em;
   color: var(--gd-ink); text-transform: uppercase;
 }
-.gd-rc__g { font-family: var(--gd-font-hand); font-weight: 400; font-size: 1.45em; line-height: 0; letter-spacing: 0; color: var(--gd-red); margin: 0 .02em 0 .04em; vertical-align: -.08em; }
+.gd-rc__g { font-family: var(--gd-font-hand); font-weight: 400; font-size: 1.45em; line-height: 0; letter-spacing: 0; color: var(--gd-ink); margin: 0 .02em 0 .04em; vertical-align: -.08em; }
 .gd-rc__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; background: #fff; }
 .gd-rc__cell { padding: 10px 6px 11px; min-width: 0; text-align: center; }
 .gd-rc__cell + .gd-rc__cell { border-left: 1px solid rgba(32, 16, 16, .22); }
 .gd-rc__cell dt { font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 15px; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--gd-ink); }
 .gd-rc__cell dd { margin: 7px 0 0; font-family: var(--font-special-elite), 'Special Elite', var(--gd-font-mono), monospace; font-size: 17px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gd-rc__list {
-  background: var(--gd-pink-mid) url('/garden/d1/paper_b.webp') center / cover; padding: 6px 0 4px;
+  position: relative; padding: 6px 0 10px;
+  background: linear-gradient(rgba(255, 243, 249, .55), rgba(255, 243, 249, .55)), var(--gd-pink-mid) url('/garden/d1/paper_b.webp') center / cover;
 }
-.gd-rc__sec + .gd-rc__sec { margin-top: 4px; border-top: 1.5px solid #000; padding-top: 2px; }
-.gd-rc__sh { margin: 0; padding: 10px 16px 3px; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 16px; line-height: 1; letter-spacing: .2em; text-transform: uppercase; color: #B5122A; }
+/* Faint vertical rule next to the number column, full list height. */
+.gd-rc__list::after { content: ''; position: absolute; top: 0; bottom: 0; right: 50px; width: 1px; background: var(--rc-line); pointer-events: none; }
+.gd-rc__sh { margin: 0; padding: 12px 14px 5px; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 600; font-size: 14px; line-height: 1.2; letter-spacing: .14em; text-transform: uppercase; color: var(--rc-line); border-bottom: 1px solid var(--rc-line); }
 .gd-rc__row {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 30px; line-height: 30px;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 14px; min-height: 30px; line-height: 30px;
   font-family: var(--font-special-elite), 'Special Elite', var(--gd-font-mono), Pretendard, monospace; font-size: 13.5px; text-transform: uppercase; letter-spacing: .02em;
   color: var(--gd-ink); text-decoration: none; border-bottom: 1px solid var(--rc-line);
 }
-.gd-rc__sec .gd-rc__row:last-child { border-bottom: 0; }
+.gd-rc__sec:last-child .gd-rc__row:last-child { border-bottom: 0; }
 a.gd-rc__row:hover { background: var(--gd-ink); color: var(--gd-blush); }
 a.gd-rc__row:hover .gd-rc__v.is-hot { color: var(--gd-pink); }
 a.gd-rc__row:focus-visible { outline: 2px dashed var(--gd-red); outline-offset: -2px; }
 .gd-rc__lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
-.gd-rc__v { flex-shrink: 0; text-align: right; }
+.gd-rc__lb:only-child { max-width: calc(100% - 42px); }
+.gd-rc__v { flex-shrink: 0; min-width: 24px; text-align: right; }
 .gd-rc__v.is-hot { color: var(--gd-red); }
 .gd-rc__box { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--gd-ink); background: #fff; flex-shrink: 0; }
 .gd-rc__foot { background: #fff; padding: 14px 18px 12px; text-align: center; }
