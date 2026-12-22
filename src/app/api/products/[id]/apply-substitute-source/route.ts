@@ -127,7 +127,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       // Event log is best-effort.
     }
     let fresh: { qty: number; status: string } | null = null;
-    try { fresh = await pollSingleProduct(productNo); } catch { fresh = null; }
+    try { fresh = await pollSingleProduct(productNo); } catch (e) {
+      console.warn(`[apply-substitute-source] stock read failed for ${productNo}: ${e instanceof Error ? e.message.slice(0, 300) : String(e)}`);
+      fresh = null;
+    }
     return NextResponse.json({ success: true, dryRun: false, plan, supplierCreated: supplier?.created ?? false, freshSnapshot: fresh });
   } catch (e: unknown) {
     return NextResponse.json({ success: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

@@ -170,6 +170,10 @@ export async function syncOptionStock(): Promise<OptionStockSyncResult> {
     // supplier (disposition.ts SUPPLIER_ENDED_STATUSES) -> no options to read;
     // 12-12 run: most of the 21 failures were exactly these.
     if (snap.status && SUPPLIER_ENDED_STATUSES.includes(snap.status)) { result.skippedEnded += 1; continue; }
+    // 12-23: OwnerClan options arrive with the inventory poll's bulk call, which
+    // stores them on the snapshot. A per-item read here (8s limit, 13s+ answers)
+    // never succeeded and wrote an error over the stored options.
+    if (trackedPlatform(p, snap.productNo) === 'OWC') continue;
     cands.push({
       productId: p.id,
       snapshotId: snap.id,

@@ -17,7 +17,7 @@ import { withCronLogging } from '@/lib/cron/with-logging';
 import { partialHeaders } from '@/lib/cron/poll-budget';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60; // 60 seconds for full polling cycle
+export const maxDuration = 300; // OwnerClan reads take 31-90s+ (12-23)
 
 export const GET = withCronLogging('/api/cron/inventory-sync', async (request: NextRequest) => {
   // Authenticate Vercel Cron

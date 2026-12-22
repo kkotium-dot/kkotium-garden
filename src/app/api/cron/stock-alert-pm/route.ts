@@ -34,7 +34,7 @@ import { pollAppRegisteredInventory } from '@/lib/dome-inventory-poller';
 import { partialHeaders } from '@/lib/cron/poll-budget';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60; // inventory poll + alert check both run here now
+export const maxDuration = 300; // OwnerClan reads take 31-90s+ (12-23)
 
 function isAuthorized(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
@@ -53,10 +53,12 @@ export const GET = withCronLogging('/api/cron/stock-alert-pm', async (req: NextR
     // best-effort: a poll failure must not block the alert check that
     // follows -- the AM snapshot is still better than no alert at all).
     let pollResult: Awaited<ReturnType<typeof pollAppRegisteredInventory>> | null = null;
+    let pollError = '';
     try {
       // POLL-BUDGET: leaves room for the alert check below.
-      pollResult = await pollAppRegisteredInventory({ budgetMs: 42_000 });
+      pollResult = await pollAppRegisteredInventory({ budgetMs: 270_000 });
     } catch (e: unknown) {
+      pollError = e instanceof Error ? e.message : String(e);
       console.error('[cron/stock-alert-pm] inventory re-poll failed (continuing with existing snapshots):', e instanceof Error ? e.message : e);
     }
 
@@ -67,7 +69,7 @@ export const GET = withCronLogging('/api/cron/stock-alert-pm', async (req: NextR
     });
     const result = await runStockOutAlertCheck(products);
     return NextResponse.json({ ok: true, poll: pollResult, stockAlert: result, timestamp: new Date().toISOString() },
-      { headers: pollResult ? partialHeaders(pollResult) : { 'x-cron-outcome': 'error_poll' } });
+      { headers: pollResult ? partialHeaders(pollResult) : { 'x-cron-outcome': 'error_poll', 'x-cron-error': encodeURIComponent(pollError.slice(0, 400)) } });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('[cron/stock-alert-pm] error:', msg);

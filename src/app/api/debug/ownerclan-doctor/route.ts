@@ -26,10 +26,8 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const host = request.headers.get('host') ?? '';
   const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-  // Preview deployments are behind Vercel Authentication; this route only reads.
-  const isPreview = process.env.VERCEL_ENV === 'preview';
   const given = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? url.searchParams.get('secret');
-  if (!isLocal && !isPreview && process.env.CRON_SECRET && given !== process.env.CRON_SECRET) {
+  if (!isLocal && process.env.CRON_SECRET && given !== process.env.CRON_SECRET) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

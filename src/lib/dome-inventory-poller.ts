@@ -45,7 +45,7 @@ import { getStoredMarginRates } from '@/lib/seller-grade.server';
 import { chainKey, chainOf, pickTrackedEntry, type ChainEntry, type ChainReading } from '@/lib/products/supplier-chain';
 import { INV_STATUS_NOT_FOUND } from '@/lib/sources/domemae-adapter';
 import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/sources';
-import { describeSourceError, INV_STATUS_ERROR, storableErrorReason } from '@/lib/sources/source-adapter';
+import { describeSourceError, INV_STATUS_ERROR, storableErrorReason, SourceAdapterError } from '@/lib/sources/source-adapter';
 import { summarizeOptionStock } from '@/lib/sources/option-stock';
 import type { StoredOptionStock } from '@/lib/option-stock-sync';
 import { orderStalestFirst, runBatchesUntil } from '@/lib/cron/poll-budget';
@@ -69,7 +69,7 @@ const CHUNK_CONCURRENCY = 4;
 const COMPETITOR_MAX_PER_RUN = 40;
 /** Z-COMP: platforms whose products skip competitor tracking (slow keyword search). */
 const COMPETITOR_SKIP_PLATFORMS: ReadonlySet<string> = new Set(['OWC']);
-const TIME_BUDGET_MS = 48_000; // cron maxDuration is 60s
+const TIME_BUDGET_MS = 270_000; // every polling route has maxDuration 300s
 // POLL-BUDGET: reading stops this long before the deadline, so there is time to
 // save and judge what was read. Products are saved and judged PROCESS_BATCH at
 // a time; a competitor search is not started with less than COMPETITOR_MIN_MS.
@@ -596,10 +596,13 @@ async function fillEmptySupplierPrices(
 
 /**
  * U (2026-12-12): per-platform read budget. Platforms not listed are bound by
- * the run's read deadline only. OwnerClan answers in 7-30s per call in prod
- * (Desktop 12-12), so it gets a fixed slice that runs alongside Domeggook.
+ * the run's read deadline only. 12-23: OwnerClan answers in 31-90s+ per call
+ * (the 20s budget gave 0 reads in 14 days), so it gets two 100s tries. It runs
+ * alongside Domeggook, whose products are saved without waiting for it.
  */
-const PLATFORM_BUDGET_MS: Record<string, number> = { OWC: 20_000 };
+const PLATFORM_BUDGET_MS: Record<string, number> = { OWC: 215_000 };
+/** Per-request limit for the scheduled poll; one retry if it still fits. */
+const PLATFORM_CALL_TIMEOUT_MS: Record<string, number> = { OWC: 100_000 };
 /** Query name recorded in a timeout reason (no secrets, no token fingerprint). */
 const PLATFORM_INVENTORY_OP: Record<string, string> = { OWC: 'itemsByKeys' };
 
@@ -632,11 +635,28 @@ async function pollPlatformGroup(
   let closed = false;
   const chunks = chunkArray(productNos, CHUNK_SIZE);
 
+  const own = PLATFORM_BUDGET_MS[platformCode];
+  const left = Math.max(0, readDeadline - Date.now());
+  const budget = Math.min(own ?? left, left);
+  const budgetEnd = Date.now() + budget;
+  const timeoutMs = PLATFORM_CALL_TIMEOUT_MS[platformCode];
+  const readChunk = async (chunk: string[]) => {
+    const opts = timeoutMs ? { timeoutMs } : undefined;
+    try {
+      return await adapter.getInventory(chunk, opts);
+    } catch (err) {
+      const slow = err instanceof SourceAdapterError && err.kind === 'Network';
+      if (!timeoutMs || !slow || closed || Date.now() + timeoutMs > budgetEnd) throw err;
+      errors.push(`[${platformCode}] retrying once after: ${describeSourceError(err)}`);
+      return adapter.getInventory(chunk, opts);
+    }
+  };
+
   // POLL_SCALE_2026-12-09 — chunks are independent; fetch them concurrently.
   const work = mapPool(chunks, CHUNK_CONCURRENCY, async (chunk) => {
     if (closed) return; // past the budget: do not start more calls
     try {
-      const snapshots = await adapter.getInventory(chunk);
+      const snapshots = await readChunk(chunk);
       if (closed) return;
       for (const snap of snapshots) local.set(snap.productNo, snap);
       // N (2026-12-12): per-key lookup failures carry their reason; surface
@@ -655,9 +675,6 @@ async function pollPlatformGroup(
     if (!closed) errors.push(`[${platformCode}] poll failed: ${describeSourceError(err)}`);
   });
 
-  const own = PLATFORM_BUDGET_MS[platformCode];
-  const left = Math.max(0, readDeadline - Date.now());
-  const budget = Math.min(own ?? left, left);
   let timedOut = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<void>((resolve) => {
