@@ -13,6 +13,6 @@ function kstNightNow(): boolean {
   return h >= 19 || h < 6;
 }
 
-export default function LoginPage() {
-  return <LoginScreen initialNight={kstNightNow()} />;
+export default function LoginPage({ searchParams }: { searchParams: { test?: string } }) {
+  return <LoginScreen initialNight={kstNightNow()} testMode={searchParams.test === '1'} />;
 }

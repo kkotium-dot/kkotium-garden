@@ -3524,3 +3524,8 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 - inventory-sync·stock-alert-pm: 오래된 상품부터 40개씩, 못 끝내면 `partial`. 운영 미실행(Desktop 병합 후 확인).
 - 오너클랜 재고 조회는 14일간 성공 0건 — 미해결. 따라잡기 A안 코드 완료(PR #53), Mac 설치는 배포 뒤 대표님.
 - 상세: `docs/handoff/CODE_RESULT_2026-12-22_STOCK_CRON.md`
+
+## 2026-12-23 Code — 로그인 배치·확인 모드·7일 세션(디자인 레인)
+- 1024px 이상은 `docs/design/login-layout.json` 배치(1440x900 비율 틀), 그 아래는 기존 흐름 배치.
+- `/login?test=1` 비밀번호 확인 전용, 세션 7일(접속 시 연장), 5회 실패 15분 잠금, 로그아웃 버튼.
+- 새 테이블 `login_throttle`: Desktop 적용 대기. 로컬 확인만 했고 운영 미확인.

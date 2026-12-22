@@ -11,6 +11,7 @@ import KkottiNotice from '@/components/garden-shell/KkottiNotice';
 import GardenTopNav from '@/components/garden-shell/GardenTopNav';
 import ThemeToggle from '@/components/garden-shell/ThemeToggle';
 import MobileDrawer from '@/components/garden-shell/MobileDrawer';
+import LogoutButton from '@/components/garden-shell/LogoutButton';
 import strings from '@/components/garden-shell/garden-shell.strings.ko.json';
 
 const H = strings.header;
@@ -35,6 +36,7 @@ export default function Header() {
           </label>
           <div className="gd-head__tools">
             <ThemeToggle />
+            <LogoutButton className="hidden lg:inline-flex" />
           </div>
           <MobileDrawer />
         </div>

@@ -16,11 +16,28 @@
 // Reduced motion: no animation, the page moves on at once.
 // Day/night comes from the server (KST); a saved kk-theme wins after mount.
 // The choice is mirrored on <html data-theme> (not stored) so the quote
-// follows it. The login request itself is unchanged.
+// follows it.
+// Desktop (>= 1024px): every object sits where docs/design/login-layout.json
+// says, in % of a 1440x900 frame that fits the window. Yarn, gate, window and
+// quote share one vertical axis (left = 50 - width/2); keep it when the values
+// change. Phone and tablet keep the flow layout.
+// /login?test=1 only checks the password: no cookie, no redirect.
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useGardenQuote } from '@/lib/garden/useGardenQuote';
+import layout from '../../../docs/design/login-layout.json';
 import S from './login.strings.ko.json';
+
+type Spot = { left: number; top: number; width: number; rot: number; z: number; visible: boolean };
+
+// CSS variables only; the desktop media query is what reads them.
+function spot(o: Spot): Record<string, string | number> {
+  return { '--x': `${o.left}%`, '--y': `${o.top}%`, '--w': `${o.width}%`, '--rot': `${o.rot}deg`, '--z': o.z, '--d': o.visible ? 'block' : 'none' };
+}
+
+const DESKTOP = '(min-width: 1024px)';
+// A px value of the 1440px frame, as a share of the frame width.
+const u = (px: number) => `${+(px / 14.4).toFixed(3)}cqw`;
 
 function safeNext(): string {
   const next = new URLSearchParams(window.location.search).get('next') ?? '';
@@ -55,14 +72,14 @@ const NIGHT_DOODLES: Doodle[] = [
   ['star', 20, 'left', 10, 53, 90, 7, 'tw'], ['tulip', 41, 'left', 4, 76, 8, 90], ['daisy', 44, 'right', 5, 74, 58, 90], ['tulip', 35, 'right', 16, 84, 80, 91],
 ];
 
-function Doodles({ list }: { list: Doodle[] }) {
+function Doodles({ list, spots }: { list: Doodle[]; spots: Spot[] }) {
   return (
     <>
       {list.map(([shape, width, side, x, y, mx, my, motion], i) => (
         <svg
           key={i}
           className={`kk-login__dd${motion ? ` is-${motion}` : ''}`}
-          style={{ width, [side === 'left' ? '--l' : '--r']: `${x}%`, '--t': `${y}%`, '--ml': `${mx}%`, '--mt': `${my}%`, animationDelay: `${(i % 4) * -0.9}s` } as React.CSSProperties}
+          style={{ '--mw': `${width}px`, [side === 'left' ? '--l' : '--r']: `${x}%`, '--t': `${y}%`, '--ml': `${mx}%`, '--mt': `${my}%`, animationDelay: `${(i % 4) * -0.9}s`, ...spot(spots[i]) } as React.CSSProperties}
           viewBox={DOODLE[shape].box}
           fill="none"
           stroke="currentColor"
@@ -100,6 +117,7 @@ const CSS = `
 .kk-login { position: fixed; inset: 0; z-index: 9999; overflow-y: auto; font-family: Pretendard, -apple-system, sans-serif; color: var(--gd-ink);
   background: #B5122A url('/garden/d1/red_paper.webp') center / cover; }
 .kk-login.is-night { background: var(--gd-ink) url('/garden/d1/night/night_ink_paper.webp') center / cover; }
+.kk-login__frame { display: contents; }
 .kk-login__in { position: relative; min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 16px 36px; box-sizing: border-box; }
 .kk-login__yarn { position: relative; width: min(440px, 82vw); margin-bottom: -6px; z-index: 2; }
 .kk-login__yarn img { position: relative; display: block; width: 100%; height: auto; }
@@ -154,10 +172,10 @@ const CSS = `
 .kk-login__quote { position: relative; z-index: 2; margin: 18px 0 0; max-width: 520px; text-align: center; font-family: var(--gd-font-serif); font-style: italic;
   font-size: 20px; line-height: 1.35; color: var(--gd-pink-mid); }
 .kk-login.is-night .kk-login__quote { color: var(--gd-pink); }
-.kk-login__star { position: absolute; display: none; height: auto; pointer-events: none; animation: kk-login-twinkle 1.8s ease-in-out infinite; }
+.kk-login__star { position: absolute; left: var(--l); top: var(--t); width: var(--mw); display: none; height: auto; pointer-events: none; animation: kk-login-twinkle 1.8s ease-in-out infinite; }
 .kk-login.is-night .kk-login__star { display: block; }
 @keyframes kk-login-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } }
-.kk-login__dd { position: absolute; left: var(--l, auto); right: var(--r, auto); top: var(--t); height: auto; pointer-events: none; color: var(--gd-pink-pale, #FFF3F9); opacity: .9; }
+.kk-login__dd { position: absolute; width: var(--mw); left: var(--l, auto); right: var(--r, auto); top: var(--t); height: auto; pointer-events: none; color: var(--gd-pink-pale, #FFF3F9); opacity: .9; }
 .kk-login.is-night .kk-login__dd { color: #FFC2E3; opacity: .85; }
 .kk-login__dd.is-fl { animation: kk-login-float 4s ease-in-out infinite alternate; }
 .kk-login__dd.is-tw { animation: kk-login-twinkle 2.4s ease-in-out infinite alternate; }
@@ -191,19 +209,59 @@ const CSS = `
   .kk-login__key { right: -10px; top: -54px; width: 52px; }
   .kk-login__dd { left: var(--ml); right: auto; top: var(--mt); scale: .7; }
 }
+/* Tablet: the window stays where it was on the gate (75% down) but takes up
+   room in the flow, so the quote comes after it instead of behind it. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .kk-login__slot { position: relative; left: auto; top: auto; transform: none; margin: -18.74% auto 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .kk-login__sun img, .kk-login__moon, .kk-login__star, .kk-login__dd, .kk-login.is-wrong .kk-login__slot > form, .kk-login.is-wrong .kk-login__keyimg { animation: none; }
   .kk-login__gate--l, .kk-login__gate--r, .kk-login__keyimg, .kk-login__btnkey { transition: none; }
 }
+@media ${DESKTOP} {
+  .kk-login { container-type: size; }
+  .kk-login__frame { display: block; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(100cqw, 160cqh); aspect-ratio: 1440 / 900; container-type: size; }
+  .kk-login__in, .kk-login__stage { display: contents; }
+  .kk-login .kk-login__yarn, .kk-login .kk-login__gatewrap, .kk-login .kk-login__slot, .kk-login .kk-login__quote,
+  .kk-login .kk-login__sun, .kk-login .kk-login__moon, .kk-login .kk-login__star, .kk-login .kk-login__dd {
+    position: absolute; left: var(--x); top: var(--y); right: auto; width: var(--w); max-width: none; margin: 0;
+    transform: none; rotate: var(--rot); scale: none; z-index: var(--z); }
+  .kk-login .kk-login__yarn, .kk-login .kk-login__gatewrap, .kk-login .kk-login__slot, .kk-login .kk-login__quote { display: var(--d); }
+  .kk-login .kk-login__sun, .kk-login.is-night .kk-login__moon, .kk-login.is-night .kk-login__star, .kk-login .kk-login__dd { display: var(--d); }
+  .kk-login.is-night .kk-login__sun, .kk-login:not(.is-night) .kk-login__moon { display: none; }
+  .kk-login .kk-login__moon { animation: none; }
+  .kk-login__moon img { animation: kk-login-sway-img 6s ease-in-out infinite; }
+  .kk-login__quote { font-size: max(12px, ${u(20)}); }
+  .kk-login .gd-win__bar { height: ${u(30)}; gap: ${u(8)}; padding: 0 ${u(10)}; }
+  .kk-login .gd-win__lights { gap: ${u(5)}; }
+  .kk-login .gd-win__lights i { width: ${u(9)}; height: ${u(9)}; }
+  .kk-login .gd-win__title { font-size: max(10px, ${u(12)}); }
+  .kk-login__body { padding: ${u(20)} ${u(22)}; }
+  .kk-login__card .kk-login__body { padding-top: ${u(30)}; }
+  .kk-login__tape { top: ${u(-13)}; padding: ${u(6)} ${u(18)}; font-size: max(10px, ${u(13)}); }
+  .kk-login__line { margin-bottom: ${u(14)}; font-size: ${u(22)}; }
+  .kk-login__label { margin-bottom: ${u(6)}; font-size: max(9px, ${u(11)}); }
+  .kk-login__keyrow { gap: ${u(8)}; }
+  .kk-login__hole { width: ${u(32)}; height: ${u(44)}; }
+  .kk-login__input { height: ${u(44)}; padding: 0 ${u(14)}; font-size: max(12px, ${u(15)}); }
+  .kk-login__err { min-height: ${u(18)}; margin-top: ${u(6)}; font-size: max(11px, ${u(13)}); }
+  .kk-login__btn { gap: ${u(8)}; margin-top: ${u(8)}; height: ${u(44)}; border-radius: ${u(22)}; font-size: ${u(22)}; }
+  .kk-login__btnkey { width: ${u(22)}; height: ${u(22)}; }
+  .kk-login__key { right: ${u(-34)}; top: ${u(-64)}; width: ${u(62)}; }
+}
+@keyframes kk-login-sway-img { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) { .kk-login__moon img { animation: none; } }
 `;
 
-export default function LoginScreen({ initialNight }: { initialNight: boolean }) {
+export default function LoginScreen({ initialNight, testMode }: { initialNight: boolean; testMode: boolean }) {
   const [night, setNight] = useState(initialNight);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [shake, setShake] = useState(0);
   const [welcome, setWelcome] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [open, setOpen] = useState(false);
   const [delta, setDelta] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const rootRef = useRef<HTMLDivElement>(null);
@@ -244,6 +302,11 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
   const clearDoodles = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
+    // Desktop positions were checked in the tuner: the guard is for the flow layout.
+    if (window.matchMedia(DESKTOP).matches) {
+      root.querySelectorAll<SVGElement>('.kk-login__dd').forEach((dd) => { dd.style.visibility = ''; });
+      return;
+    }
     const boxes = Array.from(root.querySelectorAll(DOODLE_AVOID), (el) => el.getBoundingClientRect()).filter((b) => b.width > 0);
     root.querySelectorAll<SVGElement>('.kk-login__dd').forEach((dd) => {
       const a = dd.getBoundingClientRect();
@@ -272,8 +335,13 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, test: testMode }),
       });
+      if (res.ok && testMode) {
+        setChecked(true);
+        setBusy(false);
+        return;
+      }
       if (res.ok) {
         const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (still) {
@@ -286,7 +354,7 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
         return;
       }
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      setError(data.error === 'not_configured' ? S.notConfigured : S.wrongKey);
+      setError(data.error === 'not_configured' ? S.notConfigured : data.error === 'locked' ? S.locked : S.wrongKey);
       if (data.error !== 'not_configured') setShake((n) => n + 1);
     } catch {
       setError(S.network);
@@ -308,12 +376,12 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
           autoFocus
           placeholder={S.placeholder}
           value={password}
-          onChange={(e) => { setPassword(e.target.value); if (error) setError(''); }}
+          onChange={(e) => { setPassword(e.target.value); setChecked(false); if (error) setError(''); }}
           aria-invalid={!!error}
           aria-describedby="kk-login-err"
         />
       </div>
-      <p id="kk-login-err" className={`kk-login__err${welcome ? ' is-ok' : ''}`} role="alert">{welcome ? S.welcome : error}</p>
+      <p id="kk-login-err" className={`kk-login__err${welcome || checked ? ' is-ok' : ''}`} role="alert">{welcome ? S.welcome : checked ? S.testOk : error}</p>
       <button type="submit" className={`kk-login__btn${busy ? ' is-busy' : ''}`} disabled={busy || !password}>
         <svg className="kk-login__btnkey" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="7.5" cy="7.5" r="4" />
@@ -323,6 +391,10 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
       </button>
     </div>
   );
+
+  const at = night ? layout.night : layout.day;
+  const doodleSpots = [at.dd1, at.dd2, at.dd3, at.dd4, at.dd5, at.dd6, at.dd7];
+  const starSpots = [layout.night.st1, layout.night.st2, layout.night.st3, layout.night.st4, layout.night.st5, layout.night.st6];
 
   const cls = [
     'kk-login',
@@ -336,6 +408,7 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
   return (
     <div ref={rootRef} className={cls} style={{ '--kx': `${delta.x}px`, '--ky': `${delta.y}px` } as React.CSSProperties}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <div className="kk-login__frame">
       {STARS.map(([img, x, y, w, d], i) => (
         <img
           key={i}
@@ -343,23 +416,23 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
           src={`/garden/d1/sky/${img}.webp`}
           alt=""
           draggable={false}
-          style={{ left: `${x}%`, top: `${y}%`, width: w, animationDelay: `${d}s`, animationDuration: `${1.4 + (i % 3) * 0.4}s` }}
+          style={{ '--l': `${x}%`, '--t': `${y}%`, '--mw': `${w}px`, animationDelay: `${d}s`, animationDuration: `${1.4 + (i % 3) * 0.4}s`, ...spot(starSpots[i]) } as React.CSSProperties}
         />
       ))}
-      <span className="kk-login__sun" aria-hidden="true"><img src="/garden/d1/sky/sky_sun.webp" alt="" draggable={false} /></span>
-      <span className="kk-login__moon" aria-hidden="true"><img src="/garden/d1/sky/sky_moon.webp" alt="" draggable={false} /></span>
-      <Doodles list={night ? NIGHT_DOODLES : DAY_DOODLES} />
+      <span className="kk-login__sun" style={spot(layout.day.sun)} aria-hidden="true"><img src="/garden/d1/sky/sky_sun.webp" alt="" draggable={false} /></span>
+      <span className="kk-login__moon" style={spot(layout.night.moon)} aria-hidden="true"><img src="/garden/d1/sky/sky_moon.webp" alt="" draggable={false} /></span>
+      <Doodles list={night ? NIGHT_DOODLES : DAY_DOODLES} spots={doodleSpots} />
       <div className="kk-login__in">
-        <div className="kk-login__yarn">
+        <div className="kk-login__yarn" style={spot(at.yarn)}>
           <img src="/garden/d1/night/yarn_less_ordinary.webp" alt={S.yarnAlt} width={1218} height={541} />
         </div>
         <div className="kk-login__stage">
-          <div className="kk-login__gatewrap" aria-hidden="true">
+          <div className="kk-login__gatewrap" style={spot(at.gate)} aria-hidden="true">
             <img className="kk-login__gate kk-login__gate--posts" src="/garden/d1/g_gate_kkotium_foil.webp" alt="" width={819} height={614} draggable={false} />
             <img className="kk-login__gate kk-login__gate--l" src="/garden/d1/g_gate_kkotium_foil.webp" alt="" draggable={false} />
             <img className="kk-login__gate kk-login__gate--r" src="/garden/d1/g_gate_kkotium_foil.webp" alt="" draggable={false} />
           </div>
-          <div className="kk-login__slot">
+          <div className="kk-login__slot" style={spot(at.win)}>
             {night ? (
               <form key={shake} className="kk-login__card" onSubmit={onSubmit} aria-label={S.nightTape}>
                 <span className="kk-login__tape">{S.nightTape}</span>
@@ -379,7 +452,8 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
             </div>
           </div>
         </div>
-        <p className="kk-login__quote">{quote}</p>
+        <p className="kk-login__quote" style={spot(at.quote)}>{quote}</p>
+      </div>
       </div>
     </div>
   );
