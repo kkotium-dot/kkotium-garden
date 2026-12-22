@@ -3522,5 +3522,5 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 
 ## 2026-12-22 Code — 재고 점검 시간 예산(데이터·엔진)
 - inventory-sync·stock-alert-pm: 오래된 상품부터 40개씩, 못 끝내면 `partial`. 운영 미실행(Desktop 병합 후 확인).
-- 오너클랜 재고 조회는 14일간 성공 0건 — 미해결. 따라잡기(launchd)는 설계만, GO 대기.
+- 오너클랜 재고 조회는 14일간 성공 0건 — 미해결. 따라잡기 A안 코드 완료(PR #53), Mac 설치는 배포 뒤 대표님.
 - 상세: `docs/handoff/CODE_RESULT_2026-12-22_STOCK_CRON.md`

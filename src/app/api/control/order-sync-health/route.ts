@@ -11,14 +11,16 @@ export async function GET() {
     const since = new Date(Date.now() - 72 * 3600 * 1000);
     const [runs, recentOrders] = await Promise.all([
       prisma.cronInvocationLog.findMany({
-        where: { path: '/api/cron/order-sync' },
+        // CATCHUP: the Mac's catch-up order syncs count too.
+        where: { OR: [{ path: '/api/cron/order-sync' }, { path: '/api/cron/catchup', outcome: { startsWith: 'orders=' } }] },
         orderBy: { receivedAt: 'desc' },
         take: 21,
         select: { receivedAt: true, outcome: true, durationMs: true, errorMessage: true },
       }),
       prisma.order.count({ where: { createdAt: { gte: since } } }),
     ]);
-    return NextResponse.json({ success: true, ...orderSyncHealth(runs, recentOrders) });
+    const verdictRuns = runs.map((r) => ({ ...r, outcome: r.outcome?.replace(/^orders=/, '') ?? null }));
+    return NextResponse.json({ success: true, ...orderSyncHealth(verdictRuns, recentOrders) });
   } catch (e) {
     return NextResponse.json({ success: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }

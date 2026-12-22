@@ -25,7 +25,7 @@
 이 상품들의 품절은 지금 앱이 알 수 없습니다. 이번 수정은 이 실패를 고치지 않습니다.
 배포 뒤에는 이 때문에 재고 점검 기록이 매번 `partial`로 남습니다.
 
-## 2. Mac이 꺼졌다 켜졌을 때 따라잡기 (설계만, 설치·실행 안 함)
+## 2. Mac이 꺼졌다 켜졌을 때 따라잡기 (A안 구현 · 설치 안 함)
 
 ### 무엇이 밀리나
 - 재고 점검: Vercel → 도매꾹·오너클랜 직접 호출. **Mac과 무관**하게 돕니다.
@@ -43,6 +43,18 @@
 - 스토어 쓰기 없음(#409): 주문 조회·재고 조회·앱 DB 저장뿐.
 - 필요한 것: Mac에 호출용 비밀값. 로컬 CRON_SECRET은 운영과 다름(TASK_BRIDGE 107) → 대표님이 운영 값을 Mac의 로컬 파일에 직접 넣어야 함.
 - B안: Mac 스크립트가 시각을 로컬 파일에 저장해 비교. 서버가 실제 성공했는지 몰라 권장하지 않음.
+
+### 구현 (대표님 "A안으로 진행", 12-22)
+- `GET /api/cron/catchup?proxy=0|1` + 판단 함수 `src/lib/cron/catchup-plan.ts`(테스트 `catchup-plan.test.ts`).
+- 설계와 달라진 점: 한 번에 한 가지만(60초 제한), 재고 먼저. 직전 주문 수집이 실패했으면 16시간을 안 기다리고 재시도.
+  기준 14시간 → 16시간(정기 실행 간격이 약 15시간). 프록시 응답 여부는 Mac이 `proxy=`로 알림. 14일 넘는 공백은 수동 보충 필요.
+- 기록 outcome: `idle` · `idle_proxy_down` · `inv=ok|partial|error` · `orders=ok|error`. 주문 상태 경고(order-sync-health)도 catchup 성공을 셈.
+- Mac 파일: `scripts/catchup.sh` · `com.kkotium.catchup.plist` · `install-catchup.sh`.
+
+### 설치 (병합·배포 확인 뒤, 메인 폴더에서 git pull 후)
+1. `~/.config/kkotium/catchup.env`에 `CRON_SECRET=<Vercel 운영 값>` 한 줄. 값이 다시 볼 수 없게 저장돼 있으면 새 값으로 교체 후 재배포.
+2. `bash scripts/install-catchup.sh`
+3. `tail -3 /tmp/kkotium-catchup.log` 에 `HTTP 200`.
 
 ## 3. cron/daily outcome 확인
 - outcome 없음은 12-21 하루가 아니라 **12-17~21(UTC) 5일 연속**.
