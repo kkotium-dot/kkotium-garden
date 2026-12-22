@@ -15,8 +15,21 @@
   "format": {
     "wide": "와이드 이미지형 800x600",
     "carousel": "캐러셀 카드 800x400",
-    "listItem": "와이드 리스트 2~5번째 800x800"
+    "listItem": "와이드 리스트 2~5번째 800x800",
+    "listHead": "와이드 리스트 첫 칸 800x400",
+    "shipping": "배송 안내 800x600",
+    "coupon": "쿠폰 800x600"
   },
+  "orderItem": "주문 상품",
+  "orderItemHint": "예: 리본 머플러",
+  "shippedOn": "출발일",
+  "shippedOnHint": "예: 12.22",
+  "percent": "할인율(%)",
+  "percentHint": "1~99 숫자",
+  "period": "쿠폰 기간",
+  "periodHint": "예: 12.22 - 12.31",
+  "needValues": "두 칸을 모두 채우면 저장할 수 있어요.",
+  "noticeFileName": "kakao_{format}.png",
   "save": "PNG 저장",
   "saveAll": "모두 PNG로 저장",
   "selected": "고른 상품 {n}개",

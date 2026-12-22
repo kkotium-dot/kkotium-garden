@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "outlineThicknessCqw": 0.16,
+  "note": "Operator final placement from the tuner (2026-12-22 00:22). Gate position must be re-checked against the NEW grass clip mask (green grass only) before applying.",
+  "items": {
+    "willow":   {"left": 6.09,   "top": 8.648,  "width": 18.2,   "rot": 0,    "z": 2, "outline": true, "visible": true, "clipToGrass": false},
+    "tub":      {"left": 21.637, "top": 26.606, "width": 16.7,   "rot": -2.5, "z": 3, "outline": true, "visible": true, "clipToGrass": false},
+    "house":    {"left": 52.133, "top": 11.249, "width": 23.4,   "rot": 3,    "z": 2, "outline": true, "visible": true, "clipToGrass": false},
+    "care":     {"left": 65.17,  "top": 54.229, "width": 18.2,   "rot": 2,    "z": 3, "outline": true, "visible": true, "clipToGrass": false},
+    "fountain": {"left": 40.33,  "top": 24.391, "width": 16.746, "rot": 2,    "z": 6, "outline": true, "visible": true, "clipToGrass": false},
+    "hive":     {"left": 7.581,  "top": 49.083, "width": 12.6,   "rot": -3,   "z": 4, "outline": true, "visible": true, "clipToGrass": false},
+    "cart":     {"left": 22.989, "top": 55.694, "width": 13.9,   "rot": 3.5,  "z": 4, "outline": true, "visible": true, "clipToGrass": false},
+    "bed":      {"left": 72.05,  "top": 30.007, "width": 14.6,   "rot": 0.5,  "z": 4, "outline": true, "visible": true, "clipToGrass": false},
+    "barn":     {"left": 34.041, "top": 6.745,  "width": 13.9,   "rot": 1,    "z": 4, "outline": true, "visible": true, "clipToGrass": false},
+    "gate":     {"left": 38.104, "top": 60.53,  "width": 22.6,   "rot": 0,    "z": 5, "outline": true, "visible": true, "clipToGrass": true},
+    "kkotti":   {"left": 54.382, "top": 42.838, "width": 12.54,  "rot": -5,   "z": 6, "outline": true, "visible": true, "clipToGrass": false},
+    "flamingo": {"left": 86.944, "top": 36.904, "width": 8.73,   "rot": 8,    "z": 3, "outline": true, "visible": true, "clipToGrass": false},
+    "satin":    {"left": 79.206, "top": 76.512, "width": 16.984, "rot": 6,    "z": 5, "outline": true, "visible": true, "clipToGrass": false},
+    "sun":      {"left": 84,     "top": 0,      "width": 10,     "rot": 0,    "z": 1},
+    "moon":     {"left": 6,      "top": 0,      "width": 8,      "rot": 0,    "z": 1},
+    "hotGate":    {"left": 43.348, "top": 62.87,  "width": 12, "height": 22},
+    "hotLetters": {"left": 37.332, "top": 70.445, "width": 5,  "height": 9}
+  }
+}

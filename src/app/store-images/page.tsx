@@ -1,11 +1,12 @@
 'use client';
 // src/app/store-images/page.tsx
 // ============================================================================
-// Store image maker v1 (2026-12-21): canvases for the three Kakao channel
-// message image formats, filled from the chosen products (name, price, main
-// image). The list starts from products registered within N days (default 14)
+// Store image maker v1 (2026-12-21): canvases for the Kakao channel message
+// image formats. Product formats are filled from the chosen products (name,
+// price, main image); the wide list first cell, shipping notice and coupon are
+// single images (the last two from typed values). The list starts from products registered within N days (default 14)
 // and can be edited: add by name search, remove with one click. PNG is drawn and
-// saved in the browser only. Styling is minimal until board v7 #kakao is approved.
+// saved in the browser only. The look follows concept board v8 #kakao.
 // Data: GET /api/store-images/products. Read only.
 // ============================================================================
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,10 +17,15 @@ import {
   STORE_IMAGE_FORMAT_ORDER,
   NEW_DAYS_DEFAULT,
   NEW_DAYS_MAX,
+  EMPTY_NOTICE,
+  cardPosition,
+  isNoticeFormat,
+  isNoticeReady,
+  type NoticeInput,
   type StoreImageFormatKey,
   type StoreImageProduct,
 } from '@/lib/store-image/formats';
-import { renderStoreImage, saveCanvasPng } from '@/lib/store-image/render-canvas';
+import { renderStoreImage, saveCanvasPng, type RenderJob } from '@/lib/store-image/render-canvas';
 
 interface Resp {
   success: boolean;
@@ -34,20 +40,30 @@ function safeName(s: string): string {
   return s.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
 }
 
-function StoreCanvas({ product, format, onReady }: {
-  product: StoreImageProduct;
-  format: StoreImageFormatKey;
+function StoreCanvas({ job, id, onReady }: {
+  job: RenderJob;
+  id: string;
   onReady: (id: string, el: HTMLCanvasElement | null) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const f = STORE_IMAGE_FORMATS[format];
+  const f = STORE_IMAGE_FORMATS[job.key];
+  // The job object is new on every page render, so redraw only when its content changes.
+  const stable = JSON.stringify(job);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     let live = true;
-    renderStoreImage(el, product, format).then(() => { if (live) onReady(product.id, el); });
-    return () => { live = false; onReady(product.id, null); };
-  }, [product, format, onReady]);
+    // Draw off screen first: an older, slower render must not paint over a newer one.
+    const off = document.createElement('canvas');
+    renderStoreImage(off, JSON.parse(stable) as RenderJob).then(() => {
+      if (!live) return;
+      el.width = off.width;
+      el.height = off.height;
+      el.getContext('2d')?.drawImage(off, 0, 0);
+      onReady(id, el);
+    });
+    return () => { live = false; onReady(id, null); };
+  }, [stable, id, onReady]);
   return (
     <canvas
       ref={ref}
@@ -68,6 +84,7 @@ export default function StoreImagesPage() {
   const [emptyAuto, setEmptyAuto] = useState(false);
   const [q, setQ] = useState('');
   const [found, setFound] = useState<StoreImageProduct[] | null>(null);
+  const [input, setInput] = useState<NoticeInput>(EMPTY_NOTICE);
   const canvases = useRef<Map<string, HTMLCanvasElement>>(new Map());
 
   const onReady = useCallback((id: string, el: HTMLCanvasElement | null) => {
@@ -110,6 +127,28 @@ export default function StoreImagesPage() {
     const el = canvases.current.get(p.id);
     if (el) await saveCanvasPng(el, fileFor(p));
   };
+  const notice = isNoticeFormat(format) ? format : null;
+  const noticeReady = notice ? isNoticeReady(notice, input) : false;
+  const saveNotice = async () => {
+    const el = canvases.current.get(format);
+    if (el) await saveCanvasPng(el, fill(t.noticeFileName, { format }));
+  };
+  const jobFor = (p: StoreImageProduct, i: number): RenderJob | null => {
+    if (isNoticeFormat(format)) return null;
+    const pos = format === 'carousel' ? cardPosition(i, items.length) : { number: i + 1, total: items.length };
+    return { key: format, product: p, ...pos };
+  };
+  const field = (k: keyof NoticeInput, label: string, placeholder: string) => (
+    <label className="flex flex-col gap-1 text-xs text-gray-500">
+      {label}
+      <input
+        value={input[k]}
+        onChange={(e) => setInput((cur) => ({ ...cur, [k]: e.target.value }))}
+        placeholder={placeholder}
+        className="px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-800"
+      />
+    </label>
+  );
   const saveAll = async () => {
     for (const p of items) {
       await saveOne(p);
@@ -128,7 +167,7 @@ export default function StoreImagesPage() {
           </div>
           <button
             onClick={saveAll}
-            disabled={items.length === 0}
+            disabled={notice !== null || items.length === 0}
             className="px-3 py-2 text-xs text-white rounded-lg disabled:opacity-40"
             style={{ background: '#E0457B' }}
           >
@@ -200,18 +239,40 @@ export default function StoreImagesPage() {
           </div>
         </div>
 
-        {loading && <p className="text-sm text-gray-400 text-center py-6">{t.loading}</p>}
-        {err && <p className="text-sm text-red-600 text-center py-6">{t.error} · {err}</p>}
-        {!loading && !err && items.length === 0 && (
+        {notice && (
+          <div className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3 max-w-xl">
+            {notice === 'shipping' && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {field('orderItem', t.orderItem, t.orderItemHint)}
+                {field('shippedOn', t.shippedOn, t.shippedOnHint)}
+              </div>
+            )}
+            {notice === 'coupon' && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {field('percent', t.percent, t.percentHint)}
+                {field('period', t.period, t.periodHint)}
+              </div>
+            )}
+            <StoreCanvas job={{ key: notice, notice: input }} id={notice} onReady={onReady} />
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-gray-500">{noticeReady ? '' : t.needValues}</p>
+              <button onClick={saveNotice} disabled={!noticeReady} className="px-2.5 py-1 text-xs text-white rounded-lg disabled:opacity-40" style={{ background: '#E0457B' }}>{t.save}</button>
+            </div>
+          </div>
+        )}
+
+        {!notice && loading && <p className="text-sm text-gray-400 text-center py-6">{t.loading}</p>}
+        {!notice && err && <p className="text-sm text-red-600 text-center py-6">{t.error} · {err}</p>}
+        {!notice && !loading && !err && items.length === 0 && (
           <p className="text-sm text-gray-500 text-center py-10 bg-white border border-gray-200 rounded-2xl">
             {emptyAuto ? fill(t.emptyAuto, { days }) : t.emptyList}
           </p>
         )}
 
         <div className={`grid gap-4 ${format === 'listItem' ? 'sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
-          {items.map((p) => (
+          {!notice && items.map((p, i) => (
             <div key={p.id} className="bg-white border border-gray-200 rounded-2xl p-3 space-y-2">
-              <StoreCanvas product={p} format={format} onReady={onReady} />
+              <StoreCanvas job={jobFor(p, i)!} id={p.id} onReady={onReady} />
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-gray-600 truncate">{p.name}</p>
                 <div className="flex gap-2 flex-shrink-0">

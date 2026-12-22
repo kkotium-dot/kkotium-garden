@@ -238,3 +238,13 @@
 - 보드 v7(d45f2c25): 영수증 paper_a/paper_b + 진한 핑크 구분선 + 폴라로이드 삭제 + 레이스 오른쪽, 낮 로그인 A 대표님 빨강 종이 vs B 데님, 버튼 안 열쇠, 카카오 채널 이미지 틀 5종(800x600 / 800x400 / 리스트형).
 - 대기 결정: 낮 로그인 A/B, 밤 게이트 달빛안, 카카오 틀 5종 승인, B-1a(신상품 기준 14일 기본+수동), B-1b(브라우저 PNG), P47-A 매핑 확인, Mac 잠자기 설정(pmset) 승인.
 
+
+## 2026-12-22 00:22 Operator message handling record (Desktop)
+- Objects: ALL garden objects re-cut from the original generated sheets (rembg + hole fill + smoothed alpha + outline from the filled silhouette). Commit 234d0101. Gate wall re-cut from white-background mask.
+- Grass clip (#440 refined): mask now ends at the bottom of the GREEN grass (plus the sand path), excluding the brown soil rim and the white paper border. g_grass_clip.png regenerated.
+- Night gate: moonlit variant approved. Foil gate re-checked: edges clean, foil slightly flatter/greyer than the source (honest note), keep unless operator wants a contrast boost.
+- Day login: option A (red paper) chosen. Receipt garden cards approved.
+- Login background hand-drawn doodles (day: flowers, butterflies, bees; night: stars, flowers) were NOT in board v6/v7; added in board v8 as SVG doodles. App implementation pending (Code A).
+- Font: Jheri Curls (Kimberly Geswein) replaces Caveat Brush wherever the handwriting face was used. Latin only (no Hangul). License text absent in file: personal use is typically free, COMMERCIAL USE UNVERIFIED -> operator must confirm before shipping to production.
+- Kakao image templates: concept approved, frames fixed as proposed.
+- Tuner final placement saved: docs/design/GARDEN_LAYOUT_TUNED_2026-12-22.json (gate must be re-checked with the new mask).
