@@ -1,4 +1,16 @@
-# 현재 인계 (CURRENT) — 2026-12-09 Desktop 세션 종료 시점
+# 현재 인계 (CURRENT) — 2026-12-23 Desktop 세션
+
+> 이전 판(12-09)은 이 아래 "이전 인계"에 그대로 보존. 열린 질문은 `docs/plan/OPEN_QUESTIONS.md`가 원천.
+
+## 12-23 상태
+- main: #52(손글씨 폰트)·#53(재고 점검 시간 배분+켜질 때 따라잡기)·#54(오너클랜 재고 읽기 시간 한도 수정, 9a48761) 병합. 네이버 쓰기 0건, 디스코드 수동 발송 0건.
+- 대표님 액션 대기: 새 누끼·한글 손글씨 폰트 업로드, CRON_SECRET를 맥 catchup.env에 넣고 install-catchup.sh 실행.
+- 다음 확인: 12-23 KST 09:05 이후 cron `daily` outcome(5일 연속 비어 있던 것, #50 수정 후 첫 실행), 오너클랜 6개 스냅샷 qty>=0(#54 병합 뒤 첫 점검), W82AF8B·WFPK5M7 공급처 품절 판매 상태.
+- 진행 중 지시: 로그인 배치 적용(docs/handoff/CODE_HANDOFF_2026-12-23_LOGIN.md, 값=docs/design/login-layout.json).
+- 선택 대기: 영수증 1안/2안.
+
+---
+# 이전 인계 — 2026-12-09 Desktop 세션 종료 시점
 
 > 이 파일이 최신 인계다. 이전 판: `docs/handoff/SESSION_HANDOFF_2026-09-04_v4.md`.
 > 새 세션 시작 순서: ① `docs/plan/WORK_SCHEDULE_BOARD.md`(우선순위·의존성) ② 이 파일 ③ `docs/plan/PENDING_DECISIONS.md`(미답변 재질문) ④ DOMAIN_FACTS·CLAUDE.md ⑤ PRINCIPLES_LEARNED 최신(#397~#405).

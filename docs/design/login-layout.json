@@ -1,0 +1,251 @@
+{
+ "tool": "kk-login-tuner",
+ "version": 1,
+ "frame": "1440x900",
+ "centerAxisPct": 50,
+ "note": "yarn/gate/win/quote lefts are recomputed as 50 - width/2 so all four share one vertical center line (images are alpha-centered: measured 50.0/50.0/50.04). Night shares day values for these four; only moon, stars and doodles come from the night tuning.",
+ "day": {
+  "yarn": {
+   "left": 26.15,
+   "top": 3.475,
+   "width": 47.7,
+   "rot": 0,
+   "z": 1,
+   "visible": true
+  },
+  "gate": {
+   "left": 39.2,
+   "top": 63.865,
+   "width": 21.6,
+   "rot": 0,
+   "z": 3,
+   "visible": true
+  },
+  "win": {
+   "left": 38.55,
+   "top": 35.536,
+   "width": 22.9,
+   "rot": 0,
+   "z": 9,
+   "visible": true
+  },
+  "quote": {
+   "left": 31.95,
+   "top": 91.62,
+   "width": 36.1,
+   "rot": 0,
+   "z": 5,
+   "visible": true
+  },
+  "sun": {
+   "left": 84.6,
+   "top": 4,
+   "width": 10.4,
+   "rot": 0,
+   "z": 2,
+   "visible": true
+  },
+  "dd1": {
+   "left": 10.448,
+   "top": 41.979,
+   "width": 3.403,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd2": {
+   "left": 17.293,
+   "top": 19.268,
+   "width": 3.403,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd3": {
+   "left": 66.163,
+   "top": 79.934,
+   "width": 4.653,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd4": {
+   "left": 26.212,
+   "top": 53.969,
+   "width": 3.819,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd5": {
+   "left": 21.894,
+   "top": 89.577,
+   "width": 3.056,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd6": {
+   "left": 84.525,
+   "top": 56.469,
+   "width": 2.639,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd7": {
+   "left": 74.496,
+   "top": 39.486,
+   "width": 3.056,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  }
+ },
+ "night": {
+  "yarn": {
+   "left": 26.15,
+   "top": 3.475,
+   "width": 47.7,
+   "rot": 0,
+   "z": 1,
+   "visible": true
+  },
+  "gate": {
+   "left": 39.2,
+   "top": 63.865,
+   "width": 21.6,
+   "rot": 0,
+   "z": 3,
+   "visible": true
+  },
+  "win": {
+   "left": 38.55,
+   "top": 35.536,
+   "width": 22.9,
+   "rot": 0,
+   "z": 9,
+   "visible": true
+  },
+  "quote": {
+   "left": 31.95,
+   "top": 91.62,
+   "width": 36.1,
+   "rot": 0,
+   "z": 5,
+   "visible": true
+  },
+  "moon": {
+   "left": 8.099,
+   "top": 6.433,
+   "width": 7.6,
+   "rot": -8,
+   "z": 2,
+   "visible": true
+  },
+  "st1": {
+   "left": 74.541,
+   "top": 26.738,
+   "width": 2.361,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "st2": {
+   "left": 74.365,
+   "top": 8.117,
+   "width": 1.528,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "st3": {
+   "left": 14.187,
+   "top": 31.11,
+   "width": 1.944,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "st4": {
+   "left": 18.976,
+   "top": 24.549,
+   "width": 1.389,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "st5": {
+   "left": 89.83,
+   "top": 12.417,
+   "width": 1.25,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "st6": {
+   "left": 84.441,
+   "top": 63.589,
+   "width": 1.806,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd1": {
+   "left": 87.246,
+   "top": 22.361,
+   "width": 1.597,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd2": {
+   "left": 20.819,
+   "top": 12.378,
+   "width": 2.222,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd3": {
+   "left": 22.792,
+   "top": 81.678,
+   "width": 1.806,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd4": {
+   "left": 10,
+   "top": 53,
+   "width": 1.389,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd5": {
+   "left": 18.092,
+   "top": 61.497,
+   "width": 2.847,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd6": {
+   "left": 76.331,
+   "top": 68.934,
+   "width": 3.056,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  },
+  "dd7": {
+   "left": 81.569,
+   "top": 84,
+   "width": 2.431,
+   "rot": 0,
+   "z": 4,
+   "visible": true
+  }
+ }
+}
