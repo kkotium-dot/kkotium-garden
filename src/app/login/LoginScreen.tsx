@@ -209,6 +209,11 @@ const CSS = `
   .kk-login__key { right: -10px; top: -54px; width: 52px; }
   .kk-login__dd { left: var(--ml); right: auto; top: var(--mt); scale: .7; }
 }
+/* Tablet: the window stays where it was on the gate (75% down) but takes up
+   room in the flow, so the quote comes after it instead of behind it. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .kk-login__slot { position: relative; left: auto; top: auto; transform: none; margin: -18.74% auto 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .kk-login__sun img, .kk-login__moon, .kk-login__star, .kk-login__dd, .kk-login.is-wrong .kk-login__slot > form, .kk-login.is-wrong .kk-login__keyimg { animation: none; }
   .kk-login__gate--l, .kk-login__gate--r, .kk-login__keyimg, .kk-login__btnkey { transition: none; }
