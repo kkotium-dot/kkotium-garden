@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import strings from './garden-shell.strings.ko.json';
 import { TOP_UNITS } from './nav-model';
+import LogoutButton from './LogoutButton';
 
 export default function MobileDrawer() {
   const [open, setOpen] = useState(false);
@@ -78,6 +79,7 @@ export default function MobileDrawer() {
                 </li>
               ))}
             </ul>
+            <LogoutButton />
           </div>
         </div>
       )}

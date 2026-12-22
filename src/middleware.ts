@@ -19,7 +19,7 @@
 // Everything else: page -> redirect to /login?next=<path>, API -> 401 JSON.
 // ============================================================================
 import { NextRequest, NextResponse } from 'next/server';
-import { SESSION_COOKIE, authEnv, lockDisabled, safeEqual, verifySessionValue } from '@/lib/auth/session';
+import { SESSION_COOKIE, authEnv, createSessionValue, lockDisabled, safeEqual, sessionCookieOptions, verifySessionValue } from '@/lib/auth/session';
 
 function isPublic(pathname: string): boolean {
   if (pathname === '/login' || pathname.startsWith('/api/auth/')) return true;
@@ -56,7 +56,14 @@ export async function middleware(req: NextRequest) {
   const isApi = pathname.startsWith('/api/');
   if (isApi && hasCronBearer(req)) return NextResponse.next();
   if (isApi && isIngestPass(req, pathname)) return NextResponse.next();
-  if (await verifySessionValue(req.cookies.get(SESSION_COOKIE)?.value, env.secret)) return NextResponse.next();
+  if (await verifySessionValue(req.cookies.get(SESSION_COOKIE)?.value, env.secret)) {
+    const res = NextResponse.next();
+    // Sliding session: a page visit starts the 7 days again. API calls and
+    // prefetches do not, so a late answer cannot undo a logout.
+    const prefetch = req.headers.has('next-router-prefetch') || req.headers.get('purpose') === 'prefetch';
+    if (!isApi && !prefetch && env.secret) res.cookies.set(SESSION_COOKIE, await createSessionValue(env.secret), sessionCookieOptions());
+    return res;
+  }
 
   if (isApi) {
     return NextResponse.json({ error: 'Unauthorized', login: '/login' }, { status: 401, headers: { 'X-Robots-Tag': 'noindex, nofollow' } });

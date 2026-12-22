@@ -11,7 +11,12 @@
 // ============================================================================
 
 export const SESSION_COOKIE = 'kk_session';
-export const SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
+// D-LOGIN-SESSION: 7 days, renewed by the middleware on each page visit.
+export const SESSION_MAX_AGE_SEC = 7 * 24 * 60 * 60;
+
+export function sessionCookieOptions(maxAge: number = SESSION_MAX_AGE_SEC) {
+  return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/', maxAge };
+}
 
 const enc = new TextEncoder();
 
@@ -62,7 +67,8 @@ export async function verifySessionValue(value: string | undefined, secret: stri
   const parts = value.split('.');
   if (parts.length !== 3 || parts[0] !== 'v1') return false;
   const exp = Number(parts[1]);
-  if (!Number.isFinite(exp) || exp < now) return false;
+  // An expiry further out than one session length is an older 30-day cookie.
+  if (!Number.isFinite(exp) || exp < now || exp > now + SESSION_MAX_AGE_SEC * 1000 + 60_000) return false;
   return safeEqual(parts[2], await hmac(secret, `${parts[0]}.${parts[1]}`));
 }
 

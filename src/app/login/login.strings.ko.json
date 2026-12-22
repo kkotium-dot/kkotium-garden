@@ -12,6 +12,8 @@
   "notConfigured": "로그인 설정이 아직 없습니다. 관리자에게 문의하세요.",
   "network": "연결에 실패했습니다. 잠시 후 다시 시도해 주세요.",
   "welcome": "come on in, bee!",
+  "testOk": "correct! 비밀번호가 맞아요 (확인 전용)",
+  "locked": "5번 틀렸어요. 15분 뒤에 다시 시도해 주세요.",
   "keyAlt": "Silver garden key",
   "keyholeAlt": "Keyhole"
 }

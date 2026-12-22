@@ -1405,3 +1405,13 @@ model CronInvocationLog {
   @@index([path, receivedAt])
   @@map("cron_invocation_log")
 }
+
+// D-LOGIN: wrong-password counter (src/lib/auth/throttle.ts). key = hash of
+// the caller address, never the address itself.
+model LoginThrottle {
+  key       String   @id
+  fails     Int      @default(0)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("login_throttle")
+}
