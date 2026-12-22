@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Cormorant_SC, Special_Elite } from "next/font/google";
 import "./globals.css";
+import { handFont, handKoFontFaceCss } from "@/lib/garden/fonts";
 
 // #132 brand DISPLAY font — Cafe24 Ssurround (free for commercial use, Cafe24
 // official). Self-hosted via next/font/local for Vercel reliability (no CDN
@@ -19,18 +20,7 @@ const cafe24Ssurround = localFont({
   variable: "--font-brand",
   fallback: ["Pretendard", "-apple-system", "sans-serif"],
 });
-// Hand face: Jheri Curls (Kimberly Geswein), 2026-12-22, replaces Olivia Hand.
-// The operator uses it under a personal-use licence (decision 2026-12-22).
-// English only, no Hangul: never use it for Korean. Exposes --font-hand
-// (consumed by --gd-font-hand / font-hand).
-const jheriCurls = localFont({
-  src: "../../public/fonts/jheri-curls.ttf",
-  weight: "400",
-  style: "normal",
-  display: "swap",
-  variable: "--font-hand",
-  fallback: ["Sacramento", "cursive"],
-});
+// Hand face (English now, Korean slot): src/lib/garden/fonts.ts.
 // D1 P4.7: receipt cards. Cormorant SC = card title and cell names, Special
 // Elite = typewriter values and list lines (both free, Google Fonts).
 const cormorantSc = Cormorant_SC({
@@ -86,8 +76,9 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: the pre-paint script sets data-decor / data-palette
     // on <html> before hydration (from localStorage) — intended theme-flash pattern.
-    <html lang="ko" className={`${cafe24Ssurround.variable} ${jheriCurls.variable} ${cormorantSc.variable} ${specialElite.variable}`} suppressHydrationWarning>
+    <html lang="ko" className={`${cafe24Ssurround.variable} ${handFont.variable} ${cormorantSc.variable} ${specialElite.variable}`} suppressHydrationWarning>
       <head>
+        {handKoFontFaceCss && <style dangerouslySetInnerHTML={{ __html: handKoFontFaceCss }} />}
         <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
         {/* Noto Serif KR = concept-preset display font (--font-display). Used by
             the detail-page preset renderer only; body stays Pretendard. */}

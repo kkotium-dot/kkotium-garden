@@ -692,8 +692,8 @@ table, input, textarea, select, .kk-readable {
    prefixed gd- so nothing existing changes until Phase 2+ uses them.
    Rules: boxes square · 1px ink line · no shadow · only the Mac window
    is rounded (12px, border drawn on top via ::after).
-   Hand font (Jheri Curls) is English only — never use it for Korean
-   (numbers stay in Plex Mono).
+   Hand font: src/lib/garden/fonts.ts. No Korean face yet, so keep hand
+   lines English (numbers stay in Plex Mono).
 ═══════════════════════════════════════════════════════════════ */
 :root {
   --gd-red:        #E62310;  /* logo · search · key numbers · menu */
