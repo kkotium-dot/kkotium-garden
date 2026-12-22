@@ -3519,3 +3519,8 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 - 로그인 낙서: 빈 자리 재배치(폰은 위·아래 띠), 좌표 겹침 검사 낮·밤 0건, 겹치면 숨김.
 - Honey Pantry 배지를 왼쪽으로(garden-layout.json badge:left) — Wishing Willow 이름표 가림 해소.
 - Jheri Curls는 대표님 개인용 결정. 오브젝트 누끼는 대표님 새 업로드 대기(교체 안 함).
+
+## 2026-12-22 Code — 재고 점검 시간 예산(데이터·엔진)
+- inventory-sync·stock-alert-pm: 오래된 상품부터 40개씩, 못 끝내면 `partial`. 운영 미실행(Desktop 병합 후 확인).
+- 오너클랜 재고 조회는 14일간 성공 0건 — 미해결. 따라잡기(launchd)는 설계만, GO 대기.
+- 상세: `docs/handoff/CODE_RESULT_2026-12-22_STOCK_CRON.md`

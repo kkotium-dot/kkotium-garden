@@ -48,6 +48,7 @@ import type { SourceAdapter, InventorySnapshot as AdapterSnapshot } from '@/lib/
 import { describeSourceError, INV_STATUS_ERROR, storableErrorReason } from '@/lib/sources/source-adapter';
 import { summarizeOptionStock } from '@/lib/sources/option-stock';
 import type { StoredOptionStock } from '@/lib/option-stock-sync';
+import { orderStalestFirst, runBatchesUntil } from '@/lib/cron/poll-budget';
 
 // ----------------------------------------------------------------------------
 // Constants
@@ -69,6 +70,12 @@ const COMPETITOR_MAX_PER_RUN = 40;
 /** Z-COMP: platforms whose products skip competitor tracking (slow keyword search). */
 const COMPETITOR_SKIP_PLATFORMS: ReadonlySet<string> = new Set(['OWC']);
 const TIME_BUDGET_MS = 48_000; // cron maxDuration is 60s
+// POLL-BUDGET: reading stops this long before the deadline, so there is time to
+// save and judge what was read. Products are saved and judged PROCESS_BATCH at
+// a time; a competitor search is not started with less than COMPETITOR_MIN_MS.
+const PROCESS_RESERVE_MS = 20_000;
+const PROCESS_BATCH = 40;
+const COMPETITOR_MIN_MS = 4_000;
 const DISCORD_INDIVIDUAL_MAX = 5;
 const DISCORD_DIGEST_LIST_MAX = 15;
 
@@ -101,6 +108,9 @@ interface PollResult {
   chainSwitched: number;
   errors: string[];
   durationMs: number;
+  // POLL-BUDGET: not finished in this run.
+  deferredProducts: number; // no new snapshot; first in line next run
+  unreadKeys: number; // supplier lookups cut off by a time budget
 }
 
 interface ProductMeta {
@@ -126,8 +136,11 @@ interface ProductMeta {
  * Idempotent: safe to call multiple times. Each call adds new snapshot rows.
  * Returns aggregated metrics for cron logging.
  */
-export async function pollAppRegisteredInventory(): Promise<PollResult> {
+export async function pollAppRegisteredInventory(
+  { budgetMs = TIME_BUDGET_MS }: { budgetMs?: number } = {},
+): Promise<PollResult> {
   const startedAt = Date.now();
+  const deadline = startedAt + budgetMs;
   const result: PollResult = {
     totalProducts: 0,
     activeCount: 0,
@@ -146,6 +159,8 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     chainSwitched: 0,
     errors: [],
     durationMs: 0,
+    deferredProducts: 0,
+    unreadKeys: 0,
   };
 
   // Step 1: Load products to poll
@@ -181,21 +196,114 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
   }
 
   const readings = new Map<string, AdapterSnapshot>(); // key = PLATFORM:code
+  const unread = new Set<string>(); // keys cut off by the run deadline
 
   // U (2026-12-12): platforms are polled in parallel, and a slow platform
-  // (OwnerClan: 7-30s per call in prod) has its own budget so it can no
-  // longer push the Domeggook judgement / margin / price steps past the 60s
-  // cron limit (12-12 00:51 UTC run took 50.6s). Keys still unread when the
-  // budget runs out are recorded as status 'error' + reason 'timeout'; the
-  // next poll (stock-alert-pm or tomorrow's inventory-sync) retries them.
-  await Promise.all(
-    Array.from(entriesByPlatform, ([platformCode, codeSet]) =>
-      pollPlatformGroup(platformCode, Array.from(codeSet), readings, result.errors),
-    ),
+  // (OwnerClan: 7-30s per call in prod) has its own budget. Keys still unread
+  // when that budget runs out are recorded as status 'error' + reason 'timeout'.
+  const readDeadline = deadline - PROCESS_RESERVE_MS;
+  const reads = new Map(
+    Array.from(entriesByPlatform, ([platformCode, codeSet]) => [
+      platformCode,
+      pollPlatformGroup(platformCode, Array.from(codeSet), readings, unread, result, readDeadline),
+    ] as const),
   );
 
+  // POLL-BUDGET: oldest check first, so what one run leaves the next one takes.
+  const last = await prisma.inventorySnapshot.groupBy({ by: ['productId'], _max: { polledAt: true } });
+  const ordered = orderStalestFirst(
+    products,
+    new Map(last.flatMap((r) => (r._max.polledAt ? [[r.productId, r._max.polledAt] as const] : []))),
+  );
+
+  // Products that need no slow platform do not wait for it.
+  const platformsOf = (m: ProductMeta) => [m.platformCode, ...m.chain.map((e) => e.platform)];
+  const isSlow = (m: ProductMeta) => platformsOf(m).some((c) => c in PLATFORM_BUDGET_MS);
+
+  const discordQueue: DiscordQueue = [];
+  const activePairs: Pair[] = [];
+
+  for (const group of [ordered.filter((m) => !isSlow(m)), ordered.filter(isSlow)]) {
+    if (group.length === 0) continue;
+    await Promise.all(Array.from(new Set(group.flatMap(platformsOf)), (c) => reads.get(c)));
+    const left = await runBatchesUntil(group, PROCESS_BATCH, deadline, async (batch) => {
+      // A product with any key cut off is not judged: it waits for the next run.
+      const ready = batch.filter(
+        (m) => !unread.has(`${m.platformCode}:${m.productNo}`) && !m.chain.some((e) => unread.has(chainKey(e))),
+      );
+      result.deferredProducts += batch.length - ready.length;
+      activePairs.push(...(await processBatch(ready, readings, result, discordQueue)));
+    });
+    result.deferredProducts += left.length;
+  }
+
+  // DISCORD_DIGEST_2026-12-09 — a few alerts go out one by one as before; a
+  // burst (e.g. the first poll after a bulk import) becomes ONE digest message
+  // instead of flooding the channel.
+  try {
+    if (discordQueue.length <= DISCORD_INDIVIDUAL_MAX) {
+      for (const a of discordQueue) await fireDiscordAlert(a.meta, a.snap, a.level, a.threshold);
+    } else {
+      await fireDiscordDigest(discordQueue);
+    }
+  } catch (err) {
+    result.errors.push(`Discord alert failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  // Step 7: Sprint 6-C competitor tracking — rotated subset, budget-guarded.
+  // MULTI_PLATFORM_SUPPLIER_CODE_2026-09-09 — adapter must match this
+  // product's own platform (meta.platformCode).
+  // Z-COMP (2026-12-12, decided A): OwnerClan products are left out. Their
+  // competitor search is an allItems keyword query (10-45s, throttled) run
+  // inside the cron's time budget; the rotation slot goes to another product.
+  const readable = activePairs.filter(
+    ({ meta, snap }) => snap.qty >= 0 && !COMPETITOR_SKIP_PLATFORMS.has(meta.platformCode),
+  );
+  for (const { meta, snap } of pickRotation(readable, COMPETITOR_MAX_PER_RUN)) {
+    if (deadline - Date.now() < COMPETITOR_MIN_MS) {
+      result.errors.push('Competitor tracking stopped: time budget reached');
+      break;
+    }
+    try {
+      const competitorAdapter = getAdapter(meta.platformCode);
+      if (competitorAdapter) {
+        // A slow search is left to finish on its own; the run does not wait past the deadline.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const compEval = await Promise.race([
+          evaluateCompetitor(competitorAdapter, meta, snap.supplierPrice ?? null),
+          new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), deadline - Date.now()); }),
+        ]).finally(() => clearTimeout(timer));
+        if (compEval?.snapshotSaved) {
+          result.competitorSnapshotsSaved += 1;
+          if (compEval.error) result.competitorErrors += 1;
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      result.errors.push(`Competitor eval failed for ${snap.productNo}: ${msg}`);
+      result.competitorErrors += 1;
+    }
+  }
+
+  result.durationMs = Date.now() - startedAt;
+  return result;
+}
+
+type Pair = { meta: ProductMeta; snap: AdapterSnapshot };
+type DiscordQueue = Array<Pair & { level: AlertLevel; threshold: number }>;
+
+/**
+ * Save and judge one batch of products from the readings. Every product in the
+ * batch is finished when this returns. Returns the published (ACTIVE) pairs.
+ */
+async function processBatch(
+  products: ProductMeta[],
+  readings: Map<string, AdapterSnapshot>,
+  result: PollResult,
+  discordQueue: DiscordQueue,
+): Promise<Pair[]> {
   // One snapshot per product: the reading of the entry it tracks now.
-  const allSnapshots: AdapterSnapshot[] = [];
+  const pairs: Pair[] = [];
   const switches: Array<{ meta: ProductMeta; from: ChainEntry; to: ChainEntry; rank: number }> = [];
   for (const meta of products) {
     const current: ChainEntry = { platform: meta.platformCode, code: meta.productNo };
@@ -210,7 +318,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
       }
     }
     const snap = readings.get(chainKey(tracked));
-    if (snap) allSnapshots.push({ ...snap, productNo: tracked.code });
+    if (snap) pairs.push({ meta, snap: { ...snap, productNo: tracked.code } });
   }
 
   // Step 3b: J — persist chain moves (tracked code + event). Best-effort per
@@ -237,49 +345,43 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
   }
 
   // Step 4: Persist snapshots
-  const productByNo = new Map(products.map((p) => [p.productNo, p]));
-  const snapshotRows = allSnapshots
-    .filter((s) => productByNo.has(s.productNo))
-    .map((s) => {
-      const meta = productByNo.get(s.productNo)!;
-      return {
-        productId: meta.id,
-        productNo: s.productNo,
-        qty: s.qty,
-        status: s.status ?? 'unknown',
-        minq: 1, // multiple=true does not always include minq; refined by separate detail call
-        supplierPrice: s.supplierPrice ?? null, // Sprint 6-B: captured on same poll
-        isDraft: meta.isDraft,
-        errorReason: storableErrorReason(meta.platformCode, s.error),
-        // Z (2026-12-12): OwnerClan's bulk call already carries per-option
-        // stock — store it here so the 18:30 option-stock read finds a fresh
-        // value and skips this product (one item() call saved per product/day).
-        ...(Array.isArray(s.options) && !s.error
-          ? { optionStock: { ...summarizeOptionStock(s.options), checkedAt: s.polledAt.toISOString(), platform: meta.platformCode, productNo: s.productNo, error: null } satisfies StoredOptionStock as unknown as object }
-          : {}),
-        polledAt: s.polledAt,
-      };
-    });
+  const snapshotRows = pairs.map(({ meta, snap: s }) => ({
+    productId: meta.id,
+    productNo: s.productNo,
+    qty: s.qty,
+    status: s.status ?? 'unknown',
+    minq: 1, // multiple=true does not always include minq; refined by separate detail call
+    supplierPrice: s.supplierPrice ?? null, // Sprint 6-B: captured on same poll
+    isDraft: meta.isDraft,
+    errorReason: storableErrorReason(meta.platformCode, s.error),
+    // Z (2026-12-12): OwnerClan's bulk call already carries per-option
+    // stock — store it here so the 18:30 option-stock read finds a fresh
+    // value and skips this product (one item() call saved per product/day).
+    ...(Array.isArray(s.options) && !s.error
+      ? { optionStock: { ...summarizeOptionStock(s.options), checkedAt: s.polledAt.toISOString(), platform: meta.platformCode, productNo: s.productNo, error: null } satisfies StoredOptionStock as unknown as object }
+      : {}),
+    polledAt: s.polledAt,
+  }));
 
   if (snapshotRows.length > 0) {
     await prisma.inventorySnapshot.createMany({ data: snapshotRows });
-    result.snapshotsSaved = snapshotRows.length;
+    result.snapshotsSaved += snapshotRows.length;
   }
 
   // Step 4b: SUPPLIER_AUTO_ASSIGN_2026-12-09 — attach the real supplier to
   // imported products still on the UNASSIGNED placeholder, using the seller id
   // the same bulk call returned. Best-effort: never blocks the poll.
   try {
-    const hints = allSnapshots
-      .filter((s) => s.sellerId && productByNo.has(s.productNo))
-      .map((s) => ({
-        productId: productByNo.get(s.productNo)!.id,
-        sellerId: s.sellerId as string,
-        sellerName: s.sellerName ?? null,
+    const hints = pairs
+      .filter(({ snap }) => snap.sellerId)
+      .map(({ meta, snap }) => ({
+        productId: meta.id,
+        sellerId: snap.sellerId as string,
+        sellerName: snap.sellerName ?? null,
       }));
     const assigned = await autoAssignSuppliers(hints);
-    result.suppliersAssigned = assigned.assignedProducts;
-    result.suppliersCreated = assigned.createdSuppliers;
+    result.suppliersAssigned += assigned.assignedProducts;
+    result.suppliersCreated += assigned.createdSuppliers;
     result.errors.push(...assigned.errors);
   } catch (err) {
     result.errors.push(`Supplier auto-assign failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -292,29 +394,18 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
   // margin uses the single stored-margin rule (product-margin.ts: seller-grade
   // fee (AB) + net shipping by who pays it (MARGIN-FIX), rounded). Best-effort.
   try {
-    result.supplierPricesFilled = await fillEmptySupplierPrices(allSnapshots, productByNo);
+    result.supplierPricesFilled += await fillEmptySupplierPrices(
+      pairs.map((p) => p.snap),
+      new Map(pairs.map((p) => [p.snap.productNo, p.meta])),
+    );
   } catch (err) {
     result.errors.push(`Supplier price fill failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  // Step 5: Process alerts (ACTIVE only)
-  // POLL_SCALE_2026-12-09 — the catalogue grew from ~20 to ~380 tracked
-  // products (D-LINK-1). The old fully sequential loop (alert + price +
-  // competitor search per product) could not finish inside the cron's 60s
-  // limit, so stock profiles (step 6) were never reached. Now:
-  //   - alert + price evaluation run with bounded concurrency
-  //   - a snapshot that could not be read (qty < 0) skips price/competitor
-  //   - competitor search (external quota, non-critical) is rotated: at most
-  //     COMPETITOR_MAX_PER_RUN products per run, and skipped once the time
-  //     budget is spent
-  const activeSnapshots = allSnapshots.filter((s) => {
-    const meta = productByNo.get(s.productNo);
-    return meta && !meta.isDraft;
-  });
-
-  const discordQueue: Array<{ meta: ProductMeta; snap: AdapterSnapshot; level: AlertLevel; threshold: number }> = [];
-  await mapPool(activeSnapshots, EVAL_CONCURRENCY, async (snap) => {
-    const meta = productByNo.get(snap.productNo)!;
+  // Step 5: Process alerts (ACTIVE only), with bounded concurrency. A snapshot
+  // that could not be read (qty < 0) skips price movement.
+  const active = pairs.filter((p) => !p.meta.isDraft);
+  await mapPool(active, EVAL_CONCURRENCY, async ({ meta, snap }) => {
     try {
       const evaluation = await evaluateAlert(meta, snap);
       if (evaluation.newAlert) {
@@ -346,20 +437,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     }
   });
 
-  // DISCORD_DIGEST_2026-12-09 — a few alerts go out one by one as before; a
-  // burst (e.g. the first poll after a bulk import) becomes ONE digest message
-  // instead of flooding the channel.
-  try {
-    if (discordQueue.length <= DISCORD_INDIVIDUAL_MAX) {
-      for (const a of discordQueue) await fireDiscordAlert(a.meta, a.snap, a.level, a.threshold);
-    } else {
-      await fireDiscordDigest(discordQueue);
-    }
-  } catch (err) {
-    result.errors.push(`Discord alert failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-
-  // Step 6: Update SupplierStockProfile (rolling 7-day) for ALL products (incl DRAFT)
+  // Step 6: Update SupplierStockProfile (rolling 7-day), incl DRAFT
   await mapPool(products, EVAL_CONCURRENCY, async (meta) => {
     try {
       const reminderFired = await updateStockProfile(meta);
@@ -370,39 +448,7 @@ export async function pollAppRegisteredInventory(): Promise<PollResult> {
     }
   });
 
-  // Step 7: Sprint 6-C competitor tracking — rotated subset, budget-guarded.
-  // MULTI_PLATFORM_SUPPLIER_CODE_2026-09-09 — adapter must match this
-  // product's own platform (meta.platformCode).
-  // Z-COMP (2026-12-12, decided A): OwnerClan products are left out. Their
-  // competitor search is an allItems keyword query (10-45s, throttled) run
-  // inside the cron's time budget; the rotation slot goes to another product.
-  const readable = activeSnapshots.filter(
-    (s) => s.qty >= 0 && !COMPETITOR_SKIP_PLATFORMS.has(productByNo.get(s.productNo)?.platformCode ?? ''),
-  );
-  for (const snap of pickRotation(readable, COMPETITOR_MAX_PER_RUN)) {
-    if (Date.now() - startedAt > TIME_BUDGET_MS) {
-      result.errors.push('Competitor tracking stopped: time budget reached');
-      break;
-    }
-    const meta = productByNo.get(snap.productNo)!;
-    try {
-      const competitorAdapter = getAdapter(meta.platformCode);
-      if (competitorAdapter) {
-        const compEval = await evaluateCompetitor(competitorAdapter, meta, snap.supplierPrice ?? null);
-        if (compEval.snapshotSaved) {
-          result.competitorSnapshotsSaved += 1;
-          if (compEval.error) result.competitorErrors += 1;
-        }
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      result.errors.push(`Competitor eval failed for ${snap.productNo}: ${msg}`);
-      result.competitorErrors += 1;
-    }
-  }
-
-  result.durationMs = Date.now() - startedAt;
-  return result;
+  return active;
 }
 
 /**
@@ -549,11 +595,8 @@ async function fillEmptySupplierPrices(
 }
 
 /**
- * Run `fn` over `items` with at most `limit` in flight. Order-independent.
- */
-/**
- * U (2026-12-12): per-platform read budget. Platforms not listed share the
- * cron-wide TIME_BUDGET_MS only. OwnerClan answers in 7-30s per call in prod
+ * U (2026-12-12): per-platform read budget. Platforms not listed are bound by
+ * the run's read deadline only. OwnerClan answers in 7-30s per call in prod
  * (Desktop 12-12), so it gets a fixed slice that runs alongside Domeggook.
  */
 const PLATFORM_BUDGET_MS: Record<string, number> = { OWC: 20_000 };
@@ -561,16 +604,20 @@ const PLATFORM_BUDGET_MS: Record<string, number> = { OWC: 20_000 };
 const PLATFORM_INVENTORY_OP: Record<string, string> = { OWC: 'itemsByKeys' };
 
 /**
- * Read one platform's keys into `readings`. Results arriving after the
- * platform's budget are dropped (the late call is left to finish on its own);
- * keys not read by then get an 'error' reading with a timeout reason.
+ * Read one platform's keys into `readings`. Results arriving after the budget
+ * are dropped (the late call is left to finish on its own). Past the platform's
+ * own budget the keys get an 'error' reading with a timeout reason; past only
+ * the run's read deadline they go to `unread` and wait for the next run.
  */
 async function pollPlatformGroup(
   platformCode: string,
   productNos: string[],
   readings: Map<string, AdapterSnapshot>,
-  errors: string[],
+  unread: Set<string>,
+  result: PollResult,
+  readDeadline: number,
 ): Promise<void> {
+  const { errors } = result;
   const errorReading = (no: string, reason: string): AdapterSnapshot => ({
     productNo: no, qty: -1, status: INV_STATUS_ERROR, supplierPrice: null, error: reason, polledAt: new Date(),
   });
@@ -587,6 +634,7 @@ async function pollPlatformGroup(
 
   // POLL_SCALE_2026-12-09 — chunks are independent; fetch them concurrently.
   const work = mapPool(chunks, CHUNK_CONCURRENCY, async (chunk) => {
+    if (closed) return; // past the budget: do not start more calls
     try {
       const snapshots = await adapter.getInventory(chunk);
       if (closed) return;
@@ -607,30 +655,38 @@ async function pollPlatformGroup(
     if (!closed) errors.push(`[${platformCode}] poll failed: ${describeSourceError(err)}`);
   });
 
-  const budget = PLATFORM_BUDGET_MS[platformCode];
+  const own = PLATFORM_BUDGET_MS[platformCode];
+  const left = Math.max(0, readDeadline - Date.now());
+  const budget = Math.min(own ?? left, left);
   let timedOut = false;
-  if (budget) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<void>((resolve) => {
-      timer = setTimeout(() => { timedOut = true; resolve(); }, budget);
-    });
-    await Promise.race([work, timeout]);
-    if (timer) clearTimeout(timer);
-  } else {
-    await work;
-  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(() => { timedOut = true; resolve(); }, budget);
+  });
+  await Promise.race([work, timeout]);
+  if (timer) clearTimeout(timer);
   closed = true;
 
-  const reason = `timeout ${Math.round((budget ?? 0) / 1000)}s op=${PLATFORM_INVENTORY_OP[platformCode] ?? 'getInventory'}`;
+  const reason = `timeout ${Math.round(budget / 1000)}s op=${PLATFORM_INVENTORY_OP[platformCode] ?? 'getInventory'}`;
   let missing = 0;
   for (const no of productNos) {
+    const key = `${platformCode}:${no}`;
     const snap = local.get(no);
-    if (snap) readings.set(`${platformCode}:${no}`, snap);
-    else if (timedOut) { readings.set(`${platformCode}:${no}`, errorReading(no, reason)); missing += 1; }
+    if (snap) { readings.set(key, snap); continue; }
+    if (!timedOut) continue;
+    missing += 1;
+    if (own) readings.set(key, errorReading(no, reason));
+    else unread.add(key);
   }
-  if (missing > 0) errors.push(`[${platformCode}] ${missing}/${productNos.length} keys not read: ${reason} (retried next poll)`);
+  if (missing > 0) {
+    result.unreadKeys += missing;
+    errors.push(`[${platformCode}] ${missing}/${productNos.length} keys not read: ${reason} (retried next poll)`);
+  }
 }
 
+/**
+ * Run `fn` over `items` with at most `limit` in flight. Order-independent.
+ */
 async function mapPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {

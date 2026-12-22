@@ -31,6 +31,7 @@ import { prisma } from '@/lib/prisma';
 import { withCronLogging } from '@/lib/cron/with-logging';
 import { runStockOutAlertCheck } from '@/lib/cron/stock-alert-check';
 import { pollAppRegisteredInventory } from '@/lib/dome-inventory-poller';
+import { partialHeaders } from '@/lib/cron/poll-budget';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // inventory poll + alert check both run here now
@@ -51,9 +52,10 @@ export const GET = withCronLogging('/api/cron/stock-alert-pm', async (req: NextR
     // otherwise this PM run just re-announces the AM snapshot (#82
     // best-effort: a poll failure must not block the alert check that
     // follows -- the AM snapshot is still better than no alert at all).
-    let pollResult: unknown = null;
+    let pollResult: Awaited<ReturnType<typeof pollAppRegisteredInventory>> | null = null;
     try {
-      pollResult = await pollAppRegisteredInventory();
+      // POLL-BUDGET: leaves room for the alert check below.
+      pollResult = await pollAppRegisteredInventory({ budgetMs: 42_000 });
     } catch (e: unknown) {
       console.error('[cron/stock-alert-pm] inventory re-poll failed (continuing with existing snapshots):', e instanceof Error ? e.message : e);
     }
@@ -64,7 +66,8 @@ export const GET = withCronLogging('/api/cron/stock-alert-pm', async (req: NextR
       take: 300,
     });
     const result = await runStockOutAlertCheck(products);
-    return NextResponse.json({ ok: true, poll: pollResult, stockAlert: result, timestamp: new Date().toISOString() });
+    return NextResponse.json({ ok: true, poll: pollResult, stockAlert: result, timestamp: new Date().toISOString() },
+      { headers: pollResult ? partialHeaders(pollResult) : { 'x-cron-outcome': 'error_poll' } });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('[cron/stock-alert-pm] error:', msg);

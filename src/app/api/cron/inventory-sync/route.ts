@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { pollAppRegisteredInventory } from '@/lib/dome-inventory-poller';
 import { withCronLogging } from '@/lib/cron/with-logging';
+import { partialHeaders } from '@/lib/cron/poll-budget';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // 60 seconds for full polling cycle
@@ -36,7 +37,7 @@ export const GET = withCronLogging('/api/cron/inventory-sync', async (request: N
       ok: true,
       ...result,
       runAt: new Date().toISOString(),
-    });
+    }, { headers: partialHeaders(result) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return NextResponse.json(

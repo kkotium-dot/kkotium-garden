@@ -72,3 +72,8 @@
 ## 주의(재발 방지)
 - 크론 '성공' 기록만 믿지 말 것 — 최신 데이터 날짜로 확인(#398).
 - 외부 묶음 API는 표본 단건 대조(#397). KST는 시각 +9h(#402). route 파일 비핸들러 export 금지(#404).
+
+## 2026-12-22 Code — 재고 점검 시간 예산(데이터·엔진)
+- inventory-sync·stock-alert-pm: 오래된 상품부터 40개씩, 못 끝내면 `partial`. 운영 미실행(Desktop 병합 후 확인).
+- 오너클랜 재고 조회는 14일간 성공 0건 — 미해결. 따라잡기(launchd)는 설계만, GO 대기.
+- 상세: `docs/handoff/CODE_RESULT_2026-12-22_STOCK_CRON.md`
