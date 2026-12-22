@@ -1,7 +1,7 @@
 // src/lib/store-image/render-canvas.ts
-// Store image maker v1: draws one product into a canvas for a Kakao format.
-// Browser only. Frame and data mapping only; styling is intentionally minimal
-// until the board v7 #kakao look is approved.
+// Store image maker: draws one product into a canvas for a Kakao format, in the
+// look of concept board v8 #kakao (receipt ticket, pink paper with a card
+// number, numbered square for the wide list). Browser only.
 import {
   STORE_IMAGE_FORMATS,
   formatWon,
@@ -11,18 +11,60 @@ import {
   type StoreImageProduct,
 } from './formats';
 
-const PAPER = '#FFFFFF';
-const INK = '#1A1A1A';
+const WHITE = '#FFFFFF';
+const INK = '#201010';
 const RED = '#E62310';
-const PINK = '#FFC2E3';
-const FONT = 'Pretendard, "Apple SD Gothic Neo", sans-serif';
+const PINK = '#FFA2D7';
+const PINK3 = '#FFF3F9';
+// Board rule colour: 34% red mixed into the pink.
+const DIVIDER = '#F6779F';
 
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
+const PAPER_A = '/garden/d1/paper_a.webp';
+const PAPER_B = '/garden/d1/paper_b.webp';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@600&family=IBM+Plex+Mono:wght@600&family=Pinyon+Script&family=Special+Elite&display=swap';
+
+const SERIF = '"Cormorant SC", serif';
+const SCRIPT = '"Pinyon Script", cursive';
+const TYPE = '"Special Elite", monospace';
+const MONO = '"IBM Plex Mono", monospace';
+const DISPLAY = '"KK Jheri", "Pinyon Script"';
+
+// Canvas text does not trigger web font loading, so load everything up front.
+let fontsPromise: Promise<void> | null = null;
+function ensureFonts(): Promise<void> {
+  fontsPromise ??= (async () => {
+    await new Promise<void>((resolve) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = FONT_CSS;
+      link.onload = () => resolve();
+      link.onerror = () => resolve();
+      document.head.appendChild(link);
+    });
+    const jheri = new FontFace('KK Jheri', 'url(/fonts/jheri-curls.ttf)');
+    document.fonts.add(jheri);
+    await Promise.allSettled([
+      jheri.load(),
+      document.fonts.load(`600 30px ${SERIF}`),
+      document.fonts.load(`30px ${SCRIPT}`),
+      document.fonts.load(`20px ${TYPE}`),
+      document.fonts.load(`600 20px ${MONO}`),
+    ]);
+  })();
+  return fontsPromise;
+}
+
+/** Korean text uses the app body font (Pretendard is registered under it). */
+function bodyFont(): string {
+  return getComputedStyle(document.body).fontFamily || 'sans-serif';
+}
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('image load failed'));
-    img.src = proxiedImageUrl(url);
+    img.onerror = () => resolve(null);
+    img.src = src;
   });
 }
 
@@ -35,65 +77,170 @@ function drawCover(x: CanvasRenderingContext2D, img: HTMLImageElement, dx: numbe
   x.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 }
 
-function drawText(
-  x: CanvasRenderingContext2D,
-  p: StoreImageProduct,
-  box: { x: number; y: number; w: number; h: number },
-  size: { name: number; price: number },
-  align: CanvasTextAlign,
-) {
-  x.textAlign = align;
-  x.textBaseline = 'alphabetic';
-  x.fillStyle = INK;
-  x.font = `600 ${size.name}px ${FONT}`;
-  const lines = wrapLines((s) => x.measureText(s).width, p.name, box.w, 2);
-  const lineH = Math.round(size.name * 1.35);
-  const priceFont = `700 ${size.price}px ${FONT}`;
-  const total = lines.length * lineH + 12 + size.price;
-  let y = box.y + Math.max(size.name, (box.h - total) / 2 + size.name);
-  const ax = align === 'center' ? box.x + box.w / 2 : box.x;
-  for (const ln of lines) {
-    x.fillText(ln, ax, y);
-    y += lineH;
-  }
-  x.font = priceFont;
+type Ctx = CanvasRenderingContext2D;
+
+/** Paper texture as the background of a box, or the plain pink when it fails. */
+function paper(x: Ctx, img: HTMLImageElement | null, dx: number, dy: number, dw: number, dh: number) {
+  if (img) drawCover(x, img, dx, dy, dw, dh);
+  else { x.fillStyle = PINK; x.fillRect(dx, dy, dw, dh); }
+}
+
+/** Product photo on a pale pink box with a thin ink border. */
+function photo(x: Ctx, img: HTMLImageElement | null, dx: number, dy: number, side: number) {
+  x.fillStyle = PINK3;
+  x.fillRect(dx, dy, side, side);
+  if (img) drawCover(x, img, dx, dy, side, side);
+  x.strokeStyle = INK;
+  x.lineWidth = 2;
+  x.strokeRect(dx, dy, side, side);
+}
+
+/** White mono label with an ink border, right- or left-aligned at (ax, y). */
+function numberTag(x: Ctx, text: string, ax: number, y: number, size: number, align: 'left' | 'right') {
+  x.font = `600 ${size}px ${MONO}`;
+  const w = x.measureText(text).width + size;
+  const h = Math.round(size * 1.6);
+  const left = align === 'right' ? ax - w : ax;
+  x.fillStyle = WHITE;
+  x.fillRect(left, y, w, h);
+  x.strokeStyle = INK;
+  x.lineWidth = 2;
+  x.strokeRect(left, y, w, h);
   x.fillStyle = RED;
-  x.fillText(formatWon(p.salePrice), ax, y + 4 + size.price * 0.8);
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText(text, left + w / 2, y + h / 2 + 1);
+  x.textBaseline = 'alphabetic';
+}
+
+/** Product name (up to maxLines); returns the baseline after the last line. */
+function nameLines(x: Ctx, name: string, ax: number, y: number, maxW: number, size: number, maxLines: number): number {
+  x.font = `700 ${size}px ${bodyFont()}`;
+  x.fillStyle = INK;
+  for (const ln of wrapLines((s) => x.measureText(s).width, name, maxW, maxLines)) {
+    x.fillText(ln, ax, y);
+    y += Math.round(size * 1.3);
+  }
+  return y;
+}
+
+/** 800x600: a tilted receipt ticket with the product on it. */
+function drawWide(x: Ctx, p: StoreImageProduct, img: HTMLImageElement | null, a: HTMLImageElement | null, b: HTMLImageElement | null, number: number) {
+  paper(x, b, 0, 0, 800, 600);
+  x.save();
+  x.translate(400, 300);
+  x.rotate((-2 * Math.PI) / 180);
+  x.translate(-360, -256);
+  x.fillStyle = WHITE;
+  x.fillRect(0, 0, 720, 512);
+  x.strokeStyle = INK;
+  x.lineWidth = 2;
+  x.strokeRect(0, 0, 720, 512);
+
+  paper(x, a, 16, 16, 688, 92);
+  x.strokeRect(16, 16, 688, 92);
+  // Header: serif capitals with one red script initial.
+  const parts: [string, string, string][] = [
+    ['NEW IN THE ', `600 44px ${SERIF}`, INK],
+    ['G', `64px ${SCRIPT}`, RED],
+    ['ARDEN', `600 44px ${SERIF}`, INK],
+  ];
+  const widths = parts.map(([t, f]) => { x.font = f; return x.measureText(t).width; });
+  let hx = 360 - widths.reduce((s, w) => s + w, 0) / 2;
+  x.textAlign = 'left';
+  parts.forEach(([t, f, c], i) => {
+    x.font = f;
+    x.fillStyle = c;
+    x.fillText(t, hx, 78);
+    hx += widths[i];
+  });
+
+  photo(x, img, 32, 132, 348);
+
+  x.textAlign = 'left';
+  const rule = (y: number) => {
+    x.fillStyle = DIVIDER;
+    x.fillRect(412, y, 276, 2);
+  };
+  const end = nameLines(x, p.name, 412, 170, 276, 30, 4);
+  rule(end - 12);
+  x.font = `22px ${TYPE}`;
+  x.fillStyle = INK;
+  x.fillText('PRICE', 412, end + 24);
+  x.font = `700 44px ${bodyFont()}`;
+  x.fillStyle = RED;
+  x.fillText(formatWon(p.salePrice), 412, end + 76);
+  rule(end + 96);
+  x.font = `20px ${TYPE}`;
+  x.fillStyle = INK;
+  x.fillText('FROM  KKOTIUM GARDEN', 412, 462);
+  x.font = `48px ${SCRIPT}`;
+  x.fillStyle = RED;
+  x.textAlign = 'right';
+  x.fillText('kkotium', 688, 500);
+
+  // Round number stamp on the top right corner.
+  x.translate(704, 8);
+  x.rotate((12 * Math.PI) / 180);
+  x.beginPath();
+  x.arc(0, 0, 38, 0, Math.PI * 2);
+  x.fillStyle = RED;
+  x.fill();
+  x.fillStyle = WHITE;
+  x.textAlign = 'center';
+  x.font = `600 18px ${MONO}`;
+  x.fillText('NO.', 0, -4);
+  x.fillText(String(number).padStart(2, '0'), 0, 18);
+  x.restore();
+}
+
+/** 800x400: pink paper, tilted photo, name, and the card number. */
+function drawCarousel(x: Ctx, p: StoreImageProduct, img: HTMLImageElement | null, b: HTMLImageElement | null, number: number, total: number) {
+  paper(x, b, 0, 0, 800, 400);
+  x.save();
+  x.translate(208, 200);
+  x.rotate((-4 * Math.PI) / 180);
+  photo(x, img, -152, -152, 304);
+  x.restore();
+  x.textAlign = 'left';
+  x.font = `52px ${DISPLAY}, cursive`;
+  x.fillStyle = RED;
+  x.fillText('garden pick', 408, 120);
+  const end = nameLines(x, p.name, 408, 178, 356, 34, 3);
+  x.font = `32px ${TYPE}, ${bodyFont()}`;
+  x.fillStyle = INK;
+  x.fillText(formatWon(p.salePrice), 408, end + 16);
+  numberTag(x, `${number}/${total}`, 776, 20, 24, 'right');
+}
+
+/** 800x800: the wide list square. Kakao writes the item text beside it. */
+function drawListItem(x: Ctx, img: HTMLImageElement | null, b: HTMLImageElement | null, number: number) {
+  paper(x, b, 0, 0, 800, 800);
+  photo(x, img, 40, 40, 720);
+  numberTag(x, String(number).padStart(2, '0'), 64, 64, 64, 'left');
 }
 
 export async function renderStoreImage(
   canvas: HTMLCanvasElement,
   p: StoreImageProduct,
   key: StoreImageFormatKey,
+  position: { number: number; total: number },
 ): Promise<void> {
   const f = STORE_IMAGE_FORMATS[key];
+  const [img, a, b] = await Promise.all([
+    loadImage(proxiedImageUrl(p.imageUrl)),
+    loadImage(PAPER_A),
+    loadImage(PAPER_B),
+    ensureFonts(),
+  ]);
+  // Size and draw after every await, so two renders never interleave on one canvas.
   canvas.width = f.width;
   canvas.height = f.height;
   const x = canvas.getContext('2d');
   if (!x) throw new Error('no canvas context');
-  await document.fonts?.ready;
-  x.fillStyle = PAPER;
-  x.fillRect(0, 0, f.width, f.height);
-
-  let img: HTMLImageElement | null = null;
-  try {
-    img = await loadImage(p.imageUrl);
-  } catch {
-    img = null;
-  }
-
-  const pad = 32;
-  if (key === 'carousel') {
-    const side = f.height;
-    if (img) drawCover(x, img, 0, 0, side, side);
-    else { x.fillStyle = PINK; x.fillRect(0, 0, side, side); }
-    drawText(x, p, { x: side + pad, y: pad, w: f.width - side - pad * 2, h: f.height - pad * 2 }, { name: 34, price: 40 }, 'left');
-  } else {
-    const imgH = key === 'wide' ? 420 : 560;
-    if (img) drawCover(x, img, 0, 0, f.width, imgH);
-    else { x.fillStyle = PINK; x.fillRect(0, 0, f.width, imgH); }
-    drawText(x, p, { x: pad, y: imgH + 8, w: f.width - pad * 2, h: f.height - imgH - 16 }, { name: key === 'wide' ? 32 : 36, price: key === 'wide' ? 38 : 44 }, 'center');
-  }
+  if (key === 'wide') drawWide(x, p, img, a, b, position.number);
+  else if (key === 'carousel') drawCarousel(x, p, img, b, position.number, position.total);
+  else drawListItem(x, img, b, position.number);
 }
 
 export function saveCanvasPng(canvas: HTMLCanvasElement, fileName: string): Promise<void> {

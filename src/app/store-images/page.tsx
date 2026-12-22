@@ -5,7 +5,7 @@
 // message image formats, filled from the chosen products (name, price, main
 // image). The list starts from products registered within N days (default 14)
 // and can be edited: add by name search, remove with one click. PNG is drawn and
-// saved in the browser only. Styling is minimal until board v7 #kakao is approved.
+// saved in the browser only. The look follows concept board v8 #kakao.
 // Data: GET /api/store-images/products. Read only.
 // ============================================================================
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -34,9 +34,11 @@ function safeName(s: string): string {
   return s.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
 }
 
-function StoreCanvas({ product, format, onReady }: {
+function StoreCanvas({ product, format, number, total, onReady }: {
   product: StoreImageProduct;
   format: StoreImageFormatKey;
+  number: number;
+  total: number;
   onReady: (id: string, el: HTMLCanvasElement | null) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -45,9 +47,9 @@ function StoreCanvas({ product, format, onReady }: {
     const el = ref.current;
     if (!el) return;
     let live = true;
-    renderStoreImage(el, product, format).then(() => { if (live) onReady(product.id, el); });
+    renderStoreImage(el, product, format, { number, total }).then(() => { if (live) onReady(product.id, el); });
     return () => { live = false; onReady(product.id, null); };
-  }, [product, format, onReady]);
+  }, [product, format, number, total, onReady]);
   return (
     <canvas
       ref={ref}
@@ -209,9 +211,9 @@ export default function StoreImagesPage() {
         )}
 
         <div className={`grid gap-4 ${format === 'listItem' ? 'sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
-          {items.map((p) => (
+          {items.map((p, i) => (
             <div key={p.id} className="bg-white border border-gray-200 rounded-2xl p-3 space-y-2">
-              <StoreCanvas product={p} format={format} onReady={onReady} />
+              <StoreCanvas product={p} format={format} number={i + 1} total={items.length} onReady={onReady} />
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-gray-600 truncate">{p.name}</p>
                 <div className="flex gap-2 flex-shrink-0">
