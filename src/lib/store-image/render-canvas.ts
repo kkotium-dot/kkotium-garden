@@ -3,6 +3,7 @@
 // look of concept board v8 #kakao (receipt ticket, pink paper with a card
 // number, numbered square for the wide list), plus the three single images:
 // wide list first cell, shipping notice ticket and tear-off coupon. Browser only.
+import { HAND_KO_FAMILY, HAND_KO_URL, HAND_LATIN_URL } from '@/lib/garden/fonts';
 import {
   STORE_IMAGE_FORMATS,
   formatWon,
@@ -37,7 +38,7 @@ const SERIF = '"Cormorant SC", serif';
 const SCRIPT = '"Pinyon Script", cursive';
 const TYPE = '"Special Elite", monospace';
 const MONO = '"IBM Plex Mono", monospace';
-const DISPLAY = '"KK Jheri", "Pinyon Script"';
+const DISPLAY = `"KK Hand", "${HAND_KO_FAMILY}", "Pinyon Script"`;
 const ITALIC = '"Playfair Display", serif';
 
 // Canvas text does not trigger web font loading, so load everything up front.
@@ -52,10 +53,12 @@ function ensureFonts(): Promise<void> {
       link.onerror = () => resolve();
       document.head.appendChild(link);
     });
-    const jheri = new FontFace('KK Jheri', 'url(/fonts/jheri-curls.ttf)');
-    document.fonts.add(jheri);
+    // The Korean face comes from the @font-face the root layout adds.
+    const hand = new FontFace('KK Hand', `url(${HAND_LATIN_URL})`);
+    document.fonts.add(hand);
     await Promise.allSettled([
-      jheri.load(),
+      hand.load(),
+      ...(HAND_KO_URL ? [document.fonts.load(`30px "${HAND_KO_FAMILY}"`, '가')] : []),
       document.fonts.load(`600 30px ${SERIF}`),
       document.fonts.load(`30px ${SCRIPT}`),
       document.fonts.load(`20px ${TYPE}`),
