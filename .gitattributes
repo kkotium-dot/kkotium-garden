@@ -1,2 +1,4 @@
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
+# Served to browsers from Vercel, which does not fetch LFS objects.
+public/garden/d1/*.png !filter !diff !merge -text
