@@ -1929,3 +1929,6 @@ DB 실측: 발행 7개 전부 배송템플릿 미연결. 또한 할인·리뷰�
 - 배치 도구(아티팩트 5683cd4e)의 '잔디 안에 자르기' 체크와 JSON clipToGrass 값이 앱의 클리핑 여부를 결정한다.
 - 근본원인 교훈(같은 날): classList.toggle(name, force)에 undefined를 넘기면 매번 뒤집힌다 → 항상 !!로 불리언화.
 
+
+### #440 refinement (2026-12-22)
+"Grass line" means the bottom edge of the GREEN grass, not the soil rim or the paper border. Build masks from colour classes (green + sand path), never from the image alpha silhouette. Object cutouts: build the outline from a hole-filled, smoothed silhouette, not from every tiny island; verify on red, pink and dark backgrounds before shipping.
