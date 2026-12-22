@@ -13,12 +13,12 @@
 //   curl "https://kkotium-garden.vercel.app/api/debug/ownerclan-doctor?secret=<CRON_SECRET>[&key=<OwnerClan item key>][&search=<keyword>]"
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { diagnoseOwnerClan } from '@/lib/sources/ownerclan-adapter';
+import { diagnoseOwnerClan, probeOwnerClan } from '@/lib/sources/ownerclan-adapter';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 // auth 15s + item 15s + search (direct 30s + adapter up to 2x30s with the 401 retry)
-export const maxDuration = 150;
+export const maxDuration = 240;
 
 const toKST = (d: Date) => new Date(d.getTime() + 9 * 3_600_000).toISOString().replace('Z', '+09:00');
 
@@ -26,11 +26,25 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const host = request.headers.get('host') ?? '';
   const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-  if (!isLocal && process.env.CRON_SECRET && url.searchParams.get('secret') !== process.env.CRON_SECRET) {
+  const given = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? url.searchParams.get('secret');
+  if (!isLocal && process.env.CRON_SECRET && given !== process.env.CRON_SECRET) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const started = Date.now();
+
+  // ?probe=1 : step timings of the cron read paths (up to 3 min).
+  if (url.searchParams.get('probe')) {
+    const rows = await prisma.product.findMany({
+      where: { supplier_platform_code: 'OWC', supplier_product_code: { not: null } },
+      select: { supplier_product_code: true },
+      take: 20,
+    });
+    const keys = rows.map((r) => r.supplier_product_code as string);
+    if (keys.length === 0) return NextResponse.json({ error: 'No OwnerClan product to probe' }, { status: 404 });
+    const steps = await probeOwnerClan(keys);
+    return NextResponse.json({ checkedAt: toKST(new Date()), region: process.env.VERCEL_REGION ?? 'local', env: process.env.VERCEL_ENV ?? 'development', steps, totalMs: Date.now() - started });
+  }
   const keyHex = process.env.CREDENTIAL_ENCRYPTION_KEY;
 
   // Outbound IP: decides whether an OwnerClan IP allowlist could be the cause.

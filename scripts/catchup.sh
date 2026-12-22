@@ -23,7 +23,7 @@ PROXY=0
 
 # Header goes through stdin so the secret is not visible in the process list.
 OUT=$(printf 'header = "Authorization: Bearer %s"\n' "$SECRET" \
-  | curl -sS -m 75 -K - -w ' HTTP %{http_code}' "$APP_URL?proxy=$PROXY" 2>&1)
+  | curl -sS -m 310 -K - -w ' HTTP %{http_code}' "$APP_URL?proxy=$PROXY" 2>&1)
 echo "$NOW proxy=$PROXY ${OUT:0:300}" >> "$LOG"
 
 tail -300 "$LOG" > "${LOG}.tmp" 2>/dev/null && mv "${LOG}.tmp" "$LOG"

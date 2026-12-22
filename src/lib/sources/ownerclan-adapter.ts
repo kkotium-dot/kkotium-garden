@@ -53,6 +53,11 @@ const PLATFORM_NAME = 'OwnerClan';
 const AUTH_URL = 'https://auth.ownerclan.com/auth';
 const GRAPHQL_URL = 'https://api.ownerclan.com/v1/graphql';
 const FETCH_TIMEOUT_MS = 15_000;
+// 12-23: itemsByKeys for 6 keys measured at 31-47s (once >90s), from Vercel
+// icn1 and from the Mac alike. The short default stays for interactive screens;
+// the scheduled poll passes its own limit to getInventory.
+// Every fetch here is 'no-store': Next 14 answered a repeated GET from its data
+// cache (10ms), i.e. old stock.
 /** N (2026-12-12): response body excerpt kept in error messages (no secrets). */
 const BODY_EXCERPT = 200;
 
@@ -143,7 +148,7 @@ async function issueToken(username: string, password: string): Promise<string> {
   let res: Response;
   try {
     res = await owcSlot(() => fetch(AUTH_URL, {
-      method: 'POST',
+      cache: 'no-store', method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ service: 'ownerclan', userType: 'seller', username, password }),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -251,7 +256,7 @@ async function fetchGraphQL<T>(query: string, variables?: Record<string, unknown
     const t0 = Date.now();
     try {
       const r = await owcSlot(() => fetch(href, {
-        method: 'GET',
+        cache: 'no-store', method: 'GET',
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(timeoutMs),
       }));
@@ -560,7 +565,7 @@ export class OwnerClanAdapter implements SourceAdapter {
    * Returns qty=-1/status='unknown' for any key OwnerClan doesn't return
    * (never silently drops — caller expects same-length coverage, #260).
    */
-  async getInventory(productNos: string[]): Promise<InventorySnapshot[]> {
+  async getInventory(productNos: string[], opts: GraphQLCallOptions = {}): Promise<InventorySnapshot[]> {
     if (productNos.length === 0) return [];
     // Z: optionAttributes (names) ride along, so the same call also gives the
     // option-stock badge its data (the daily getItemDetail per item is skipped).
@@ -573,7 +578,7 @@ export class OwnerClanAdapter implements SourceAdapter {
     await getToken();
     let data: { itemsByKeys: OwnerClanItem[] };
     try {
-      data = await fetchGraphQL<{ itemsByKeys: OwnerClanItem[] }>(query, { keys: productNos });
+      data = await fetchGraphQL<{ itemsByKeys: OwnerClanItem[] }>(query, { keys: productNos }, opts);
     } catch (err) {
       // POISON_BATCH_2026-12-09 (same root cause as the Domeggook adapter):
       // one bad key made the whole itemsByKeys call fail, so every product in
@@ -591,7 +596,7 @@ export class OwnerClanAdapter implements SourceAdapter {
       const parts: InventorySnapshot[] = [];
       for (const no of productNos) {
         try {
-          parts.push((await this.getInventory([no]))[0]);
+          parts.push((await this.getInventory([no], opts))[0]);
         } catch (e) {
           // N: 'error' (lookup failed) is not 'unknown' (not returned) — keep the reason.
           parts.push({ productNo: no, qty: -1, status: INV_STATUS_ERROR, supplierPrice: null, error: describeSourceError(e), polledAt });
@@ -607,9 +612,11 @@ export class OwnerClanAdapter implements SourceAdapter {
     // empty keeps 'unknown' so a really delisted item still reaches source-gone.
     if ((data.itemsByKeys ?? []).length === 0) {
       try {
-        data = await fetchGraphQL<{ itemsByKeys: OwnerClanItem[] }>(query, { keys: productNos });
-      } catch {
-        data = { itemsByKeys: [] };
+        data = await fetchGraphQL<{ itemsByKeys: OwnerClanItem[] }>(query, { keys: productNos }, opts);
+      } catch (e) {
+        // Keep why the second try failed; an empty list alone says nothing.
+        const why = describeSourceError(e);
+        return productNos.map((no) => ({ productNo: no, qty: -1, status: INV_STATUS_ERROR, supplierPrice: null, error: why, polledAt }));
       }
       if ((data.itemsByKeys ?? []).length === 0 && productNos.length > 1) {
         const reason = `BadResponse: OwnerClan itemsByKeys returned an empty list for ${productNos.length} keys (twice)`;
@@ -707,7 +714,7 @@ export async function diagnoseOwnerClan(sampleKey: string | null, searchKeyword:
   const t0 = Date.now();
   try {
     const res = await fetch(AUTH_URL, {
-      method: 'POST',
+      cache: 'no-store', method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ service: 'ownerclan', userType: 'seller', username: platform!.loginUsername, password }),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -745,7 +752,7 @@ export async function diagnoseOwnerClan(sampleKey: string | null, searchKeyword:
   const t1 = Date.now();
   try {
     const res = await fetch(url.toString(), {
-      method: 'GET',
+      cache: 'no-store', method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
@@ -769,6 +776,56 @@ export async function diagnoseOwnerClan(sampleKey: string | null, searchKeyword:
   return out;
 }
 
+/**
+ * 12-22: per-step timing of the read paths the crons use, with no retry, no
+ * queue and no short budget, so prod can be compared with the Mac. Read-only.
+ */
+export interface OwnerClanProbeStep { step: string; httpStatus: number | null; ms: number; items: number | null; error?: string }
+
+export async function probeOwnerClan(keys: string[], timeoutMs = 60_000): Promise<OwnerClanProbeStep[]> {
+  const steps: OwnerClanProbeStep[] = [];
+  let t0 = Date.now();
+  let token: string;
+  try {
+    token = await getToken();
+    steps.push({ step: 'auth', httpStatus: 200, ms: Date.now() - t0, items: null });
+  } catch (e) {
+    steps.push({ step: 'auth', httpStatus: null, ms: Date.now() - t0, items: null, error: describeSourceError(e, 300) });
+    return steps;
+  }
+  const bulk = 'query($keys: [ID!]!) { itemsByKeys(keys: $keys) { key price status production metadata options { price quantity optionAttributes { name value } } } }';
+  const one = 'query($key: ID!) { item(key: $key) { key status } }';
+  const calls: Array<[string, string, Record<string, unknown>]> = [
+    [`itemsByKeys x${keys.length}`, bulk, { keys }],
+    ['itemsByKeys x1', bulk, { keys: keys.slice(0, 1) }],
+    ['item x1 (key status only)', one, { key: keys[0] }],
+  ];
+  for (const [step, query, variables] of calls) {
+    await sleep(OWC_MIN_GAP_MS);
+    const url = new URL(GRAPHQL_URL);
+    url.searchParams.set('query', query);
+    url.searchParams.set('variables', JSON.stringify(variables));
+    t0 = Date.now();
+    const out: OwnerClanProbeStep = { step, httpStatus: null, ms: 0, items: null };
+    try {
+      const res = await fetch(url.toString(), { cache: 'no-store', method: 'GET', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(timeoutMs) });
+      out.httpStatus = res.status;
+      const body = await res.text();
+      if (!res.ok) out.error = excerpt(body);
+      else {
+        const json = JSON.parse(body) as { data?: { itemsByKeys?: unknown[]; item?: unknown }; errors?: Array<{ message: string }> };
+        out.items = json.data?.itemsByKeys?.length ?? (json.data?.item ? 1 : 0);
+        if (json.errors?.length) out.error = redactSecrets(json.errors.map((x) => x.message).join('; ')).slice(0, 300);
+      }
+    } catch (e) {
+      out.error = describeSourceError(e, 300);
+    }
+    out.ms = Date.now() - t0;
+    steps.push(out);
+  }
+  return steps;
+}
+
 async function diagnoseSearch(token: string, keyword: string): Promise<NonNullable<OwnerClanDiagnosis['search']>> {
   const url = new URL(GRAPHQL_URL);
   url.searchParams.set('query', ALL_ITEMS_SEARCH_QUERY);
@@ -777,7 +834,7 @@ async function diagnoseSearch(token: string, keyword: string): Promise<NonNullab
   const direct: NonNullable<OwnerClanDiagnosis['search']>['direct'] = { httpStatus: null, ms: null, urlLength: href.length, edges: null, tokenFp: tokenFp(token) };
   const t0 = Date.now();
   try {
-    const res = await fetch(href, { method: 'GET', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
+    const res = await fetch(href, { cache: 'no-store', method: 'GET', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
     direct.httpStatus = res.status;
     const body = await res.text();
     direct.ms = Date.now() - t0;

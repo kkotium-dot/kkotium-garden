@@ -255,7 +255,8 @@ export interface SourceAdapter {
    * 3. Get bulk inventory snapshot. Implementations may chunk internally
    * to respect rate limits (domeggook getItemView multiple=true caps at 100).
    */
-  getInventory(productNos: string[]): Promise<InventorySnapshot[]>;
+  /** timeoutMs: per-request limit, for callers that can wait (OwnerClan only). */
+  getInventory(productNos: string[], opts?: { timeoutMs?: number }): Promise<InventorySnapshot[]>;
 
   /**
    * 4. Get the full category tree. Implementations should cache locally

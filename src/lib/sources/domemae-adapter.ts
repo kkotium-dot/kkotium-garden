@@ -277,7 +277,7 @@ export class DomemaeAdapter implements SourceAdapter {
 
     let res: Response;
     try {
-      res = await fetch(apiUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      res = await fetch(apiUrl, { cache: 'no-store', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     } catch (e) {
       throw new SourceAdapterError(
         PLATFORM_CODE,
@@ -472,7 +472,7 @@ export class DomemaeAdapter implements SourceAdapter {
 
     let res: Response;
     try {
-      res = await fetch(`${DOMEGGOOK_API}?${params.toString()}`, {
+      res = await fetch(`${DOMEGGOOK_API}?${params.toString()}`, { cache: 'no-store',
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
     } catch (e) {
@@ -583,7 +583,7 @@ export class DomemaeAdapter implements SourceAdapter {
 
     let res: Response;
     try {
-      res = await fetch(apiUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS * 2) });
+      res = await fetch(apiUrl, { cache: 'no-store', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS * 2) });
     } catch (e) {
       throw new SourceAdapterError(
         PLATFORM_CODE,
@@ -744,7 +744,7 @@ export class DomemaeAdapter implements SourceAdapter {
 
     let res: Response;
     try {
-      res = await fetch(`${DOMEGGOOK_API}?${params.toString()}`, {
+      res = await fetch(`${DOMEGGOOK_API}?${params.toString()}`, { cache: 'no-store',
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS * 2),
       });
     } catch (e) {

@@ -12,7 +12,7 @@ import { pollAppRegisteredInventory } from '@/lib/dome-inventory-poller';
 import { syncNaverOrdersWithin } from '@/lib/naver/order-sync';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300; // OwnerClan reads take 31-90s+ (12-23)
 
 const PATH = '/api/cron/catchup';
 const ORDER_SYNC_BUDGET_MS = 50_000;

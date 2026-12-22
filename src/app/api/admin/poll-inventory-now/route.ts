@@ -23,7 +23,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { pollAppRegisteredInventory } from '@/lib/dome-inventory-poller';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300; // OwnerClan reads take 31-90s+ (12-23)
 
 const MIN_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
 
