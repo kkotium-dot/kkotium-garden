@@ -248,3 +248,9 @@
 - Font: Jheri Curls (Kimberly Geswein) replaces Caveat Brush wherever the handwriting face was used. Latin only (no Hangul). License text absent in file: personal use is typically free, COMMERCIAL USE UNVERIFIED -> operator must confirm before shipping to production.
 - Kakao image templates: concept approved, frames fixed as proposed.
 - Tuner final placement saved: docs/design/GARDEN_LAYOUT_TUNED_2026-12-22.json (gate must be re-checked with the new mask).
+
+## 2026-12-22 16:53 대표님 메시지 처리
+- 결정: 낮 로그인 = 빨강 종이 A / 영수증 STATUS·TODAY 라벨 크게·진하게 / 낙서는 오브젝트와 겹치지 않게 자유 배치 / 금속박 대비 보정 안 함 / 누끼는 대표님이 새로 업로드(로그인 게이트 + 메인 정원 전체 교체) / 개인용 웹앱이므로 폰트 라이선스 무관, 요청한 폰트 전부 적용·계속 추가 / 한글 손글씨는 대표님이 별도 업로드.
+- Desktop 판단(되돌리기 쉬움, 반대 시 알려 주세요): GATE-OL=A(대문 흰 테두리 끄기), STORE-IMG-1=A(캐러셀 6장씩 묶어 번호).
+- 질문 접수: pmset 이유 설명, 앱 비밀번호 접속 불가(Vercel 변수는 있음, 값은 보이지 않음 → 재설정 안내).
+- 보드·스케줄 전면 갱신: WORK_SCHEDULE_BOARD.md, OMISSION_AUDIT_2026-12-22.md.
