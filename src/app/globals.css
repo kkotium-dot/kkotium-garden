@@ -1156,6 +1156,7 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
   background: var(--gd-red); color: #fff; border: .24cqw solid #fff; font: 700 1.35cqw/2.15cqw var(--gd-font-mono);
   text-align: center; box-sizing: border-box;
 }
+.gd-obj--bdl .gd-obj__bd { right: calc(100% - 2.2cqw); }
 .gd-obj:focus-visible .gd-obj__bd { display: none; }
 .gd-obj__lbl {
   position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: .35cqw; white-space: nowrap;
@@ -1285,13 +1286,13 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-rc__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; background: #fff; }
 .gd-rc__cell { padding: 10px 6px 11px; min-width: 0; text-align: center; }
 .gd-rc__cell + .gd-rc__cell { border-left: 1px solid rgba(32, 16, 16, .22); }
-.gd-rc__cell dt { font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 11px; line-height: 1; letter-spacing: .18em; text-transform: uppercase; color: var(--gd-pink); }
+.gd-rc__cell dt { font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 15px; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--gd-ink); }
 .gd-rc__cell dd { margin: 7px 0 0; font-family: var(--font-special-elite), 'Special Elite', var(--gd-font-mono), monospace; font-size: 17px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gd-rc__list {
   background: var(--gd-pink-mid) url('/garden/d1/paper_b.webp') center / cover; padding: 6px 0 4px;
 }
 .gd-rc__sec + .gd-rc__sec { margin-top: 4px; border-top: 1.5px solid #000; padding-top: 2px; }
-.gd-rc__sh { margin: 0; padding: 8px 16px 2px; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 11px; line-height: 1; letter-spacing: .2em; text-transform: uppercase; color: var(--rc-line); }
+.gd-rc__sh { margin: 0; padding: 10px 16px 3px; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 16px; line-height: 1; letter-spacing: .2em; text-transform: uppercase; color: #B5122A; }
 .gd-rc__row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 30px; line-height: 30px;
   font-family: var(--font-special-elite), 'Special Elite', var(--gd-font-mono), Pretendard, monospace; font-size: 13.5px; text-transform: uppercase; letter-spacing: .02em;

@@ -30,6 +30,8 @@ interface Placed {
   clipToGrass?: boolean;
   z?: number;
   visible?: boolean;
+  /** Badge side; 'left' where the right one would cover a neighbour's label. */
+  badge?: string;
 }
 
 const OBJECTS = layout.objects as Placed[];
@@ -69,7 +71,7 @@ function GardenObject({ o, badge }: { o: Placed; badge: number }) {
   return (
     <Link
       href={t.href}
-      className={`gd-obj${o.img ? '' : ' gd-obj--hot'}${o.outline ? ' gd-obj--ol' : ''}`}
+      className={`gd-obj${o.img ? '' : ' gd-obj--hot'}${o.outline ? ' gd-obj--ol' : ''}${o.badge === 'left' ? ' gd-obj--bdl' : ''}`}
       style={posStyle(o)}
       aria-label={`${t.ko} ${G.openSuffix}${badge > 0 ? ` · ${badge}` : ''}`}
     >

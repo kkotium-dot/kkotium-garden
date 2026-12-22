@@ -20,7 +20,7 @@ const cafe24Ssurround = localFont({
   fallback: ["Pretendard", "-apple-system", "sans-serif"],
 });
 // Hand face: Jheri Curls (Kimberly Geswein), 2026-12-22, replaces Olivia Hand.
-// Commercial licence NOT verified (no licence text ships with the file).
+// The operator uses it under a personal-use licence (decision 2026-12-22).
 // English only, no Hangul: never use it for Korean. Exposes --font-hand
 // (consumed by --gd-font-hand / font-hand).
 const jheriCurls = localFont({

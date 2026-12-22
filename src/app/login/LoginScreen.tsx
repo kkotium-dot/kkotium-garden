@@ -33,8 +33,12 @@ const STARS: [string, number, number, number, number][] = [
   ['star_a', 8, 14, 34, 0], ['star_c', 22, 70, 22, .6], ['star_b', 84, 12, 28, 1.1],
   ['star_d', 91, 58, 20, .3], ['star_e', 14, 44, 18, 1.5], ['star_a', 76, 86, 26, .9],
 ];
-// Hand-drawn doodles (board v8): [shape, width px, side, side %, top %, motion].
-type Doodle = [keyof typeof DOODLE, number, 'left' | 'right', number, number, ('fl' | 'tw')?];
+// Hand-drawn doodles (board v8): [shape, width px, side, side %, top %,
+// phone left %, phone top %, motion]. They sit only in free space around the
+// yarn lettering, gate, window and quote: sides on wide screens, the bands
+// above and below on phones. Any that would still touch one is hidden.
+type Doodle = [keyof typeof DOODLE, number, 'left' | 'right', number, number, number, number, ('fl' | 'tw')?];
+const DOODLE_AVOID = '.kk-login__yarn, .kk-login__sun, .kk-login__moon, .kk-login__star, .kk-login__gatewrap, .kk-login__slot, .kk-login__keyimg, .kk-login__quote';
 const DOODLE = {
   daisy: { box: '0 0 40 48', d: [0, 45, 90, 135, 180, 225, 270, 315] },
   tulip: { box: '0 0 40 48', d: 'M12 14C12 24 16 28 20 28C24 28 28 24 28 14L24 18L20 10L16 18ZM20 28V46M20 40C14 38 12 34 11 31M20 38C26 36 28 33 29 30' },
@@ -43,22 +47,22 @@ const DOODLE = {
   star: { box: '0 0 40 40', d: 'M20 4L23 16L36 20L23 24L20 36L17 24L4 20L17 16Z' },
 };
 const DAY_DOODLES: Doodle[] = [
-  ['daisy', 49, 'left', 3, 19], ['butterfly', 49, 'left', 15, 11, 'fl'], ['butterfly', 67, 'right', 4, 24, 'fl'],
-  ['bee', 55, 'left', 5, 43, 'fl'], ['tulip', 44, 'right', 6, 53], ['daisy', 38, 'left', 8, 80], ['bee', 44, 'right', 7, 75, 'fl'],
+  ['daisy', 49, 'left', 3, 19, 5, 1.5], ['butterfly', 49, 'left', 15, 11, 30, 3, 'fl'], ['butterfly', 67, 'right', 4, 24, 52, 1, 'fl'],
+  ['bee', 55, 'left', 5, 43, 6, 90, 'fl'], ['tulip', 44, 'right', 6, 53, 29, 90], ['daisy', 38, 'left', 8, 80, 52, 91], ['bee', 44, 'right', 7, 75, 76, 90, 'fl'],
 ];
 const NIGHT_DOODLES: Doodle[] = [
-  ['star', 23, 'right', 6, 14, 'tw'], ['star', 32, 'left', 5, 26, 'tw'], ['star', 26, 'right', 9, 43, 'tw'],
-  ['star', 20, 'left', 10, 53, 'tw'], ['tulip', 41, 'left', 4, 76], ['daisy', 44, 'right', 5, 74], ['tulip', 35, 'right', 16, 84],
+  ['star', 23, 'right', 6, 14, 32, 2, 'tw'], ['star', 32, 'left', 5, 26, 52, 3.5, 'tw'], ['star', 26, 'right', 9, 43, 72, 2, 'tw'],
+  ['star', 20, 'left', 10, 53, 90, 7, 'tw'], ['tulip', 41, 'left', 4, 76, 8, 90], ['daisy', 44, 'right', 5, 74, 58, 90], ['tulip', 35, 'right', 16, 84, 80, 91],
 ];
 
 function Doodles({ list }: { list: Doodle[] }) {
   return (
     <>
-      {list.map(([shape, width, side, x, y, motion], i) => (
+      {list.map(([shape, width, side, x, y, mx, my, motion], i) => (
         <svg
           key={i}
           className={`kk-login__dd${motion ? ` is-${motion}` : ''}`}
-          style={{ width, [side]: `${x}%`, top: `${y}%`, animationDelay: `${(i % 4) * -0.9}s` }}
+          style={{ width, [side === 'left' ? '--l' : '--r']: `${x}%`, '--t': `${y}%`, '--ml': `${mx}%`, '--mt': `${my}%`, animationDelay: `${(i % 4) * -0.9}s` } as React.CSSProperties}
           viewBox={DOODLE[shape].box}
           fill="none"
           stroke="currentColor"
@@ -153,7 +157,7 @@ const CSS = `
 .kk-login__star { position: absolute; display: none; height: auto; pointer-events: none; animation: kk-login-twinkle 1.8s ease-in-out infinite; }
 .kk-login.is-night .kk-login__star { display: block; }
 @keyframes kk-login-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } }
-.kk-login__dd { position: absolute; height: auto; pointer-events: none; color: var(--gd-pink-pale, #FFF3F9); opacity: .9; }
+.kk-login__dd { position: absolute; left: var(--l, auto); right: var(--r, auto); top: var(--t); height: auto; pointer-events: none; color: var(--gd-pink-pale, #FFF3F9); opacity: .9; }
 .kk-login.is-night .kk-login__dd { color: #FFC2E3; opacity: .85; }
 .kk-login__dd.is-fl { animation: kk-login-float 4s ease-in-out infinite alternate; }
 .kk-login__dd.is-tw { animation: kk-login-twinkle 2.4s ease-in-out infinite alternate; }
@@ -185,7 +189,7 @@ const CSS = `
   .kk-login__stage { width: 100%; }
   .kk-login__slot { position: relative; left: auto; top: auto; transform: none; margin: -16% auto 0; width: min(330px, 92%); }
   .kk-login__key { right: -10px; top: -54px; width: 52px; }
-  .kk-login__dd { scale: .7; }
+  .kk-login__dd { left: var(--ml); right: auto; top: var(--mt); scale: .7; }
 }
 @media (prefers-reduced-motion: reduce) {
   .kk-login__sun img, .kk-login__moon, .kk-login__star, .kk-login__dd, .kk-login.is-wrong .kk-login__slot > form, .kk-login.is-wrong .kk-login__keyimg { animation: none; }
@@ -202,6 +206,7 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
   const [welcome, setWelcome] = useState(false);
   const [open, setOpen] = useState(false);
   const [delta, setDelta] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const rootRef = useRef<HTMLDivElement>(null);
   const keyRef = useRef<HTMLDivElement>(null);
   const holeRef = useRef<HTMLImageElement>(null);
   const goTimer = useRef<number | null>(null);
@@ -233,13 +238,30 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
     const y = Math.round(b.top + b.height / 2 - (a.top + a.height * 0.88));
     setDelta((d) => (d.x === x && d.y === y ? d : { x, y }));
   }, []);
+  const quote = useGardenQuote();
+
+  // Coordinate check for the doodles: hide any that touches an object.
+  const clearDoodles = useCallback(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const boxes = Array.from(root.querySelectorAll(DOODLE_AVOID), (el) => el.getBoundingClientRect()).filter((b) => b.width > 0);
+    root.querySelectorAll<SVGElement>('.kk-login__dd').forEach((dd) => {
+      const a = dd.getBoundingClientRect();
+      const hit = boxes.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
+      dd.style.visibility = hit ? 'hidden' : '';
+    });
+  }, []);
+  useEffect(() => {
+    clearDoodles();
+    window.addEventListener('resize', clearDoodles);
+    return () => window.removeEventListener('resize', clearDoodles);
+  }, [clearDoodles, night, quote]);
+
   useEffect(() => {
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, [measure, night, shake]);
-
-  const quote = useGardenQuote();
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -312,7 +334,7 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={cls} style={{ '--kx': `${delta.x}px`, '--ky': `${delta.y}px` } as React.CSSProperties}>
+    <div ref={rootRef} className={cls} style={{ '--kx': `${delta.x}px`, '--ky': `${delta.y}px` } as React.CSSProperties}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       {STARS.map(([img, x, y, w, d], i) => (
         <img

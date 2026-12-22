@@ -3512,3 +3512,10 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 - 로그인: 낮 = 대표님 빨강 종이(A) red_paper.webp, 낮·밤 손그림 장식(보드 v8).
 - 손글씨: Olivia Hand → Jheri Curls (영문 전용, 상업 라이선스 미확인).
 - 잔디 마스크 Git LFS 해제(#441).
+
+## rev208 — 2026-12-22 Code A: D1 (PR #48)
+- main 6cc6568a에 rebase. GATE-OL=A: 대문 흰 테두리 끔(은박 보정 없음).
+- 영수증 영문 머리글: 칸 11→15px(잉크), STATUS·TODAY 11→16px(#B5122A). 1440·834·390 확인.
+- 로그인 낙서: 빈 자리 재배치(폰은 위·아래 띠), 좌표 겹침 검사 낮·밤 0건, 겹치면 숨김.
+- Honey Pantry 배지를 왼쪽으로(garden-layout.json badge:left) — Wishing Willow 이름표 가림 해소.
+- Jheri Curls는 대표님 개인용 결정. 오브젝트 누끼는 대표님 새 업로드 대기(교체 안 함).
