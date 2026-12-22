@@ -1,7 +1,7 @@
 'use client';
 // src/app/login/LoginScreen.tsx
 // SEC-LOGIN (#434) one-password login, P4.7 look (board v6, login round 2).
-// Day: red canvas (#E62310 with the canvas strip texture multiplied), the sun
+// Day: the operator's red paper (board v8, option A), the sun
 // turning once in 40s at the top right, pink yarn lettering, the whole
 // KKOTIUM gate in the middle and the login window lapping over its lower
 // part. The window has a keyhole before the password field and a silver key
@@ -11,6 +11,8 @@
 // shakes and 'oops, wrong key. try again?' shows.
 // Night: ink paper, twinkling silver stars, the moon at the top left, the
 // gate dimmed (.72) and a torn pink card with an ink tape label.
+// Both: hand-drawn doodles in the background (board v8): flowers, butterflies
+// and bees by day, stars and flowers by night.
 // Reduced motion: no animation, the page moves on at once.
 // Day/night comes from the server (KST); a saved kk-theme wins after mount.
 // The choice is mirrored on <html data-theme> (not stored) so the quote
@@ -31,6 +33,57 @@ const STARS: [string, number, number, number, number][] = [
   ['star_a', 8, 14, 34, 0], ['star_c', 22, 70, 22, .6], ['star_b', 84, 12, 28, 1.1],
   ['star_d', 91, 58, 20, .3], ['star_e', 14, 44, 18, 1.5], ['star_a', 76, 86, 26, .9],
 ];
+// Hand-drawn doodles (board v8): [shape, width px, side, side %, top %, motion].
+type Doodle = [keyof typeof DOODLE, number, 'left' | 'right', number, number, ('fl' | 'tw')?];
+const DOODLE = {
+  daisy: { box: '0 0 40 48', d: [0, 45, 90, 135, 180, 225, 270, 315] },
+  tulip: { box: '0 0 40 48', d: 'M12 14C12 24 16 28 20 28C24 28 28 24 28 14L24 18L20 10L16 18ZM20 28V46M20 40C14 38 12 34 11 31M20 38C26 36 28 33 29 30' },
+  butterfly: { box: '0 0 60 52', d: 'M30 24C20 8 6 10 10 22C12 29 22 28 30 24ZM30 24C40 8 54 10 50 22C48 29 38 28 30 24ZM30 26C22 34 16 42 22 46C27 48 30 38 30 26ZM30 26C38 34 44 42 38 46C33 48 30 38 30 26ZM30 20C28 12 26 8 23 6M30 20C32 12 34 8 37 6' },
+  bee: { box: '0 0 52 44', d: 'M16 30a12 8 0 1 0 24 0a12 8 0 1 0-24 0M22 23V37M28 22V38M34 23V37M26 22C22 12 14 12 16 20C17 24 22 24 26 22ZM31 22C34 12 42 12 40 20C39 24 34 24 31 22ZM16 30H12M40 28L46 30' },
+  star: { box: '0 0 40 40', d: 'M20 4L23 16L36 20L23 24L20 36L17 24L4 20L17 16Z' },
+};
+const DAY_DOODLES: Doodle[] = [
+  ['daisy', 49, 'left', 3, 19], ['butterfly', 49, 'left', 15, 11, 'fl'], ['butterfly', 67, 'right', 4, 24, 'fl'],
+  ['bee', 55, 'left', 5, 43, 'fl'], ['tulip', 44, 'right', 6, 53], ['daisy', 38, 'left', 8, 80], ['bee', 44, 'right', 7, 75, 'fl'],
+];
+const NIGHT_DOODLES: Doodle[] = [
+  ['star', 23, 'right', 6, 14, 'tw'], ['star', 32, 'left', 5, 26, 'tw'], ['star', 26, 'right', 9, 43, 'tw'],
+  ['star', 20, 'left', 10, 53, 'tw'], ['tulip', 41, 'left', 4, 76], ['daisy', 44, 'right', 5, 74], ['tulip', 35, 'right', 16, 84],
+];
+
+function Doodles({ list }: { list: Doodle[] }) {
+  return (
+    <>
+      {list.map(([shape, width, side, x, y, motion], i) => (
+        <svg
+          key={i}
+          className={`kk-login__dd${motion ? ` is-${motion}` : ''}`}
+          style={{ width, [side]: `${x}%`, top: `${y}%`, animationDelay: `${(i % 4) * -0.9}s` }}
+          viewBox={DOODLE[shape].box}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {shape === 'daisy' ? (
+            <>
+              <circle cx="20" cy="20" r="4" />
+              {DOODLE.daisy.d.map((a, p) => (
+                <path key={a} d={p % 2 ? 'M20 16C16 9 24 9 20 16' : 'M20 16C15 9 25 9 20 16'} transform={`rotate(${a} 20 20)`} />
+              ))}
+              <path d="M20 28C21 34 19 38 21 44M21 38C25 36 28 37 30 35" />
+            </>
+          ) : (
+            <path d={DOODLE[shape].d} />
+          )}
+        </svg>
+      ))}
+    </>
+  );
+}
+
 // Door hinges as a share of the gate picture width (819px): left door from
 // the left hinge to the seam, right door from the seam to the right hinge.
 const HINGE_L = 18.3;
@@ -41,8 +94,8 @@ const OPEN_MS = 1200;
 
 const CSS = `
 .kk-login { position: fixed; inset: 0; z-index: 9999; overflow-y: auto; font-family: Pretendard, -apple-system, sans-serif; color: var(--gd-ink);
-  background: #E62310 url('/garden/d1/paper_canvas_strip@2x.webp') center / cover; background-blend-mode: multiply; }
-.kk-login.is-night { background: var(--gd-ink) url('/garden/d1/night/night_ink_paper.webp') center / cover; background-blend-mode: normal; }
+  background: #B5122A url('/garden/d1/red_paper.webp') center / cover; }
+.kk-login.is-night { background: var(--gd-ink) url('/garden/d1/night/night_ink_paper.webp') center / cover; }
 .kk-login__in { position: relative; min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 16px 36px; box-sizing: border-box; }
 .kk-login__yarn { position: relative; width: min(440px, 82vw); margin-bottom: -6px; z-index: 2; }
 .kk-login__yarn img { position: relative; display: block; width: 100%; height: auto; }
@@ -100,6 +153,11 @@ const CSS = `
 .kk-login__star { position: absolute; display: none; height: auto; pointer-events: none; animation: kk-login-twinkle 1.8s ease-in-out infinite; }
 .kk-login.is-night .kk-login__star { display: block; }
 @keyframes kk-login-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } }
+.kk-login__dd { position: absolute; height: auto; pointer-events: none; color: var(--gd-pink-pale, #FFF3F9); opacity: .9; }
+.kk-login.is-night .kk-login__dd { color: #FFC2E3; opacity: .85; }
+.kk-login__dd.is-fl { animation: kk-login-float 4s ease-in-out infinite alternate; }
+.kk-login__dd.is-tw { animation: kk-login-twinkle 2.4s ease-in-out infinite alternate; }
+@keyframes kk-login-float { to { transform: translateY(-6px) rotate(6deg); } }
 /* Silver key: the wrapper never moves (it is measured); the picture does. */
 .kk-login__key { position: absolute; right: -34px; top: -64px; width: 62px; z-index: 5; pointer-events: none; }
 .kk-login__keyimg { display: block; width: 100%; height: auto; transform-origin: 14% 88%; transform: rotate(16deg);
@@ -127,9 +185,10 @@ const CSS = `
   .kk-login__stage { width: 100%; }
   .kk-login__slot { position: relative; left: auto; top: auto; transform: none; margin: -16% auto 0; width: min(330px, 92%); }
   .kk-login__key { right: -10px; top: -54px; width: 52px; }
+  .kk-login__dd { scale: .7; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kk-login__sun img, .kk-login__moon, .kk-login__star, .kk-login.is-wrong .kk-login__slot > form, .kk-login.is-wrong .kk-login__keyimg { animation: none; }
+  .kk-login__sun img, .kk-login__moon, .kk-login__star, .kk-login__dd, .kk-login.is-wrong .kk-login__slot > form, .kk-login.is-wrong .kk-login__keyimg { animation: none; }
   .kk-login__gate--l, .kk-login__gate--r, .kk-login__keyimg, .kk-login__btnkey { transition: none; }
 }
 `;
@@ -267,6 +326,7 @@ export default function LoginScreen({ initialNight }: { initialNight: boolean })
       ))}
       <span className="kk-login__sun" aria-hidden="true"><img src="/garden/d1/sky/sky_sun.webp" alt="" draggable={false} /></span>
       <span className="kk-login__moon" aria-hidden="true"><img src="/garden/d1/sky/sky_moon.webp" alt="" draggable={false} /></span>
+      <Doodles list={night ? NIGHT_DOODLES : DAY_DOODLES} />
       <div className="kk-login__in">
         <div className="kk-login__yarn">
           <img src="/garden/d1/night/yarn_less_ordinary.webp" alt={S.yarnAlt} width={1218} height={541} />

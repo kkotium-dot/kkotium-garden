@@ -1,26 +1,26 @@
 {
-  "outlineThicknessCqw": 0.2,
+  "outlineThicknessCqw": 0.16,
   "objects": [
-    { "key": "willow", "img": "g_willow", "raw": "willow", "left": 8.69, "top": 9.348, "width": 16.27, "rot": -4, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-    { "key": "tub", "img": "g_tub", "raw": "tub", "left": 22.143, "top": 24.035, "width": 14.444, "rot": -2, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-    { "key": "house", "img": "g_house", "raw": "house", "left": 55.04, "top": 12.343, "width": 18.492, "rot": 3, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-    { "key": "care", "img": "g_care", "raw": "care", "left": 70.635, "top": 25.818, "width": 15.556, "rot": 4, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-    { "key": "fountain", "img": "g_fountain", "raw": "fountain", "left": 39.563, "top": 28.208, "width": 16.746, "rot": 2, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-    { "key": "hive", "img": "g_hive", "raw": "hive", "left": 11.349, "top": 51.472, "width": 10, "rot": 5, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-    { "key": "cart", "img": "g_cart", "raw": "cart", "left": 20.213, "top": 50.638, "width": 12.063, "rot": 6, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-    { "key": "bed", "img": "g_bed", "left": 60, "top": 56.311, "width": 13.651, "rot": -4, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-    { "key": "barn", "img": "g_barn", "raw": "barn", "left": 75.556, "top": 47.264, "width": 12.54, "rot": 1, "outline": false, "clipToGrass": false, "z": 1, "visible": true }
+    { "key": "willow", "img": "g_willow", "raw": "willow", "left": 6.09, "top": 8.648, "width": 18.2, "rot": 0, "outline": true, "clipToGrass": false, "z": 2, "visible": true },
+    { "key": "tub", "img": "g_tub", "raw": "tub", "left": 21.637, "top": 26.606, "width": 16.7, "rot": -2.5, "outline": true, "clipToGrass": false, "z": 3, "visible": true },
+    { "key": "house", "img": "g_house", "raw": "house", "left": 52.133, "top": 11.249, "width": 23.4, "rot": 3, "outline": true, "clipToGrass": false, "z": 2, "visible": true },
+    { "key": "care", "img": "g_care", "raw": "care", "left": 65.17, "top": 54.229, "width": 18.2, "rot": 2, "outline": true, "clipToGrass": false, "z": 3, "visible": true },
+    { "key": "fountain", "img": "g_fountain", "raw": "fountain", "left": 40.33, "top": 24.391, "width": 16.746, "rot": 2, "outline": true, "clipToGrass": false, "z": 6, "visible": true },
+    { "key": "hive", "img": "g_hive", "raw": "hive", "left": 7.581, "top": 49.083, "width": 12.6, "rot": -3, "outline": true, "clipToGrass": false, "z": 4, "visible": true },
+    { "key": "cart", "img": "g_cart", "raw": "cart", "left": 22.989, "top": 55.694, "width": 13.9, "rot": 3.5, "outline": true, "clipToGrass": false, "z": 4, "visible": true },
+    { "key": "bed", "img": "g_bed", "left": 72.05, "top": 30.007, "width": 14.6, "rot": 0.5, "outline": true, "clipToGrass": false, "z": 4, "visible": true },
+    { "key": "barn", "img": "g_barn", "raw": "barn", "left": 34.041, "top": 6.745, "width": 13.9, "rot": 1, "outline": true, "clipToGrass": false, "z": 4, "visible": true }
   ],
-  "gate": { "img": "g_gate_kkotium_foil", "raw": "gate", "left": 37, "top": 58, "width": 26, "rot": 0, "outline": false, "clipToGrass": true, "z": 2, "visible": true },
+  "gate": { "img": "g_gate_kkotium_foil", "left": 38.104, "top": 60.53, "width": 22.6, "rot": 0, "outline": true, "clipToGrass": true, "z": 5, "visible": true },
   "hotspots": [
-    { "key": "gate", "left": 42.9, "top": 62.7, "width": 15.9, "height": 21.4, "z": 3, "visible": true },
-    { "key": "letters", "left": 37, "top": 70.4, "width": 4, "height": 7.4, "z": 3, "visible": true }
+    { "key": "gate", "left": 43.348, "top": 62.87, "width": 12, "height": 22, "z": 3, "visible": true },
+    { "key": "letters", "left": 37.332, "top": 70.445, "width": 5, "height": 9, "z": 3, "visible": true }
   ],
-  "kkotti": { "left": 37.937, "top": 11.628, "width": 12.54, "rot": -5, "outline": true, "clipToGrass": false, "z": 4, "visible": true },
-  "flamingo": { "img": "g_flamingo", "left": 88.492, "top": 41.981, "width": 8.73, "rot": 0, "outline": false, "clipToGrass": false, "z": 1, "visible": true },
-  "satin": { "img": "g_satin", "left": 79.206, "top": 76.512, "width": 16.984, "rot": 6, "outline": false, "clipToGrass": false, "z": 2, "visible": true },
-  "sun": { "left": 89.5, "top": -6, "width": 9.5, "rot": 0, "z": 0, "visible": true, "spinSeconds": 40 },
-  "moon": { "left": 1.5, "top": 1, "width": 7.5, "rot": -8, "z": 0, "visible": true },
+  "kkotti": { "left": 54.382, "top": 42.838, "width": 12.54, "rot": -5, "outline": true, "clipToGrass": false, "z": 6, "visible": true },
+  "flamingo": { "img": "g_flamingo", "left": 86.944, "top": 36.904, "width": 8.73, "rot": 8, "outline": true, "clipToGrass": false, "z": 3, "visible": true },
+  "satin": { "img": "g_satin", "left": 79.206, "top": 76.512, "width": 16.984, "rot": 6, "outline": true, "clipToGrass": false, "z": 5, "visible": true },
+  "sun": { "left": 84, "top": 0, "width": 10, "rot": 0, "z": 1, "visible": true, "spinSeconds": 40 },
+  "moon": { "left": 6, "top": 0, "width": 8, "rot": 0, "z": 1, "visible": true },
   "stars": [
     { "img": "star_a", "left": 14, "top": 4, "width": 3, "delay": 0 },
     { "img": "star_c", "left": 46, "top": 2.5, "width": 2.2, "delay": 0.7 },

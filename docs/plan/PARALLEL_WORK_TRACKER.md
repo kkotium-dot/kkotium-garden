@@ -3505,3 +3505,10 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 - Code 레인 대기: A(#74) → B(스튜디오 2-B), C·D는 병렬. 인계: `docs/handoff/CODE_HANDOFF_2026-12-09.md`.
 - 원칙: PRINCIPLES_LEARNED #397~#405, REPEATED_FAILURE_PATTERNS F6·F7, CORE_WORKING_PRINCIPLES 2026-12-09 종합.
 
+
+## rev207 — 2026-12-22 Code A: D1 P4.8 후속 (PR #48)
+- main 4302790에 rebase. 배치 도구 확정값(GARDEN_LAYOUT_TUNED_2026-12-22.json)을 garden-layout.json에 적용.
+- 대문: 은박 게이트 유지(raw/gate.webp는 은박 이전 컷이라 raw 키 제거, 흰 테두리는 은박 그림에 적용).
+- 로그인: 낮 = 대표님 빨강 종이(A) red_paper.webp, 낮·밤 손그림 장식(보드 v8).
+- 손글씨: Olivia Hand → Jheri Curls (영문 전용, 상업 라이선스 미확인).
+- 잔디 마스크 Git LFS 해제(#441).
