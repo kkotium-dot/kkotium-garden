@@ -24,7 +24,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { withCronLogging } from '@/lib/cron/with-logging';
-import { syncNaverOrders } from '@/lib/naver/order-sync';
+import { syncNaverOrdersWithin, OrderSyncTimeoutError } from '@/lib/naver/order-sync';
+
+// DAILY-SYNC-BUDGET: stop waiting at 50s so the outcome is written before
+// maxDuration (60s) ends the function.
+const ORDER_SYNC_BUDGET_MS = 50_000;
 
 export const dynamic = 'force-dynamic';
 // The sync now runs inside this function (same limit as /api/naver/orders).
@@ -49,7 +53,7 @@ export const GET = withCronLogging('/api/cron/order-sync', async (req: NextReque
     return NextResponse.json(body, { status, headers });
   };
   try {
-    const { status, body: data } = await syncNaverOrders({ hours: 48 });
+    const { status, body: data } = await syncNaverOrdersWithin({ hours: 48 }, ORDER_SYNC_BUDGET_MS);
     const res = { ok: status >= 200 && status < 300, status };
     const body = {
       ok:      data.success ?? false,
@@ -71,6 +75,7 @@ export const GET = withCronLogging('/api/cron/order-sync', async (req: NextReque
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('[cron/order-sync] error:', msg);
+    if (e instanceof OrderSyncTimeoutError) return done({ ok: false, error: msg }, 504, 'error_timeout', msg);
     return done({ ok: false, error: msg }, 500, 'error_fetch', msg);
   }
 });

@@ -20,6 +20,7 @@ import { refreshCategoryTrendCache } from '@/lib/naver/category-trend-cache';
 import { scoreProduct, computeOpsDigestSignals, computeRecommendation } from '@/lib/notifications/daily-signals';
 import { withCronLogging } from '@/lib/cron/with-logging';
 import { syncNaverOrders } from '@/lib/naver/order-sync';
+import { createStepBudget } from '@/lib/cron/step-budget';
 import { runStockOutAlertCheck } from '@/lib/cron/stock-alert-check';
 import { runDailyNaverImport } from '@/lib/products/import-naver';
 import { loadPriceReview } from '@/lib/products/price-review.server';
@@ -31,11 +32,17 @@ export const dynamic = 'force-dynamic';
 // (sourcing-daily)으로 분리했지만 나머지 단계도 여전히 무겁다.
 export const maxDuration = 60;
 
+// All steps together stop here, so the response and the cron_invocation_log
+// update happen before maxDuration.
+const TOTAL_BUDGET_MS = 48_000;
 // Time budget for the store-import step (E): leaves the later steps (order
 // sync, recommendations) room inside maxDuration.
 const NAVER_IMPORT_BUDGET_MS = 15_000;
 // PAR-1: store sample for the shipping drift check (about 16 GETs at 2 RPS).
 const SHIPPING_DRIFT_BUDGET_MS = 8_000;
+// DAILY-SYNC-BUDGET: the 24h order sync gets at most 20s; past that it is
+// recorded as naverSyncError and the later steps still run.
+const ORDER_SYNC_BUDGET_MS = 20_000;
 
 // ── Auth guard ──────────────────────────────────────────────────────────────
 function isAuthorized(req: NextRequest): boolean {
@@ -52,15 +59,16 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
   }
 
   const results: Record<string, unknown> = {};
+  const step = createStepBudget(TOTAL_BUDGET_MS);
 
   try {
     // Fetch all non-inactive products
-    const products = await prisma.product.findMany({
+    const products = await step.run('products', 10_000, () => prisma.product.findMany({
       where: { status: { not: 'INACTIVE' } },
       include: { supplier: { select: { name: true, id: true } } },
       orderBy: { updatedAt: 'desc' },
       take: 300,
-    });
+    }));
 
     // ── 0. (removed 2026-12-10, I / #409) ─────────────────────────────
     // B-4 auto-suspend used to PUT statusType=SUSPENSION on Naver for products
@@ -77,7 +85,9 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // search only (4 calls for ~400 products) + one GET per NEW product,
     // capped per run and by the time budget. App DB only, no Naver write.
     try {
-      results.naverImport = await runDailyNaverImport({ deadline: Date.now() + NAVER_IMPORT_BUDGET_MS });
+      // +2s: the import stops itself at its deadline; the step cap is for a hung call.
+      results.naverImport = await step.run('naverImport', NAVER_IMPORT_BUDGET_MS + 2_000,
+        (ms) => runDailyNaverImport({ deadline: Date.now() + Math.min(ms, NAVER_IMPORT_BUDGET_MS) }));
     } catch (e) {
       results.naverImport = { error: e instanceof Error ? e.message.slice(0, 100) : String(e) };
     }
@@ -90,7 +100,7 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // 실제 판정 + substitute_info 연결 + 발송 로직은 cron/stock-alert-pm과
     // 공유하는 src/lib/cron/stock-alert-check.ts로 뽑혀 있다(B15).
     try {
-      results.stockAlert = await runStockOutAlertCheck(products);
+      results.stockAlert = await step.run('stockAlert', 8_000, () => runStockOutAlertCheck(products));
     } catch (e) {
       results.stockAlertError = e instanceof Error ? e.message.slice(0, 100) : String(e);
     }
@@ -98,63 +108,65 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // ── 2. Score drop detection ───────────────────────────────────────────
     // Compare current honey score vs stored aiScore (previous snapshot)
     try {
-      const scoreDrops: {
-        productId: string;
-        productName: string;
-        sku: string;
-        oldScore: number;
-        newScore: number;
-        dropAmt: number;
-        reason: string;
-      }[] = [];
+      await step.run('scoreDrop', 6_000, async () => {
+        const scoreDrops: {
+          productId: string;
+          productName: string;
+          sku: string;
+          oldScore: number;
+          newScore: number;
+          dropAmt: number;
+          reason: string;
+        }[] = [];
 
-      for (const p of products) {
-        if (p.aiScore === null || p.aiScore === undefined) continue;
-        const current = scoreProduct(p);
-        const drop = p.aiScore - current.total;
-        if (drop >= 20) {
-          scoreDrops.push({
-            productId:   p.id,
-            productName: p.name,
-            sku:         p.sku,
-            oldScore:    p.aiScore,
-            newScore:    current.total,
-            dropAmt:     drop,
-            reason:      current.warnings.slice(0, 2).join(' / ') || 'Score recalculation',
-          });
+        for (const p of products) {
+          if (p.aiScore === null || p.aiScore === undefined) continue;
+          const current = scoreProduct(p);
+          const drop = p.aiScore - current.total;
+          if (drop >= 20) {
+            scoreDrops.push({
+              productId:   p.id,
+              productName: p.name,
+              sku:         p.sku,
+              oldScore:    p.aiScore,
+              newScore:    current.total,
+              dropAmt:     drop,
+              reason:      current.warnings.slice(0, 2).join(' / ') || 'Score recalculation',
+            });
 
-          // Record event
-          const existing = await prisma.productEvent.findFirst({
-            where: {
-              productId: p.id,
-              type: 'SCORE_DROP',
-              createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-            },
-          });
-          if (!existing) {
-            await prisma.productEvent.create({
-              data: {
+            // Record event
+            const existing = await prisma.productEvent.findFirst({
+              where: {
                 productId: p.id,
-                type:      'SCORE_DROP',
-                oldValue:  String(p.aiScore),
-                newValue:  String(current.total),
-                note:      `Drop: ${drop}pts`,
+                type: 'SCORE_DROP',
+                createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
               },
             });
+            if (!existing) {
+              await prisma.productEvent.create({
+                data: {
+                  productId: p.id,
+                  type:      'SCORE_DROP',
+                  oldValue:  String(p.aiScore),
+                  newValue:  String(current.total),
+                  note:      `Drop: ${drop}pts`,
+                },
+              });
+            }
           }
         }
-      }
 
-      if (scoreDrops.length > 0) {
-        const dropResult = await sendDiscord(
-          'KKOTTI_SCORE',
-          '',
-          [buildScoreDropEmbed({ drops: scoreDrops })]
-        );
-        results.scoreDropAlert = { sent: dropResult.ok, count: scoreDrops.length };
-      } else {
-        results.scoreDropAlert = { sent: false, count: 0, reason: 'no score drops >= 20pts' };
-      }
+        if (scoreDrops.length > 0) {
+          const dropResult = await sendDiscord(
+            'KKOTTI_SCORE',
+            '',
+            [buildScoreDropEmbed({ drops: scoreDrops })]
+          );
+          results.scoreDropAlert = { sent: dropResult.ok, count: scoreDrops.length };
+        } else {
+          results.scoreDropAlert = { sent: false, count: 0, reason: 'no score drops >= 20pts' };
+        }
+      });
     } catch (e) {
       results.scoreDropAlertError = e instanceof Error ? e.message.slice(0, 100) : String(e);
     }
@@ -164,37 +176,39 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // routed by the repurposed channels. Green (digest) tier for standing sets;
     // margin loss fires red (realtime). Reuses existing pure helpers only.
     try {
-      // 튜닝 필요도 지수 (#256 P4) — 좀비 판정을 getReactivationReason의
-      // long_inactive 단일 신호에서 품절+실적/마진위기/성장여력/악성재고 복합
-      // 지수로 교체(#252 재사용: revival-score/honey-score/name-diagnosis/
-      // category-trend-cache/SupplierStockProfile 배치 로더).
-      const { publishReady, revival, zombie, zombieDetected, marginWarn } =
-        await computeOpsDigestSignals(products as any);
+      await step.run('opsDigest', 10_000, async () => {
+        // 튜닝 필요도 지수 (#256 P4) — 좀비 판정을 getReactivationReason의
+        // long_inactive 단일 신호에서 품절+실적/마진위기/성장여력/악성재고 복합
+        // 지수로 교체(#252 재사용: revival-score/honey-score/name-diagnosis/
+        // category-trend-cache/SupplierStockProfile 배치 로더).
+        const { publishReady, revival, zombie, zombieDetected, marginWarn } =
+          await computeOpsDigestSignals(products as any);
 
-      const opsDigest: Record<string, unknown> = {};
-      if (publishReady.length > 0) {
-        const r = await sendDiscord('KKOTTI_RECOMMEND', '', [buildPublishReadyAlert(publishReady)]);
-        opsDigest.publishReady = { sent: r.ok, count: publishReady.length };
-      }
-      if (revival.length > 0) {
-        const r = await sendDiscord('KKOTTI_SCORE', '', [buildRevivalAlert(revival)]);
-        opsDigest.revival = { sent: r.ok, count: revival.length };
-      }
-      if (zombie.length > 0) {
-        const r = await sendDiscord('KKOTTI_SCORE', '', [buildZombieAlert(zombie)]);
-        opsDigest.zombie = { sent: r.ok, count: zombie.length };
-      }
-      // #256 P4-4 — 좀비 감지 실시간 알림(근거+마진+수정 바로가기), 상위 5건.
-      if (zombieDetected.length > 0) {
-        const top = zombieDetected.slice(0, 5);
-        const r = await sendDiscord('KKOTTI_SCORE', '', top.map(buildZombieDetectedAlert));
-        opsDigest.zombieDetected = { sent: r.ok, count: zombieDetected.length, notified: top.length };
-      }
-      if (marginWarn.length > 0) {
-        const r = await sendDiscord('PRICE_CHANGE', '', [buildMarginWarnAlert(marginWarn)]);
-        opsDigest.marginWarn = { sent: r.ok, count: marginWarn.length };
-      }
-      results.opsDigest = opsDigest;
+        const opsDigest: Record<string, unknown> = {};
+        if (publishReady.length > 0) {
+          const r = await sendDiscord('KKOTTI_RECOMMEND', '', [buildPublishReadyAlert(publishReady)]);
+          opsDigest.publishReady = { sent: r.ok, count: publishReady.length };
+        }
+        if (revival.length > 0) {
+          const r = await sendDiscord('KKOTTI_SCORE', '', [buildRevivalAlert(revival)]);
+          opsDigest.revival = { sent: r.ok, count: revival.length };
+        }
+        if (zombie.length > 0) {
+          const r = await sendDiscord('KKOTTI_SCORE', '', [buildZombieAlert(zombie)]);
+          opsDigest.zombie = { sent: r.ok, count: zombie.length };
+        }
+        // #256 P4-4 — 좀비 감지 실시간 알림(근거+마진+수정 바로가기), 상위 5건.
+        if (zombieDetected.length > 0) {
+          const top = zombieDetected.slice(0, 5);
+          const r = await sendDiscord('KKOTTI_SCORE', '', top.map(buildZombieDetectedAlert));
+          opsDigest.zombieDetected = { sent: r.ok, count: zombieDetected.length, notified: top.length };
+        }
+        if (marginWarn.length > 0) {
+          const r = await sendDiscord('PRICE_CHANGE', '', [buildMarginWarnAlert(marginWarn)]);
+          opsDigest.marginWarn = { sent: r.ok, count: marginWarn.length };
+        }
+        results.opsDigest = opsDigest;
+      });
     } catch (e) {
       results.opsDigest = { error: e instanceof Error ? e.message.slice(0, 100) : String(e) };
     }
@@ -202,7 +216,7 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // PRICE-REVIEW (2026-12-13): '가격 다시 보기' counts only — app DB reads,
     // no Discord send, no external call, no price change (#409).
     try {
-      const { counts } = await loadPriceReview();
+      const { counts } = await step.run('priceReview', 4_000, () => loadPriceReview());
       results.priceReview = counts;
     } catch (e) {
       results.priceReview = { error: e instanceof Error ? e.message.slice(0, 100) : String(e) };
@@ -222,7 +236,7 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     const season = getSeasonContext();
     let top5: Awaited<ReturnType<typeof computeRecommendation>>['top5'] = [];
     try {
-      const rec = await computeRecommendation(products as any, season);
+      const rec = await step.run('recommendation', 6_000, () => computeRecommendation(products as any, season));
       top5 = rec.top5;
       results.trends = { source: rec.trendSource, keywords: rec.trendKeywords };
       results.recommendation = {
@@ -244,19 +258,21 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
         // #62/CURRENT.md §3-2: season_tag 필터가 없으면 같은 날짜의 sourcing
         // 레코드(sourcing-recommend가 별도로 관리)까지 지운다. 여기서는 daily
         // 추천 레코드(season_tag != 'sourcing')만 지운다.
-        await prisma.daily_recommendations.deleteMany({
-          where: { date: todayDate, season_tag: { not: 'sourcing' } },
-        });
-
-        await prisma.daily_recommendations.createMany({
-          data: top5.map((item) => ({
-            date:         todayDate,
-            product_name: item.name,
-            honey_score:  item.score,
-            season_tag:   season?.label ?? null,
-            status:       'sent',
-          })),
-        });
+        // One transaction: a timeout must not leave the day deleted but not rewritten.
+        await step.run('saveRecommendation', 4_000, () => prisma.$transaction([
+          prisma.daily_recommendations.deleteMany({
+            where: { date: todayDate, season_tag: { not: 'sourcing' } },
+          }),
+          prisma.daily_recommendations.createMany({
+            data: top5.map((item) => ({
+              date:         todayDate,
+              product_name: item.name,
+              honey_score:  item.score,
+              season_tag:   season?.label ?? null,
+              status:       'sent',
+            })),
+          }),
+        ]));
 
         results.dbSaved = top5.length;
       }
@@ -272,7 +288,7 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // Naver API call when not set (dev with registered home IP).
     try {
       // ORDER-SYNC-HOP (2026-12-14): in-process call, not an HTTP self-request.
-      const { body: syncData } = await syncNaverOrders({ hours: 24 });
+      const { body: syncData } = await step.run('naverSync', ORDER_SYNC_BUDGET_MS, () => syncNaverOrders({ hours: 24 }));
       results.naverSync = {
         ok:      syncData.success ?? false,
         synced:  syncData.synced  ?? 0,
@@ -291,37 +307,39 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // PAID orders older than 2 hours and mentions them on the existing
     // OPS_REPORT channel. No Naver write, no local status change.
     try {
-      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-      const pendingOrders = await prisma.order.findMany({
-        where: {
-          status: { in: ['PAID', 'PAYED'] },
-          paidAt: { lt: twoHoursAgo },
-        },
-        select: { id: true, orderNumber: true, productName: true },
-        orderBy: { paidAt: 'asc' },
-      });
-      results.confirmPending = pendingOrders.length;
+      await step.run('confirmReminder', 6_000, async () => {
+        const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+        const pendingOrders = await prisma.order.findMany({
+          where: {
+            status: { in: ['PAID', 'PAYED'] },
+            paidAt: { lt: twoHoursAgo },
+          },
+          select: { id: true, orderNumber: true, productName: true },
+          orderBy: { paidAt: 'asc' },
+        });
+        results.confirmPending = pendingOrders.length;
 
-      if (pendingOrders.length > 0) {
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? '';
-        const r = await sendDiscord('OPS_REPORT', '', [{
-          title: `발주확인 대기 ${pendingOrders.length}건`,
-          description: [
-            '결제 후 2시간이 지난 주문입니다. 자동 발주확인은 꺼져 있습니다.',
-            '주문 화면에서 공급사 재고를 확인한 뒤 [발주확인]을 눌러 주세요.',
-            appUrl ? `${appUrl}/orders?status=PAID` : '',
-          ].filter(Boolean).join('\n'),
-          color: 0xf59e0b,
-          fields: pendingOrders.slice(0, 5).map(o => ({
-            name: o.orderNumber?.slice(-12) ?? '',
-            value: o.productName ?? '',
-            inline: true,
-          })),
-          footer: { text: '꽃틔움 가든 · 발주확인 알림' },
-          timestamp: new Date().toISOString(),
-        }]).catch(() => null);
-        results.confirmReminderSent = r?.ok ?? false;
-      }
+        if (pendingOrders.length > 0) {
+          const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? '';
+          const r = await sendDiscord('OPS_REPORT', '', [{
+            title: `발주확인 대기 ${pendingOrders.length}건`,
+            description: [
+              '결제 후 2시간이 지난 주문입니다. 자동 발주확인은 꺼져 있습니다.',
+              '주문 화면에서 공급사 재고를 확인한 뒤 [발주확인]을 눌러 주세요.',
+              appUrl ? `${appUrl}/orders?status=PAID` : '',
+            ].filter(Boolean).join('\n'),
+            color: 0xf59e0b,
+            fields: pendingOrders.slice(0, 5).map(o => ({
+              name: o.orderNumber?.slice(-12) ?? '',
+              value: o.productName ?? '',
+              inline: true,
+            })),
+            footer: { text: '꽃틔움 가든 · 발주확인 알림' },
+            timestamp: new Date().toISOString(),
+          }]).catch(() => null);
+          results.confirmReminderSent = r?.ok ?? false;
+        }
+      });
     } catch (e) {
       results.confirmPendingError = String(e);
     }
@@ -330,11 +348,14 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     try {
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
       // SEC-LOGIN: the app-wide lock lets this self-call through on the cron Bearer.
-      const compRes = await fetch(`${baseUrl}/api/competition`, {
-        method: 'POST',
-        headers: process.env.CRON_SECRET ? { Authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
+      const compData = await step.run('competition', 8_000, async (ms) => {
+        const compRes = await fetch(`${baseUrl}/api/competition`, {
+          method: 'POST',
+          headers: process.env.CRON_SECRET ? { Authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
+          signal: AbortSignal.timeout(ms),
+        });
+        return compRes.json();
       });
-      const compData = await compRes.json();
       results.competitionAlerts = compData.alertCount ?? 0;
       results.competitionChecked = compData.totalChecked ?? 0;
     } catch (compErr) {
@@ -351,7 +372,8 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // Counts recipe <-> DB <-> store disagreements for the control tower badge.
     // Read only toward the store; no automatic fix. Bounded time budget.
     try {
-      const d = await runShippingDriftCheck(SHIPPING_DRIFT_BUDGET_MS);
+      const d = await step.run('shippingDrift', SHIPPING_DRIFT_BUDGET_MS + 2_000,
+        (ms) => runShippingDriftCheck(Math.min(ms, SHIPPING_DRIFT_BUDGET_MS)));
       results.shippingDrift = { recipeDb: d.recipeDb, storeMismatch: d.store.mismatch, storeChecked: d.store.checked, storeFailed: d.store.failed };
     } catch (e) {
       results.shippingDriftError = String(e).slice(0, 200);
@@ -360,17 +382,25 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
     // Sprint 7 P0-B enhancement: refresh DataLab category trend cache.
     // Powers the golden-window-tracker market context. Failure is non-fatal.
     try {
-      const trendRefresh = await refreshCategoryTrendCache();
+      const trendRefresh = await step.run('categoryTrend', 8_000, () => refreshCategoryTrendCache());
       results.categoryTrendRefresh = trendRefresh;
     } catch (trendErr) {
       results.categoryTrendRefreshError = String(trendErr).slice(0, 200);
     }
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       ok:        true,
       timestamp: new Date().toISOString(),
       ...results,
+      timedOut:    step.timedOut,
+      stepTimings: step.timings,
     });
+    // cron_invocation_log shows which steps did not finish.
+    if (step.timedOut.length > 0) {
+      res.headers.set('x-cron-outcome', 'partial_timeout');
+      res.headers.set('x-cron-error', encodeURIComponent(`timed out: ${step.timedOut.join(', ')}`));
+    }
+    return res;
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('[cron/daily] error:', msg);
