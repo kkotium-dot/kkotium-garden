@@ -19,20 +19,20 @@ function KoTitle({ text, pathname }: { text: string; pathname: string }) {
     : <p className="gd-title__ko">{text}</p>;
 }
 
-// P4.6 #2: open one-stroke loop around the pill; the filled pill adds an ink
-// face set a little off register from the stroke.
+// P4.7 #2: the line pill is an open one-stroke loop; the filled pill is a
+// single ink face with no stroke over it.
 function Loop({ fill = false }: { fill?: boolean }) {
-  return (
-    <>
-      {fill && (
-        <svg className="gd-pill__face" viewBox="0 0 320 88" preserveAspectRatio="none" aria-hidden="true">
-          <path d={PILL_FACE} />
-        </svg>
-      )}
-      <svg className="gd-pill__loop" viewBox="0 0 320 88" preserveAspectRatio="none" aria-hidden="true">
-        <path d={PILL_LOOP} vectorEffect="non-scaling-stroke" />
+  if (fill) {
+    return (
+      <svg className="gd-pill__face" viewBox="0 0 320 88" preserveAspectRatio="none" aria-hidden="true">
+        <path d={PILL_FACE} />
       </svg>
-    </>
+    );
+  }
+  return (
+    <svg className="gd-pill__loop" viewBox="0 0 320 88" preserveAspectRatio="none" aria-hidden="true">
+      <path d={PILL_LOOP} vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 

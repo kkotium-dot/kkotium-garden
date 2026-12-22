@@ -1932,3 +1932,7 @@ DB 실측: 발행 7개 전부 배송템플릿 미연결. 또한 할인·리뷰�
 
 ### #440 refinement (2026-12-22)
 "Grass line" means the bottom edge of the GREEN grass, not the soil rim or the paper border. Build masks from colour classes (green + sand path), never from the image alpha silhouette. Object cutouts: build the outline from a hole-filled, smoothed silhouette, not from every tiny island; verify on red, pink and dark backgrounds before shipping.
+
+## #441 (2026-12-22) 화면에서 직접 부르는 PNG/JPG는 Git LFS에 두지 않는다
+- 근거: 운영의 /garden/d1/g_grass_clip.png 응답이 129바이트 LFS 포인터 글자였다(Vercel이 LFS 객체를 받지 않음). CSS 마스크가 이 파일이면 마스크 레이어가 안 보인다.
+- 규칙: public/에서 앱이 부르는 이미지는 일반 파일로 커밋한다(.gitattributes 예외). 배포 후에는 응답 크기·형식을 확인한다.

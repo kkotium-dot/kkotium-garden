@@ -692,8 +692,8 @@ table, input, textarea, select, .kk-readable {
    prefixed gd- so nothing existing changes until Phase 2+ uses them.
    Rules: boxes square · 1px ink line · no shadow · only the Mac window
    is rounded (12px, border drawn on top via ::after).
-   Hand font (Olivia Hand) has Latin letters and ! . : ? only — never use
-   it for digits, Korean, commas or apostrophes (use Plex Mono for digits).
+   Hand font (Jheri Curls) is English only — never use it for Korean
+   (numbers stay in Plex Mono).
 ═══════════════════════════════════════════════════════════════ */
 :root {
   --gd-red:        #E62310;  /* logo · search · key numbers · menu */
@@ -982,9 +982,9 @@ table, input, textarea, select, .kk-readable {
 
 /* Work page title zone */
 .gd-title {
-  background-color: #F98998;
-  background-image: url('/garden/d1/paper_pink_strip.webp');
-  background-image: image-set(url('/garden/d1/paper_pink_strip.webp') 1x, url('/garden/d1/paper_pink_strip@2x.webp') 2x);
+  background-color: var(--gd-pink);
+  background-image: url('/garden/d1/paper_canvas_strip.webp');
+  background-image: image-set(url('/garden/d1/paper_canvas_strip.webp') 1x, url('/garden/d1/paper_canvas_strip@2x.webp') 2x);
   background-position: center; background-size: cover; padding: 24px 32px 26px; display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; color: var(--gd-ink); }
 .gd-title__pills { display: inline-flex; gap: 14px; align-items: center; padding-left: 4px; }
 /* P4.1: path pills = the start button's one-stroke loop (zone filled ink,
@@ -994,11 +994,11 @@ table, input, textarea, select, .kk-readable {
   font: 500 11px/1 var(--gd-font-mono); letter-spacing: .04em; color: var(--gd-ink); white-space: nowrap;
 }
 .gd-pill > span { position: relative; }
-/* P4.6 #2: open hand loop 3-4px outside the pill, stroke 1.5; the filled
-   pill's ink face sits 2-3px off register from the line. */
+/* P4.7 #2: the line pill keeps its open hand loop; the filled pill is one
+   ink face only (no loop on top of it). */
 .gd-pill__loop { position: absolute; inset: -4px -4px -3px -4px; width: calc(100% + 8px); height: calc(100% + 7px); overflow: visible; }
 .gd-pill__loop path { fill: none; stroke: var(--gd-ink); stroke-width: 1.5; stroke-linecap: round; }
-.gd-pill__face { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: translate(2.5px, 2px); }
+.gd-pill__face { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .gd-pill__face path { fill: var(--gd-ink); }
 .gd-pill--fill { color: #fff; letter-spacing: .12em; }
 .gd-title__hand { font-size: 40px; line-height: 1; margin-top: 8px; -webkit-text-stroke: .15pt currentColor; }
@@ -1100,7 +1100,49 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-garden { position: relative; width: min(1037px, 85%); aspect-ratio: 1260 / 860; margin: 0 auto; container-type: inline-size; }
 .gd-garden__arc { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .gd-garden__ground, .gd-garden__gate, .gd-garden__deco { position: absolute; display: block; height: auto; pointer-events: none; user-select: none; }
+.gd-garden__gate, .gd-garden__deco { transform: rotate(var(--r, 0deg)); }
+/* P4.8 #3: pieces with clipToGrass stand in a layer masked to the grass line. */
+.gd-garden__clip {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  -webkit-mask: url('/garden/d1/g_grass_clip.png') 0 0 / 100% 100% no-repeat;
+  mask: url('/garden/d1/g_grass_clip.png') 0 0 / 100% 100% no-repeat;
+}
+.gd-garden__clip > .gd-obj { pointer-events: auto; }
 .gd-garden__deco { filter: drop-shadow(.2cqw .45cqw .3cqw rgba(58,20,32,.25)); }
+
+/* P4.7 #7: CSS white cut-out outline (four drop-shadows, thickness = --ol from
+   garden-layout.json outlineThicknessCqw) on the raw/ pictures. */
+.gd-garden__gate.gd-ol, .gd-garden__deco.gd-ol {
+  filter: drop-shadow(var(--ol) 0 0 #fff) drop-shadow(calc(var(--ol) * -1) 0 0 #fff) drop-shadow(0 var(--ol) 0 #fff) drop-shadow(0 calc(var(--ol) * -1) 0 #fff)
+    drop-shadow(.2cqw .45cqw .3cqw rgba(58,20,32,.25));
+}
+.gd-obj--ol .gd-obj__pc img {
+  filter: drop-shadow(var(--ol) 0 0 #fff) drop-shadow(calc(var(--ol) * -1) 0 0 #fff) drop-shadow(0 var(--ol) 0 #fff) drop-shadow(0 calc(var(--ol) * -1) 0 #fff)
+    drop-shadow(.2cqw .45cqw .25cqw rgba(58,20,32,.28));
+}
+.gd-obj--ol:hover .gd-obj__pc img, .gd-obj--ol:focus-visible .gd-obj__pc img {
+  filter: drop-shadow(var(--ol) 0 0 #fff) drop-shadow(calc(var(--ol) * -1) 0 0 #fff) drop-shadow(0 var(--ol) 0 #fff) drop-shadow(0 calc(var(--ol) * -1) 0 #fff)
+    drop-shadow(0 0 .35cqw #FF4FA6) drop-shadow(0 0 1.1cqw #FF6FB8) drop-shadow(0 0 2.4cqw rgba(255,79,166,.85)) drop-shadow(0 0 4cqw rgba(255,79,166,.55));
+}
+
+/* P4.7 #5: sky. Sun (day) turns once in 40s, top right; moon (night) sways,
+   top left; four to six silver stars twinkle at night. Reduced motion = still. */
+.gd-sky { position: absolute; inset: 0; pointer-events: none; }
+.gd-sky__sun, .gd-sky__moon { position: absolute; display: block; }
+.gd-sky__sun img, .gd-sky__moon img { display: block; width: 100%; height: auto; user-select: none; }
+.gd-sky__sun img { animation: gd-sun-spin var(--spin, 40s) linear infinite; }
+.gd-sky__moon { transform: rotate(var(--r, 0deg)); animation: gd-moon-sway 6s ease-in-out infinite; }
+.gd-sky__star { position: absolute; display: none; height: auto; user-select: none; animation: gd-star-twinkle 2.6s ease-in-out infinite; }
+.gd-sky__moon { display: none; }
+[data-theme="night"] .gd-sky__sun { display: none; }
+[data-theme="night"] .gd-sky__moon { display: block; }
+[data-theme="night"] .gd-sky__star { display: block; }
+@keyframes gd-sun-spin { to { transform: rotate(360deg); } }
+@keyframes gd-moon-sway { 0%, 100% { transform: rotate(calc(var(--r, 0deg) - 4deg)); } 50% { transform: rotate(calc(var(--r, 0deg) + 4deg)); } }
+@keyframes gd-star-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .3; transform: scale(.78); } }
+@media (prefers-reduced-motion: reduce) {
+  .gd-sky__sun img, .gd-sky__moon, .gd-sky__star { animation: none; }
+}
 
 .gd-obj { position: absolute; display: block; outline: none; text-decoration: none; }
 .gd-obj__pc { position: relative; display: block; transition: transform .22s cubic-bezier(.3,1.6,.5,1); transform: rotate(var(--r)); }
@@ -1114,6 +1156,7 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
   background: var(--gd-red); color: #fff; border: .24cqw solid #fff; font: 700 1.35cqw/2.15cqw var(--gd-font-mono);
   text-align: center; box-sizing: border-box;
 }
+.gd-obj--bdl .gd-obj__bd { right: calc(100% - 2.2cqw); }
 .gd-obj:focus-visible .gd-obj__bd { display: none; }
 .gd-obj__lbl {
   position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: .35cqw; white-space: nowrap;
@@ -1137,11 +1180,11 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-kkotti { position: absolute; display: block; text-decoration: none; }
 .gd-kkotti img {
   display: block; width: 100%; transform: rotate(var(--r));
-  filter: drop-shadow(.2cqw 0 0 #fff) drop-shadow(-.2cqw 0 0 #fff) drop-shadow(0 .2cqw 0 #fff) drop-shadow(0 -.2cqw 0 #fff) drop-shadow(.2cqw .4cqw .3cqw rgba(58,20,32,.3));
+  filter: drop-shadow(var(--ol, .2cqw) 0 0 #fff) drop-shadow(calc(var(--ol, .2cqw) * -1) 0 0 #fff) drop-shadow(0 var(--ol, .2cqw) 0 #fff) drop-shadow(0 calc(var(--ol, .2cqw) * -1) 0 #fff) drop-shadow(.2cqw .4cqw .3cqw rgba(58,20,32,.3));
 }
 /* Hover/focus keeps the four white cut-out outlines and adds the glow. */
 .gd-kkotti:hover img, .gd-kkotti:focus-visible img {
-  filter: drop-shadow(.2cqw 0 0 #fff) drop-shadow(-.2cqw 0 0 #fff) drop-shadow(0 .2cqw 0 #fff) drop-shadow(0 -.2cqw 0 #fff)
+  filter: drop-shadow(var(--ol, .2cqw) 0 0 #fff) drop-shadow(calc(var(--ol, .2cqw) * -1) 0 0 #fff) drop-shadow(0 var(--ol, .2cqw) 0 #fff) drop-shadow(0 calc(var(--ol, .2cqw) * -1) 0 #fff)
     drop-shadow(0 0 .35cqw #FF4FA6) drop-shadow(0 0 1.1cqw #FF6FB8);
 }
 .gd-kkotti:focus-visible { outline: none; }
@@ -1168,7 +1211,7 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
   min-width: 1.7cqw; height: 1.7cqw; padding: 0 .45cqw; border-radius: .85cqw; background: var(--gd-red); color: #fff;
   font: 700 1cqw/1.7cqw var(--gd-font-mono); text-align: center; box-sizing: border-box;
 }
-.gd-satin { position: absolute; transform: rotate(6deg); pointer-events: none; }
+.gd-satin { position: absolute; transform: rotate(var(--r, 6deg)); pointer-events: none; }
 .gd-satin img { display: block; width: 100%; height: auto; }
 .gd-satin .gd-hw { position: absolute; left: 14.5%; right: 14%; top: 30%; bottom: 33%; display: flex; align-items: center; justify-content: center; font-size: 1.75cqw; white-space: nowrap; color: var(--gd-red); }
 
@@ -1220,33 +1263,58 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-row__btn { height: 32px; font-size: 12px; padding: 0 12px; }
 .gd-five__empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 22px 20px; border-top: var(--gd-line); }
 
-.gd-ledger { position: relative; padding: 0 46px 30px 0; }
-.gd-ledger__lace { position: absolute; right: -6px; top: 26%; height: 82%; width: auto; transform: rotate(2deg); z-index: 0; pointer-events: none; }
-.gd-stamp {
+/* P4.7 #3/#4 receipt (Today's Garden and Tonight's Garden). Order outside in:
+   white stamp paper with holes evenly on all four sides (mask = round-tiled
+   radial holes + a linear fill of the middle) > inner white paper with a 1px
+   ink line > pink title strip > four cells between 1.5px black rules > pink
+   ledger paper with light red lines > the day's line and a signature. */
+.gd-ledger { position: relative; }
+.gd-rcw { position: relative; padding: 0 0 8px; color: var(--gd-ink); --rc-line: color-mix(in srgb, #E62310 34%, #FFA2D7); }
+.gd-rcw__lace { position: absolute; right: 0; top: 50%; height: 78%; width: auto; transform: translate(34%, -50%) rotate(3deg) scaleX(-1); z-index: 0; pointer-events: none; }
+.gd-rc {
   position: relative; z-index: 1; padding: 9px; background: #fff;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, radial-gradient(circle at 7px 7px, transparent 4.4px, #000 4.9px) -7px -7px / 14px 14px;
-  mask: linear-gradient(#000 0 0) content-box, radial-gradient(circle at 7px 7px, transparent 4.4px, #000 4.9px) -7px -7px / 14px 14px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, radial-gradient(circle at 50% 50%, transparent 4.4px, #000 4.9px) 7px 7px / 14px 14px round;
+  mask: linear-gradient(#000 0 0) content-box, radial-gradient(circle at 50% 50%, transparent 4.4px, #000 4.9px) 7px 7px / 14px 14px round;
 }
-/* P4.1: Main15 .stamp-in / .st-h / .stamp .kpi / .st-rows as drawn. */
-.gd-stamp__in { background: #fff; padding: 10px; position: relative; }
-.gd-stamp__h {
-  background: url('/garden/d1/paper_a.webp') center / cover; border: var(--gd-line); padding: 14px;
-  text-align: center; font-size: 34px; line-height: 1; color: var(--gd-ink);
+.gd-rc__in { background: #fff; border: 1px solid var(--gd-ink); }
+.gd-rc__title { background: var(--gd-pink-mid) url('/garden/d1/paper_a.webp') center / cover; padding: 14px 12px 12px; text-align: center; }
+.gd-rc__h {
+  margin: 0; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 30px; line-height: 1; letter-spacing: .06em;
+  color: var(--gd-ink); text-transform: uppercase;
 }
-.gd-kpi { display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border: var(--gd-line); border-top: 0; }
-.gd-kpi > div { padding: 12px 6px; text-align: center; border-right: var(--gd-line); min-width: 0; }
-.gd-kpi > div:last-child { border-right: 0; }
-.gd-kpi b { display: block; font-size: 20px; font-weight: 500; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gd-kpi .gd-eyebrow { font-size: 10px; letter-spacing: .18em; color: var(--gd-red); }
-.gd-kpi__ko { display: block; font-size: 10.5px; color: var(--gd-ink-62); margin-top: 2px; }
-.gd-st-rows { background: url('/garden/d1/paper_b.webp') center / cover; border: var(--gd-line); border-top: 0; }
-.gd-lr {
-  display: flex; justify-content: space-between; padding: 10px 22px; font-size: 14px; color: var(--gd-ink); text-decoration: none;
-  border-bottom: 1px solid rgba(32, 16, 16, .35); background: rgba(255, 243, 249, .55);
+.gd-rc__g { font-family: var(--gd-font-hand); font-weight: 400; font-size: 1.45em; line-height: 0; letter-spacing: 0; color: var(--gd-red); margin: 0 .02em 0 .04em; vertical-align: -.08em; }
+.gd-rc__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; background: #fff; }
+.gd-rc__cell { padding: 10px 6px 11px; min-width: 0; text-align: center; }
+.gd-rc__cell + .gd-rc__cell { border-left: 1px solid rgba(32, 16, 16, .22); }
+.gd-rc__cell dt { font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 15px; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--gd-ink); }
+.gd-rc__cell dd { margin: 7px 0 0; font-family: var(--font-special-elite), 'Special Elite', var(--gd-font-mono), monospace; font-size: 17px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gd-rc__list {
+  background: var(--gd-pink-mid) url('/garden/d1/paper_b.webp') center / cover; padding: 6px 0 4px;
 }
-.gd-lr:nth-child(even) { background: rgba(255, 243, 249, .2); }
-.gd-lr:last-child { border-bottom: 0; }
-.gd-lr:hover { background: var(--gd-ink); color: var(--gd-blush); }
+.gd-rc__sec + .gd-rc__sec { margin-top: 4px; border-top: 1.5px solid #000; padding-top: 2px; }
+.gd-rc__sh { margin: 0; padding: 10px 16px 3px; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 16px; line-height: 1; letter-spacing: .2em; text-transform: uppercase; color: #B5122A; }
+.gd-rc__row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 30px; line-height: 30px;
+  font-family: var(--font-special-elite), 'Special Elite', var(--gd-font-mono), Pretendard, monospace; font-size: 13.5px; text-transform: uppercase; letter-spacing: .02em;
+  color: var(--gd-ink); text-decoration: none; border-bottom: 1px solid var(--rc-line);
+}
+.gd-rc__sec .gd-rc__row:last-child { border-bottom: 0; }
+a.gd-rc__row:hover { background: var(--gd-ink); color: var(--gd-blush); }
+a.gd-rc__row:hover .gd-rc__v.is-hot { color: var(--gd-pink); }
+a.gd-rc__row:focus-visible { outline: 2px dashed var(--gd-red); outline-offset: -2px; }
+.gd-rc__lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.gd-rc__v { flex-shrink: 0; text-align: right; }
+.gd-rc__v.is-hot { color: var(--gd-red); }
+.gd-rc__box { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--gd-ink); background: #fff; flex-shrink: 0; }
+.gd-rc__foot { background: #fff; padding: 14px 18px 12px; text-align: center; }
+.gd-rc__line { margin: 0; font: italic 15px/1.45 var(--gd-font-serif); color: var(--gd-ink); }
+.gd-rc__sign { margin: 4px 0 0; text-align: right; font-size: 28px; line-height: 1; color: var(--gd-red); }
+@media (max-width: 640px) {
+  .gd-rc__h { font-size: 26px; }
+  .gd-rc__cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gd-rc__cell:nth-child(3) { border-left: 0; }
+  .gd-rc__cell:nth-child(n+3) { border-top: 1px solid rgba(32, 16, 16, .22); }
+}
 
 .gd-price { padding: 22px 26px 24px; }
 .gd-price__h { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
@@ -1439,40 +1507,16 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-tonight { display: flex; flex-direction: column; align-items: center; padding: 28px 16px 34px; color: var(--gd-pink);
   background: var(--gd-ink) url('/garden/d1/night/night_ink_paper_sm.webp') center / cover; }
 .gd-tonight__stamp { margin: 0; font: 500 12px/1.4 var(--gd-font-mono); letter-spacing: .14em; text-transform: uppercase; }
-.gd-tonight__yarn { display: block; width: min(360px, 70vw); height: auto; margin: 2px 0 -10px; position: relative; z-index: 1; }
-.gd-tonight__card { position: relative; width: min(720px, 100%); padding: 30px 36px 26px; box-sizing: border-box; color: var(--gd-ink); }
-.gd-tonight__card::before { content: ''; position: absolute; inset: 0; clip-path: var(--torn); background: var(--gd-pink) url('/garden/d1/night/night_pink_card.webp') center / cover; }
-.gd-tonight__card > * { position: relative; }
-.gd-tonight__title { margin: 0 0 14px; text-align: center; font-size: 34px; line-height: 1; font-weight: 400; color: var(--gd-red); }
-.gd-tonight__nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; border-top: 1px dashed var(--gd-ink); border-bottom: 1px dashed var(--gd-ink); }
-.gd-tonight__num { padding: 12px 10px; min-width: 0; }
-.gd-tonight__num + .gd-tonight__num { border-left: 1px dashed var(--gd-ink); }
-.gd-tonight__num dt { font: 600 10.5px/1 var(--gd-font-mono); letter-spacing: .16em; }
-.gd-tonight__num dd { margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
-.gd-tonight__num b { font: 700 24px/1.1 var(--gd-font-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gd-tonight__num span { font-size: 11.5px; line-height: 1.35; color: rgba(32,16,16,.72); }
-.gd-tonight__num span.is-up { color: var(--gd-ink); font-weight: 600; }
-.gd-tonight__num span.is-down { color: var(--gd-red); font-weight: 600; }
-.gd-tonight__tomorrow { margin: 14px 0 0; }
-.gd-tonight__tomorrow h3 { margin: 0 0 6px; font: 600 10.5px/1 var(--gd-font-mono); letter-spacing: .16em; }
-.gd-tonight__tomorrow ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.gd-tonight__tomorrow li::before { content: '\2022'; margin-right: 6px; }
-.gd-tonight__tomorrow a { color: var(--gd-ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-decoration-style: dashed; text-underline-offset: 3px; }
-.gd-tonight__tomorrow a:hover { color: var(--gd-red); }
-.gd-tonight__tomorrow p { margin: 0; font-size: 13px; }
-.gd-tonight__line { margin: 18px 0 0; text-align: center; font: italic 18px/1.4 var(--gd-font-serif); }
-.gd-tonight__sign { margin: 2px 0 0; text-align: right; font-size: 26px; line-height: 1; color: var(--gd-red); }
-.gd-tonight__btns { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+.gd-tonight__yarn { display: block; width: min(360px, 70vw); height: auto; margin: 2px 0 10px; position: relative; z-index: 1; }
+.gd-tonight__rc { width: min(560px, 100%); padding: 0 16px; box-sizing: border-box; }
+.gd-tonight__btns { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
 .gd-tonight__btn { height: 36px; padding: 0 18px; border-radius: 18px; border: 1px solid var(--gd-ink); background: var(--gd-ink); color: var(--gd-pink); font: 600 13px/1 'Pretendard', -apple-system, sans-serif; cursor: pointer; }
+.gd-tonight .gd-tonight__btn { background: var(--gd-pink); border-color: var(--gd-pink); color: var(--gd-ink); }
 .gd-tonight__btn--line { background: transparent; color: var(--gd-ink); }
 .gd-tonight__btn:focus-visible { outline: 2px dashed var(--gd-red); outline-offset: 2px; }
 .gd-tonight.is-folded { flex-direction: row; justify-content: center; gap: 12px; padding: 16px 16px 18px; }
 .gd-tonight__asleep { margin: 0; font: italic 16px/1.4 var(--gd-font-serif); }
 .gd-tonight.is-folded .gd-tonight__btn--line { color: var(--gd-pink); border-color: var(--gd-pink); height: 30px; }
 @media (max-width: 640px) {
-  .gd-tonight__card { padding: 26px 18px 22px; }
-  .gd-tonight__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gd-tonight__num:nth-child(3) { border-left: 0; }
-  .gd-tonight__num:nth-child(n+3) { border-top: 1px dashed var(--gd-ink); }
   .gd-tonight.is-folded { flex-direction: column; }
 }
