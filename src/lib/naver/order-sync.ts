@@ -13,6 +13,8 @@ import {
 } from '@/lib/naver/api-client';
 import { readSubstituteInfo, matchByOptionValue } from '@/lib/product-link';
 import { sendDiscord } from '@/lib/discord';
+import { newlyPaid, sendSupplyCutOrderAlerts, type PaidOrderLine } from '@/lib/naver/order-alerts';
+import { loadSupplyCutProducts } from '@/lib/products/disposition-load';
 
 // ── B13 (docs/plan/B11_B13_B15_HANDOFF_SPEC_2026-09-09.md) — 옵션별 대체상품
 // 주문 알림 ──────────────────────────────────────────────────────────────
@@ -289,6 +291,17 @@ export async function syncNaverOrders(opts: NaverOrderSyncOptions): Promise<Nave
     const orderOptionAlerts: OrderOptionAlert[] = [];
     const touchedOriginNos = new Set<string>();
 
+    // ALERT: statuses before this sync, so a re-read of a paid order stays
+    // quiet. If this read fails, send nothing rather than repeat old orders.
+    let previousStatus: Map<string, string> | null = null;
+    try {
+      const rows = await prisma.order.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } });
+      previousStatus = new Map(rows.map((r) => [r.id, r.status]));
+    } catch (err: unknown) {
+      console.error('[naver/orders] previous status read failed:', err instanceof Error ? err.message : err);
+    }
+    const paidLines: PaidOrderLine[] = [];
+
     for (const item of details) {
       const el      = item as Record<string, unknown>;
       const productOrder = (el.productOrder as Record<string, unknown>) ?? {};
@@ -367,6 +380,7 @@ export async function syncNaverOrders(opts: NaverOrderSyncOptions): Promise<Nave
         const shippingFee    = shippingFeeRaw != null ? Number(shippingFeeRaw) : null;
         const paymentMethod  = String(order.paymentMeans ?? '') || null;
 
+        let saved = true;
         await (prisma as any).order.upsert({
           where:  { id: naverOrderId },
           update: {
@@ -421,10 +435,22 @@ export async function syncNaverOrders(opts: NaverOrderSyncOptions): Promise<Nave
             paymentMethod,
           },
         }).catch((e: unknown) => {
+          saved = false; // not stored: the next sync still sees it as new
           console.error('[naver/orders] upsert error:', naverOrderId, e instanceof Error ? e.message : e);
         });
 
         synced++;
+
+        if (status === 'PAID' && saved) {
+          paidLines.push({
+            id: naverOrderId,
+            orderId: String(order.orderId ?? ''),
+            originNo: naverOriginNo,
+            productName,
+            paidAt: paymentDate,
+            shipDueAt: productOrder.shippingDueDate ? new Date(String(productOrder.shippingDueDate)) : null,
+          });
+        }
 
         // B13 — 옵션별 대체상품 주문 알림 (dry-run: 매칭만 계산, 아래 응답에서
         // orderOptionAlerts로 확인. ORDER_OPTION_ALERT_ENABLED=true일 때만 발송).
@@ -468,6 +494,15 @@ export async function syncNaverOrders(opts: NaverOrderSyncOptions): Promise<Nave
       orderOptionAlertsSent = true;
     }
 
+    // ALERT (2026-12-24): newly paid order on a supply-cut listing.
+    const supplyCutAlertsSent = previousStatus
+      ? await sendSupplyCutOrderAlerts(
+          newlyPaid(paidLines, previousStatus),
+          loadSupplyCutProducts,
+          (embed) => sendDiscord('STOCK_ALERT', '', [embed]),
+        )
+      : 0;
+
     return { status: 200, body: {
       success: true,
       synced,
@@ -479,6 +514,7 @@ export async function syncNaverOrders(opts: NaverOrderSyncOptions): Promise<Nave
       orderOptionAlerts,
       orderOptionAlertsSent,
       salesAssetsUpdated,
+      supplyCutAlertsSent,
     } };
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
