@@ -41,6 +41,10 @@ const list = buildPriceReview([
 assert.deepEqual(list.map((i) => i.id), ['g', 'd', 'c']);
 assert.deepEqual(countPriceReview(list), { total: 3, warn: 1, suggest: 2, supplyUp: 1 });
 assert.equal(fitPrice(0, shippingObj, S), 0);
+// MARGIN-RECALC: only a below-cost product is flagged.
+const loss = reviewProduct({ id: 'l', name: 'l', salePrice: 1000, supplierPrice: 2000 });
+const thin = reviewProduct({ id: 't', name: 't', salePrice: 3000, supplierPrice: 2500 });
+if (loss?.needsRecalc !== true || thin?.needsRecalc !== false) throw new Error('needsRecalc');
 console.log('price-review: all checks passed');
 
 // MARGIN-FIX-2: the instant discount comes off before margin/profit; the fit

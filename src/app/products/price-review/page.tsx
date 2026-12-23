@@ -111,6 +111,9 @@ export default function PriceReviewPage() {
                             <p className="font-medium text-gray-900 line-clamp-2">{it.name}</p>
                             <div className="flex flex-wrap gap-1 mt-1">
                               <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded" style={{ color: tone.color, background: tone.bg, border: `1px solid ${tone.border}` }}>{t.level[it.level]}</span>
+                              {it.needsRecalc && (
+                                <span className="text-[11px] font-bold text-white px-1.5 py-0.5 rounded bg-red-600">{t.needsRecalc}</span>
+                              )}
                               {it.reasons.map((r) => (
                                 <span key={r} className="text-[11px] text-gray-500 px-1.5 py-0.5 rounded bg-gray-50">{t.reason[r]}</span>
                               ))}
