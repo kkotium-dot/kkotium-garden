@@ -9,6 +9,7 @@ import { ownerClanAdapter } from '@/lib/sources/ownerclan-adapter';
 import { describeSourceError } from '@/lib/sources/source-adapter';
 import { resolveSourceInput, resolveFailureMessage } from '@/lib/sources/url-resolver';
 import { sourceErrorCopy } from '@/lib/sources/source-error-copy';
+import { parseShipFee } from '@/lib/sources/parse-ship-fee';
 
 // Bulk batch crawler using Domeggook OpenAPI (getItemView ver=4.5)
 // Replaces the old HTML/cheerio scraper entirely
@@ -29,20 +30,6 @@ function parseSupplyPrice(val: unknown): number {
   }
   return 0;
 }
-
-function parseShipFee(deli: Record<string, unknown>): number {
-  const supply = deli?.supply as Record<string, unknown> | undefined;
-  const dome = deli?.dome as Record<string, unknown> | undefined;
-  const src = supply ?? dome;
-  if (!src) return 3000;
-  if (src.type === '무료배송') return 0;
-  const fee = src.fee;
-  if (typeof fee === 'number') return fee;
-  if (typeof fee === 'string') { const n = parseInt(fee, 10); return isNaN(n) ? 3000 : n; }
-  return 3000;
-}
-
-
 
 async function getApiKey(): Promise<string | null> {
   try {
@@ -190,7 +177,7 @@ export async function GET(request: NextRequest): Promise<Response> {
                   ${String(result.sellerNick ?? '')}, ${String(result.sellerId ?? '')},
                   ${Number(result.sellerRank ?? 0)},
                   ${String(result.categoryName ?? '')}, ${String(result.categoryCode ?? '')},
-                  ${Number(result.inventory ?? 0)}, ${Number(result.shipFee ?? 3000)},
+                  ${Number(result.inventory ?? 0)}, ${result.shipFee == null ? null : Number(result.shipFee)},
                   ${Boolean(result.canMerge ?? false)}, 'SOURCED'
                 )
               `.catch((e) => console.error('[crawl-log-insert]', e));

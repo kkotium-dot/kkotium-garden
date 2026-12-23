@@ -66,7 +66,8 @@ export interface ItemDetail {
   /** Stock count of the base product (-1 means unknown / unlimited). */
   inventory: number;
   /** Per-shipment fee (KRW). 0 means free shipping. */
-  shipFee: number;
+  /** Supplier shipping fee for one unit. null = could not be read. */
+  shipFee: number | null;
   /** True if this product can be merged into a single delivery with same supplier. */
   canMerge: boolean;
   /** Display name of the supplier (company name preferred over nickname). */

@@ -38,7 +38,7 @@ export interface HoneyScoreInput {
   optionCount?: number;
   sellerRank?: number;
   canMerge?: boolean;
-  shipFee?: number;
+  shipFee?: number | null;
   // A-6: keyword monthly search volume for competition auto-detection
   keywordMonthlyVolume?: number; // total monthly searches for primary keyword
   // E-4: Return Care enabled
@@ -317,7 +317,7 @@ function calcSourcingAdjustment(input: HoneyScoreInput): {
 
   if (input.shipFee === 0) {
     adj += 8; badges.push({ label: '무료공급', type: 'good' });
-  } else if (input.shipFee !== undefined && input.shipFee > 5000) {
+  } else if (input.shipFee != null && input.shipFee > 5000) {
     adj -= 5; badges.push({ label: `공급배송 ${input.shipFee.toLocaleString()}원`, type: 'warn' });
   }
 
@@ -536,9 +536,9 @@ export function calcSourcingScore(input: HoneyScoreInput): SourcingScoreResult {
   else { sourcingScore += 10; }
 
   if (input.shipFee === 0) { sourcingScore += 20; badges.push({ label: '무료공급', type: 'good' }); }
-  else if (input.shipFee !== undefined && input.shipFee <= 3000) { sourcingScore += 15; }
-  else if (input.shipFee !== undefined && input.shipFee <= 5000) { sourcingScore += 8; }
-  else if (input.shipFee !== undefined) { sourcingScore += 0; badges.push({ label: `공급배송 ${input.shipFee.toLocaleString()}원`, type: 'warn' }); }
+  else if (input.shipFee != null && input.shipFee <= 3000) { sourcingScore += 15; }
+  else if (input.shipFee != null && input.shipFee <= 5000) { sourcingScore += 8; }
+  else if (input.shipFee != null) { sourcingScore += 0; badges.push({ label: `공급배송 ${input.shipFee.toLocaleString()}원`, type: 'warn' }); }
   else { sourcingScore += 10; }
   sourcingScore = clamp(sourcingScore);
 

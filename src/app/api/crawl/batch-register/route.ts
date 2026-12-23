@@ -69,7 +69,14 @@ export async function POST(req: NextRequest) {
         const salePrice   = Math.ceil(supplierPrice * markupRate / 100) * 100; // round up to nearest 100
         const imgs        = Array.isArray(item.images) ? item.images as string[] : [];
         const mainImage   = imgs[0] || null;
-        const shippingFee = Number(item.shipFee ?? item.ship_fee ?? 3000);
+        // SHIPFEE-PARSE: an unknown supplier fee is not stored as 3,000 (the
+        // column is NOT NULL), so the item is left for manual registration.
+        const rawShipFee = item.shipFee ?? item.ship_fee;
+        if (rawShipFee == null) {
+          errors.push({ id: item.id, error: '공급사 배송비를 확인할 수 없어요 — 씨앗심기에서 배송비를 넣고 등록해 주세요' });
+          continue;
+        }
+        const shippingFee = Number(rawShipFee);
         // MARGIN-FIX: the stored margin follows the single rule (was gross, no
         // fee or shipping). The crawled fee is both what the supplier charges and
         // what the buyer is charged here (shippingFee), shipping_fee_type 'paid'.

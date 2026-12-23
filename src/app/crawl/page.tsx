@@ -41,7 +41,7 @@ interface SingleResult {
   // Extended fields from OpenAPI
   productNo?: string;
   inventory?: number;
-  shipFee?: number;
+  shipFee?: number | null;
   canMerge?: boolean;
   sellerNick?: string;
   sellerId?: string;
@@ -65,7 +65,7 @@ interface BulkRow {
   // Extended fields from OpenAPI
   productNo?: string;
   inventory?: number;
-  shipFee?: number;
+  shipFee?: number | null;
   canMerge?: boolean;
   sellerNick?: string;
   sellerId?: string;
@@ -95,7 +95,7 @@ function HoneyBadge({
   inventory, canMerge, sellerRank, shipFee, optionCount,
 }: {
   supplierPrice: number; salePrice: number; naverFeeRate?: number;
-  inventory?: number; canMerge?: boolean; sellerRank?: number; shipFee?: number; optionCount?: number;
+  inventory?: number; canMerge?: boolean; sellerRank?: number; shipFee?: number | null; optionCount?: number;
 }) {
   if (!supplierPrice || !salePrice) return <span style={{ fontSize:11, color:'#ccc' }}>—</span>;
   const r = calcSourcingScore({
@@ -268,6 +268,8 @@ function CrawlPageInner() {
   const [supPrice, setSupPrice]   = useState(0);
   const [sellPrice, setSellPrice] = useState(0);
   const [shipFee, setShipFee]     = useState(3000);
+  // SHIPFEE-PARSE: the crawl could not read the fee; 3,000 stays for on-screen math only.
+  const [shipFeeUnknown, setShipFeeUnknown] = useState(false);
   // Naver fee rate — dynamic by category D1 (default: seller's configured grade, 영세 if unset)
   const sellerGrade = useSellerGrade();
   const [naverFeeRate, setNaverFeeRate] = useState(NAVER_DEFAULT_FEE_RATE);
@@ -360,7 +362,8 @@ function CrawlPageInner() {
         const p = data.data.supplierPrice || 0;
         setSupPrice(p);
         // Auto-apply ship fee from API
-        if (data.data.shipFee !== undefined) setShipFee(data.data.shipFee);
+        if (data.data.shipFee !== undefined) setShipFee(data.data.shipFee ?? 3000);
+        setShipFeeUnknown(data.data.shipFee === null);
         // Smart default target profit based on supplier price tier
         const smartProfit = p <= 0 ? 3000
           : p <= 10000  ? 3000
@@ -408,7 +411,7 @@ function CrawlPageInner() {
         // Supplier auto-mapping fields
         crawlSellerId:   sResult.sellerId   ?? null,
         crawlSellerNick: sResult.sellerNick ?? null,
-        crawlShipFee:    shipFee,
+        crawlShipFee:    shipFeeUnknown ? undefined : shipFee,
         crawlCanMerge:   sResult.canMerge   ?? null,
         // Extended fields for product registration
         crawlProductNo:  sResult.productNo  ?? null,
@@ -447,7 +450,7 @@ function CrawlPageInner() {
           sellerId: sResult.sellerId,
           categoryName: sResult.categoryName,
           inventory: sResult.inventory,
-          shipFee: shipFee,
+          shipFee: shipFeeUnknown ? null : shipFee,
           canMerge: sResult.canMerge,
           sourcingStatus: 'SOURCED',
         }),
@@ -629,7 +632,7 @@ function CrawlPageInner() {
       // Supplier auto-mapping fields
       crawlSellerId:   r.sellerId   ?? null,
       crawlSellerNick: r.sellerNick ?? null,
-      crawlShipFee:    r.shipFee    ?? 3000,
+      crawlShipFee:    r.shipFee    ?? undefined,
       crawlCanMerge:   r.canMerge   ?? null,
       // Extended fields
       crawlProductNo:  r.productNo  ?? null,
@@ -944,7 +947,7 @@ function CrawlPageInner() {
                   <div style={{ display:'flex', flexDirection:'column', gap:3 }}>
                     <span style={{ fontSize:10, fontWeight:700, color:'#aaa', letterSpacing:'0.06em', textTransform:'uppercase' }}>공급 배송비</span>
                     <span style={{ fontSize:13, fontWeight:700, color: sResult.shipFee === 0 ? '#15803d' : '#555' }}>
-                      {sResult.shipFee === 0 ? '무료' : sResult.shipFee !== undefined ? `${sResult.shipFee.toLocaleString()}원` : '3,000원 (기본)'}
+                      {sResult.shipFee === 0 ? '무료' : sResult.shipFee != null ? `${sResult.shipFee.toLocaleString()}원` : '확인 필요'}
                       {sResult.shipFee === 0 && <span style={{ fontSize:11, color:'#15803d', fontWeight:400, marginLeft:4 }}>(무료 공급)</span>}
                     </span>
                   </div>
@@ -1177,8 +1180,8 @@ function CrawlPageInner() {
                     }} style={{ width:'100%', padding:'9px 10px', fontSize:14, background:'#FFF5F8', border:'1.5px solid #F8DCE5', borderRadius:10, color:'#1A1A1A', outline:'none' }} />
                   </div>
                   <div>
-                    <p style={{ fontSize:12, fontWeight:600, color:'#555', margin:'0 0 5px' }}>공급 배송비 <span style={{ fontWeight:400, color:'#999' }}>· 구매자 부담 기준 순 {sShipNet.toLocaleString()}원</span></p>
-                    <input type="number" value={shipFee} onChange={e => setShipFee(Number(e.target.value))}
+                    <p style={{ fontSize:12, fontWeight:600, color:'#555', margin:'0 0 5px' }}>공급 배송비 <span style={{ fontWeight:400, color:'#999' }}>· 구매자 부담 기준 순 {sShipNet.toLocaleString()}원</span>{shipFeeUnknown && <span style={{ fontWeight:600, color:'#b45309' }}> · 확인 필요 (3,000원으로 임시 계산)</span>}</p>
+                    <input type="number" value={shipFee} onChange={e => { setShipFee(Number(e.target.value)); setShipFeeUnknown(false); }}
                       style={{ width:'100%', padding:'9px 10px', fontSize:14, background:'#FFF5F8', border:'1.5px solid #F8DCE5', borderRadius:10, color:'#1A1A1A', outline:'none' }} />
                   </div>
                 </div>
@@ -1819,6 +1822,8 @@ function CrawlPageInner() {
                       const data = await res.json();
                       if (data.success) {
                         setBatchResult({ created: data.created, skipped: data.skipped, errors: data.errors });
+                        const feeMiss = (data.details ?? []).filter((d: { error: string }) => d.error.startsWith('공급사 배송비'));
+                        if (feeMiss.length > 0) alert(`${feeMiss.length}개: ${feeMiss[0].error}`);
                         // Refresh logs to show REGISTERED status
                         setHistSelected(new Set());
                         // Re-fetch logs
@@ -1853,7 +1858,7 @@ function CrawlPageInner() {
                     options: opts as RawPrefillOption[],
                     crawlSellerId: first.seller_id,
                     crawlSellerNick: first.seller_nick,
-                    crawlShipFee: first.ship_fee ?? 3000,
+                    crawlShipFee: first.ship_fee ?? undefined,
                     crawlCanMerge: first.can_merge,
                     crawlInventory: first.inventory,
                     crawlCategoryCode: first.category_code,
@@ -1992,7 +1997,7 @@ function CrawlPageInner() {
                   options: logOpts as RawPrefillOption[],
                   crawlSellerId: log.seller_id,
                   crawlSellerNick: log.seller_nick,
-                  crawlShipFee: log.ship_fee ?? 3000,
+                  crawlShipFee: log.ship_fee ?? undefined,
                   crawlCanMerge: log.can_merge,
                   crawlInventory: log.inventory,
                   crawlCategoryCode: log.category_code,
