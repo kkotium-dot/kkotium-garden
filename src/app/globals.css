@@ -1528,15 +1528,14 @@ a.gd-rc__row:focus-visible { outline: 2px dashed var(--gd-red); outline-offset: 
   background: var(--gd-ink) url('/garden/d1/night/night_ink_paper_sm.webp') center / cover; }
 .gd-tonight__stamp { margin: 0; font: 500 12px/1.4 var(--gd-font-mono); letter-spacing: .14em; text-transform: uppercase; }
 .gd-tonight__yarn { display: block; width: min(360px, 70vw); height: auto; margin: 2px 0 10px; position: relative; z-index: 1; }
-.gd-tonight__rc { width: min(560px, 100%); padding: 0 16px; box-sizing: border-box; }
+.gd-tonight__rc { width: min(432px, 100%); padding: 0 16px; box-sizing: border-box; }
 .gd-tonight__btns { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
 .gd-tonight__btn { height: 36px; padding: 0 18px; border-radius: 18px; border: 1px solid var(--gd-ink); background: var(--gd-ink); color: var(--gd-pink); font: 600 13px/1 'Pretendard', -apple-system, sans-serif; cursor: pointer; }
 .gd-tonight .gd-tonight__btn { background: var(--gd-pink); border-color: var(--gd-pink); color: var(--gd-ink); }
-.gd-tonight__btn--line { background: transparent; color: var(--gd-ink); }
 .gd-tonight__btn:focus-visible { outline: 2px dashed var(--gd-red); outline-offset: 2px; }
 .gd-tonight.is-folded { flex-direction: row; justify-content: center; gap: 12px; padding: 16px 16px 18px; }
 .gd-tonight__asleep { margin: 0; font: italic 16px/1.4 var(--gd-font-serif); }
-.gd-tonight.is-folded .gd-tonight__btn--line { color: var(--gd-pink); border-color: var(--gd-pink); height: 30px; }
+.gd-tonight.is-folded .gd-tonight__btn--line { background: transparent; color: #fff; border: 1px dashed #fff; height: 30px; }
 @media (max-width: 640px) {
   .gd-tonight.is-folded { flex-direction: column; }
 }
