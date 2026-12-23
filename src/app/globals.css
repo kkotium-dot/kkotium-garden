@@ -1259,9 +1259,13 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-ledger .gd-rc__sec { display: contents; }
 .gd-ledger .gd-rc__row { flex: 1 0 auto; }
 .gd-desk__grid > .gd-ledger { width: 100%; max-width: 400px; justify-self: end; }
-@media (min-width: 1320px) {
-  .gd-desk__grid > .gd-sheet.gd-desk__c7 { grid-column: span 8; }
-  .gd-desk__grid > .gd-ledger { grid-column: span 4; }
+/* Both rows share one gutter: fixed 400px right column (receipt and drawers),
+   the left cards take the rest. */
+@media (min-width: 1101px) {
+  .gd-desk__grid { grid-template-columns: minmax(0, 1fr) 400px; }
+  .gd-desk__grid > .gd-desk__c7 { grid-column: 1; }
+  .gd-desk__grid > .gd-desk__c5 { grid-column: 2; }
+  .gd-desk__grid > .gd-ledger { justify-self: stretch; }
 }
 @media (max-width: 1100px) {
   .gd-desk__grid > .gd-ledger { justify-self: center; }

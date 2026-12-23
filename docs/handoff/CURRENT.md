@@ -11,6 +11,7 @@
 - 영수증 2안 확정(12-23 01:05), 앱 반영 지시서 docs/handoff/CODE_HANDOFF_2026-12-23_RECEIPT.md, Code A 지시 대기. PR #55(로그인) 병합 완료, login_throttle 테이블 적용.
 - 12-23 09:10 KST 점검 결과(읽기 전용): (1) cron daily 마지막 행 12-22 14:57 partial_timeout 38.5초 "timed out: competition" = outcome이 비지 않고 기록은 됨(#50 효과), 단 경쟁 단계가 시간 초과. 오늘 08시대 daily·sourcing-daily 행은 아직 없음. (2) 오너클랜 6개 최신 qty 전부 -1, 마지막 조회 12-22 21:06 = #54 병합(12-23 00:21) 이전 값이라 아직 판정 불가. inventory-sync 오늘 행 없음(09시대 대기). (3) W82AF8B = INACTIVE/SUSPENSION, WFPK5M7 = ACTIVE/SALE, 둘 다 qty -1. 10:30 재확인: 오너클랜 6개 12-23 09:51 조회로 실제 재고 확인됨(#54 효과). WFPK5M7·W82AF8B 재고 0. 로그 행은 12-22 15:51 이후 없음(D-CRONLOG).
 
+- 12-24 Code(디자인 D1): 영수증 두 줄 간격 B안 반영, PR #59(claude/receipt-4) 병합 대기. 라벨 색 유지. 834·390 영수증 안쪽 여백은 `CODE_RESULT_2026-12-23_RECEIPT_4.md` 4절.
 
 ---
 # 이전 인계 — 2026-12-09 Desktop 세션 종료 시점

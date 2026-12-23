@@ -14,7 +14,7 @@ Title bar height and receipt size unchanged (52px, 400x526).
 
 Before (1288): G ink started about 12px above the bar.
 
-## 2. Vertical gutter — two options, NOT applied, operator picks
+## 2. Vertical gutter — options as measured before the pick (B applied later, see section 4)
 
 Sizes are width x height. Heights are the same in all variants: five 534, receipt 526, price 347, drawers 250-251.
 Widths below 1101 (834, 390) are stacked and identical for current / A / B (834: five 751x399, receipt 400x526, price 751x347, drawers 751x251).
@@ -70,3 +70,20 @@ Ratio **1.98:1** (1.90 on darker paper grain, 2.06 on lighter). Under 3:1. Night
 
 Options: (a) keep as is; (b) 90% red for these labels only, 3.10-3.36, clears 3:1 on the whole paper; (c) app red, 3.44.
 A heavier weight does not change the ratio. Even app red stays under 4.5:1 (normal-size text) on this paper.
+
+## 4. Option B applied (operator pick, 2026-12-24)
+
+Fixed 400px right column from 1101px up; the span 8 / span 4 rule is removed. Label colour unchanged.
+Left / right edges, css px:
+
+| Width | five | receipt paper | price | drawers |
+|---|---|---|---|---|
+| 1440 | 38 / 969 | 997 / 1397 | 38 / 969 | 997 / 1397 |
+| 834 (stacked) | 39 / 790 | 214.5 / 614.5 | 39 / 790 | 39 / 790 |
+| 390 (stacked) | 13 / 372 | 13 / 354 | 13 / 372 | 13 / 372 |
+
+- 1440: both rows match exactly.
+- 834: the receipt stays a centred 400px slip; the other three cards share both edges.
+- 390: the receipt paper ends 18px short on the right (`.gd-ledger` padding-right kept for the lace).
+- The lace ornament overhangs the paper (to 1439.6 at 1440, past the drawers edge at 1397).
+- Page overflow 0 and 4 folders at all three widths, console errors 0, tsc 0.
