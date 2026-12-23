@@ -339,7 +339,9 @@ function DispositionBadge({ inv, mode, verdict }: { inv: InventoryBadgeData; mod
 
   // 소싱(정원) 뷰는 라벨만 — 아직 안 올린 상품에 스토어 조치를 권할 수 없다.
   // 판매(꽃밭) 뷰는 라벨 + 권장 액션까지.
-  const text = mode === 'sourcing' ? dispositionCopy.sourcingLabel : `${label} · ${copy.action}`;
+  // RESOURCE (supply cut) reads the same in both views; its action is in the tooltip.
+  const text = action === 'RESOURCE' ? dispositionCopy.resourceWaitLabel
+    : mode === 'sourcing' ? dispositionCopy.sourcingLabel : `${label} · ${copy.action}`;
 
   return (
     <span

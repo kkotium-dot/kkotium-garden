@@ -100,8 +100,8 @@ const GROUPS: Array<{
   {
     action: 'RESOURCE',
     // D-SOURCE-1 (2026-12-09): the listing stays visible; no bulk store write.
-    title: '공급사 품절 · 대체상품 찾기',
-    why: '공급사가 이 상품을 내렸거나 판매를 끝냈어요(공급처가 문을 닫은 경우 포함). 스토어 상품은 그대로 두고, 같은 카테고리의 대체상품을 찾아 공급처를 교체한 뒤 스토어에 동기화하거나 스토어센터에서 직접 수정하세요. 삭제하면 리뷰·검색순위가 영구히 사라져요.',
+    title: dispositionCopy.resourceWaitLabel,
+    why: '공급사가 이 상품을 내렸거나 판매를 끝냈어요(공급처가 문을 닫은 경우 포함). 품절이 아니라 대체상품을 기다리는 상태예요. 이 화면은 스토어 판매 상태를 바꾸지 않아요. 같은 카테고리의 대체상품을 찾아 공급처를 교체한 뒤 스토어에 동기화하거나 스토어센터에서 직접 수정하세요. 삭제하면 리뷰·검색순위가 영구히 사라져요.',
     tone: { fg: '#86198f', bg: '#fdf4ff', bd: '#f5d0fe' },
     icon: Unplug,
     bulk: null,
@@ -376,7 +376,7 @@ export default function DispositionQueuePage() {
       <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatCard label="처분 대기" value={totalPending} sub="건" color="text-orange-600" />
-          <StatCard label="대체상품 찾기" value={criticalCount} sub="공급사 품절" color="text-fuchsia-700" />
+          <StatCard label="대체상품 찾기" value={criticalCount} sub={dispositionCopy.resourceWaitLabel} color="text-fuchsia-700" />
           <StatCard label="품절 처리한 상품" value={restockCount} sub="건" color="text-amber-600" />
           <StatCard label="선택" value={selected.size} sub="건" color="text-gray-700" />
         </div>

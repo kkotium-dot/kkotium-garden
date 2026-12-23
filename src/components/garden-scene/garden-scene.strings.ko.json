@@ -56,7 +56,7 @@
       "cells": { "listed": "LISTED", "margin": "MARGIN", "orders": "ORDERS", "fee": "FEE" },
       "today": { "title": "TODAY", "ship": "진행할 주문", "price": "가격 다시 보기" },
       "rows": {
-        "supplierOut": "공급사 품절",
+        "supplierOut": "공급처에서 사라짐",
         "saleEnded": "판매종료",
         "closedSource": "공급처 폐쇄",
         "optionPartial": "옵션 일부 품절",

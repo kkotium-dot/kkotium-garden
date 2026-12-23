@@ -30,6 +30,7 @@ import InventoryBadge, { inventoryBadgeRank, OptionSoldOutBadge } from '@/compon
 import { hasPartialOptionSoldOut, type OptionStockSummary } from '@/lib/sources/option-stock';
 import BadgeRail, { type BadgeRailItem } from '@/components/common/BadgeRail';
 import { decideDisposition, type DispositionAction } from '@/lib/products/disposition';
+import dispositionCopy from '@/lib/products/disposition.strings.ko.json';
 import { checkPublishGate, type PublishBlockReason } from '@/lib/products/publish-gate';
 import { translateGateMessages } from '@/lib/naver/gate-message-i18n';
 import publishGateCopy from '@/lib/products/publish-gate.strings.ko.json';
@@ -188,19 +189,23 @@ const NAVER_CHIPS: { key: NaverChip; label: string; match: (st: string | null) =
   { key: 'SUSPENSION',  label: '판매중지', match: st => st === 'SUSPENSION' },
   { key: 'PROHIBITION', label: '판매금지', match: st => st === 'PROHIBITION' },
 ];
-type SupplierChip = 'all' | 'ok' | 'soldout' | 'check';
+type SupplierChip = 'all' | 'ok' | 'waiting' | 'soldout' | 'check';
 const SUPPLIER_CHIPS: { key: SupplierChip; label: string }[] = [
   { key: 'all',     label: '전체' },
   { key: 'ok',      label: '정상' },
+  { key: 'waiting', label: dispositionCopy.resourceWaitLabel },
   { key: 'soldout', label: '공급사 품절' },
   { key: 'check',   label: '공급사 확인 필요' },
 ];
 const SUPPLIER_GONE_STATUSES_C2 = ['not_found', 'not_on_sale'];
 const SUPPLIER_SELLING = '\uD310\uB9E4\uC911'; // 판매중
-function supplierChipOf(inv: InventoryBadgeData | undefined): Exclude<SupplierChip, 'all'> {
+function supplierChipOf(inv: InventoryBadgeData | undefined, naverProductId?: string | null): Exclude<SupplierChip, 'all'> {
   if (!inv) return 'check';
+  // Supply cut is not a stock-out (#443): same RESOURCE verdict as the badge.
+  const verdict = decideDisposition({ naverProductId, sourceGone: inv.sourceGone, qty: inv.qty, supplierStatus: inv.status, closedSource: inv.closedSource });
+  if (verdict.action === 'RESOURCE') return 'waiting';
   const gone = !!inv.status && SUPPLIER_GONE_STATUSES_C2.includes(inv.status);
-  if (inv.sourceGone || gone) return 'soldout';
+  if (gone) return 'soldout'; // unpublished drafts: nothing to replace in the store
   if (inv.qty < 0 || inv.status === 'unknown') return 'check';
   if (inv.status && inv.status !== SUPPLIER_SELLING) return 'soldout';
   if (inv.qty <= 0) return 'soldout';
@@ -1045,6 +1050,7 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
     qty: inventory?.qty,
     supplierStatus: inventory?.status,
     daysOutOfStock: inventory?.daysOutOfStock,
+    closedSource: inventory?.closedSource,
   });
   const recommendedStatusTarget = dispositionToStatusTarget(dispositionVerdict.action);
   const recommendReason = (() => {
@@ -2531,7 +2537,7 @@ function ProductsPageInner() {
       .filter(p => !supplierFilter || p.supplierId === supplierFilter)
       .filter(p => !showUploadReady || getReadinessIssues(p).length > 0)
       .filter(p => isGarden || naverChip === 'all' || NAVER_CHIPS.find(c => c.key === naverChip)!.match(p.naver_status_type ?? null))
-      .filter(p => isGarden || supplierChip === 'all' || supplierChipOf(inventoryByProductId[p.id]) === supplierChip)
+      .filter(p => isGarden || supplierChip === 'all' || supplierChipOf(inventoryByProductId[p.id], p.naverProductId) === supplierChip)
       .sort((a, b) => b._hs.total - a._hs.total);
   }, [scored, tab, isGarden, gardenReadiness, readinessMap, search, supplierFilter, showUploadReady, naverChip, supplierChip, inventoryByProductId]);
 
@@ -2539,8 +2545,8 @@ function ProductsPageInner() {
   const chipCounts = useMemo(() => {
     const base = scored.filter(TAB_CONFIG[tab].filter);
     const naver = Object.fromEntries(NAVER_CHIPS.map(c => [c.key, base.filter(p => c.match(p.naver_status_type ?? null)).length])) as Record<NaverChip, number>;
-    const supplier = { all: base.length, ok: 0, soldout: 0, check: 0 } as Record<SupplierChip, number>;
-    for (const p of base) supplier[supplierChipOf(inventoryByProductId[p.id])] += 1;
+    const supplier = { all: base.length, ok: 0, waiting: 0, soldout: 0, check: 0 } as Record<SupplierChip, number>;
+    for (const p of base) supplier[supplierChipOf(inventoryByProductId[p.id], p.naverProductId)] += 1;
     return { naver, supplier };
   }, [scored, tab, inventoryByProductId]);
 

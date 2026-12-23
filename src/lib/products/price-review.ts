@@ -64,6 +64,8 @@ export interface PriceReviewItem {
   salePrice: number;
   supplierPrice: number;
   level: PriceReviewLevel;
+  /** MARGIN-RECALC: selling below cost (margin < 0). */
+  needsRecalc: boolean;
   /** Why: margin under floor / profit under minimum / margin under target. */
   reasons: Array<'marginFloor' | 'minProfit' | 'marginTarget'>;
   marginPct: number;   // 1 decimal
@@ -128,6 +130,7 @@ export function reviewProduct(
     salePrice: p.salePrice,
     supplierPrice: p.supplierPrice,
     level: warn ? 'warn' : 'suggest',
+    needsRecalc: now.margin < 0,
     reasons,
     marginPct: round1(now.margin),
     profit: Math.round(now.profit),

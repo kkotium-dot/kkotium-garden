@@ -4,6 +4,8 @@
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { decideDisposition } from '@/lib/products/disposition';
+import dispositionCopy from '@/lib/products/disposition.strings.ko.json';
 import {
   RefreshCw, Package, Truck, Check, AlertTriangle, Search,
   ShoppingCart, XCircle, RotateCcw, CheckCircle2, Clock,
@@ -54,11 +56,14 @@ interface ConfirmRow {
   checked: boolean;
 }
 
-interface BadgeLite { qty: number; status: string; polledAt: string; sourceGone: boolean }
+interface BadgeLite { qty: number; status: string; polledAt: string; sourceGone: boolean; closedSource?: boolean }
 
 function toSupplierStock(b: BadgeLite | undefined): SupplierStock {
   if (!b) return { kind: 'unknown' };
-  if (b.sourceGone) return { kind: 'gone', polledAt: b.polledAt };
+  // Supply cut = the same RESOURCE verdict every screen uses (disposition.ts).
+  // An ordered listing is published, so naverProductId only needs to be truthy.
+  const verdict = decideDisposition({ naverProductId: 'ordered', sourceGone: b.sourceGone, qty: b.qty, supplierStatus: b.status, closedSource: b.closedSource });
+  if (verdict.action === 'RESOURCE') return { kind: 'gone', polledAt: b.polledAt };
   if (b.qty < 0 || b.status === 'unknown') return { kind: 'unknown' };
   // Same rule as disposition.ts isOutOfStock: qty 0 or a non-selling status.
   if (b.qty === 0 || (b.status && b.status !== '\uD310\uB9E4\uC911')) return { kind: 'soldout', polledAt: b.polledAt };
@@ -68,7 +73,7 @@ function toSupplierStock(b: BadgeLite | undefined): SupplierStock {
 const STOCK_VIEW: Record<SupplierStock['kind'], { label: string; color: string; bg: string }> = {
   ok:       { label: '\uACF5\uAE09\uC0AC \uC7AC\uACE0 \uC788\uC74C', color: '#15803d', bg: '#f0fdf4' },
   soldout:  { label: '\uACF5\uAE09\uC0AC \uD488\uC808',       color: '#b91c1c', bg: '#fef2f2' },
-  gone:     { label: '\uACF5\uAE09\uCC98 \uB2E8\uC808',       color: '#b91c1c', bg: '#fef2f2' },
+  gone:     { label: dispositionCopy.resourceWaitLabel,       color: '#b91c1c', bg: '#fef2f2' },
   unknown:  { label: '\uC7AC\uACE0 \uD655\uC778 \uC548 \uB428',  color: '#a16207', bg: '#fefce8' },
   unlinked: { label: '\uC571 \uC0C1\uD488 \uC5F0\uACB0 \uC5C6\uC74C', color: '#6b7280', bg: '#f3f4f6' },
 };
