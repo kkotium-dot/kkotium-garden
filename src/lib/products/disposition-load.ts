@@ -33,9 +33,11 @@ export interface DispositionRow {
  * 전 상품의 처분 판정을 계산한다. 화면(useInventoryBadges + decideDisposition)과
  * **같은 입력·같은 규칙**을 쓰므로 수치가 어긋나지 않는다.
  */
-export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
+export async function loadDispositionVerdicts(naverProductIds?: string[]): Promise<DispositionRow[]> {
   try {
     const products = await prisma.product.findMany({
+      // ALERT: an order alert asks about a few listings only.
+      ...(naverProductIds ? { where: { naverProductId: { in: naverProductIds } } } : {}),
       select: {
         id: true,
         naverProductId: true,
@@ -70,9 +72,24 @@ export async function loadDispositionVerdicts(): Promise<DispositionRow[]> {
         });
       return { productId: p.id, verdict, resourceReason: resourceReasonOf(verdict, snap?.status) };
     });
-  } catch {
+  } catch (e) {
+    console.error('[disposition-load] failed:', e instanceof Error ? e.message : e);
     return []; // #82 — 집계 실패가 대시보드를 깨뜨리면 안 된다
   }
+}
+
+/**
+ * ALERT: among these store listings, the ones whose supply is cut (RESOURCE,
+ * the same verdict the screens show), keyed by Naver origin product number.
+ */
+export async function loadSupplyCutProducts(originNos: string[]): Promise<Map<string, { name: string; sku: string }>> {
+  const cut = (await loadDispositionVerdicts(originNos)).filter((r) => r.verdict.action === 'RESOURCE');
+  if (cut.length === 0) return new Map();
+  const products = await prisma.product.findMany({
+    where: { id: { in: cut.map((r) => r.productId) } },
+    select: { naverProductId: true, name: true, sku: true },
+  });
+  return new Map(products.map((p) => [p.naverProductId as string, { name: p.name, sku: p.sku }]));
 }
 
 // ---------------------------------------------------------------------------

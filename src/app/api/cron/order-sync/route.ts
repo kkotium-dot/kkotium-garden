@@ -25,6 +25,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withCronLogging } from '@/lib/cron/with-logging';
 import { syncNaverOrdersWithin, OrderSyncTimeoutError } from '@/lib/naver/order-sync';
+import { alertSyncFailure, SYNC_ALERT_MARK, type SyncRun } from '@/lib/naver/order-alerts';
+import { sendDiscord } from '@/lib/discord';
+import { prisma } from '@/lib/prisma';
 
 // DAILY-SYNC-BUDGET: stop waiting at 50s so the outcome is written before
 // maxDuration (60s) ends the function.
@@ -40,6 +43,35 @@ function isAuthorized(req: NextRequest): boolean {
   return req.headers.get('authorization') === `Bearer ${secret}`;
 }
 
+// ALERT (2026-12-24): earlier finished order reads (this cron and the Mac
+// catchup), read from cron_invocation_log. The current row has no outcome yet.
+const READ_RUNS = [
+  { path: '/api/cron/order-sync', outcome: { not: null } },
+  { path: '/api/cron/catchup', outcome: { startsWith: 'orders=' } },
+];
+
+async function loadSyncRuns(): Promise<{ previous: SyncRun[]; lastSuccessAt: Date | null }> {
+  const [previous, lastSuccess] = await Promise.all([
+    prisma.cronInvocationLog.findMany({
+      where: { OR: READ_RUNS },
+      orderBy: { receivedAt: 'desc' },
+      take: 20,
+      select: { receivedAt: true, outcome: true, errorMessage: true },
+    }),
+    prisma.cronInvocationLog.findFirst({
+      where: {
+        OR: [
+          { path: '/api/cron/order-sync', outcome: { startsWith: 'ok' } },
+          { path: '/api/cron/catchup', outcome: 'orders=ok' },
+        ],
+      },
+      orderBy: { receivedAt: 'desc' },
+      select: { receivedAt: true },
+    }),
+  ]);
+  return { previous, lastSuccessAt: lastSuccess?.receivedAt ?? null };
+}
+
 export const GET = withCronLogging('/api/cron/order-sync', async (req: NextRequest) => {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -47,9 +79,10 @@ export const GET = withCronLogging('/api/cron/order-sync', async (req: NextReque
   // PAR-3 (ORDER-SYNC-SILENT, #424): never swallow a zero result or an upstream
   // error. The reason goes to cron_invocation_log.outcome via x-cron-outcome
   // (with-logging.ts); upstream failures return 502 instead of a 200 'ok'.
-  const done = (body: Record<string, unknown>, status: number, outcome: string, error?: string) => {
+  const done = async (body: Record<string, unknown>, status: number, outcome: string, error?: string) => {
     const headers: Record<string, string> = { 'x-cron-outcome': outcome };
-    if (error) headers['x-cron-error'] = encodeURIComponent(error.slice(0, 400));
+    const alerted = await alertSyncFailure(outcome, loadSyncRuns, (embed) => sendDiscord('STOCK_ALERT', '', [embed]));
+    if (error) headers['x-cron-error'] = encodeURIComponent(error.slice(0, 400) + (alerted ? SYNC_ALERT_MARK : ''));
     return NextResponse.json(body, { status, headers });
   };
   try {
