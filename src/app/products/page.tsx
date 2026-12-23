@@ -1049,7 +1049,9 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
   const recommendedStatusTarget = dispositionToStatusTarget(dispositionVerdict.action);
   const recommendReason = (() => {
     if (dispositionVerdict.action === 'SUSPEND') return '2주 넘게 품절이에유. 순위 깎이기 전에 잠깐 내려두어유 — 리뷰는 안 사라져유.';
-    if (dispositionVerdict.action === 'RESOURCE') return '공급처가 사라졌지만 팔린 적 있는 꽃이에유. 지우지 말고 판매중지 후 다른 공급처를 찾아주어유.';
+    if (dispositionVerdict.action === 'RESOURCE') return dispositionVerdict.hasAssets
+      ? '공급처가 사라졌지만 팔린 적 있는 꽃이에유. 지우지 말고 판매중지 후 다른 공급처를 찾아주어유.'
+      : '공급처가 사라진 꽃이에유. 지우지 말고 판매중지 후 다른 공급처를 찾아주어유.';
     if (dispositionVerdict.action === 'MARK_OUT_OF_STOCK') return '지금 주문 들어오면 취소해야 해유. 대체상품을 정하거나, 판매 이력이 없으면 판매중지해도 안전해유.';
     return null;
   })();
