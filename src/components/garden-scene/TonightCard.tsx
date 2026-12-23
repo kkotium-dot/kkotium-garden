@@ -2,9 +2,9 @@
 // P4.7 #4 Tonight's Garden (board v6): the day-close card at the top of the
 // dashboard, shown on the night theme only. Date and time line, yarn
 // lettering, then the same receipt grammar as Today's Garden: pink title
-// strip, four cells (SALES, ORDERS, SHIPPED, DECIDE), a TODAY list (first
-// order, sales against the same weekday last week, products saved today,
-// shipments left) and three TOMORROW check lines, tonight's line signed
+// strip, four cells (SALES, ORDERS, SHIPPED, DECIDE), a TODAY list (sales
+// against the same weekday last week, products saved today, orders waiting to
+// be handled) and three TOMORROW check lines, tonight's line signed
 // 'xo kkotti'. One button: close the day (folds the
 // card until the next KST day, saved on this device only).
 // Values come from summary.todayClose (data lane). Nothing that reads the
@@ -31,9 +31,6 @@ function kstParts(d: Date) {
   });
   return f.format(d);
 }
-function kstTime(iso: string) {
-  return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
-}
 function kstWeekday(date: string) {
   return S.weekdays[new Date(`${date}T12:00:00+09:00`).getUTCDay()];
 }
@@ -48,7 +45,7 @@ function cells(c: Close): ReceiptCell[] {
   ];
 }
 
-function todayRows(c: Close): ReceiptRow[] {
+function todayRows(c: Close, toShip: number | undefined): ReceiptRow[] {
   const day = kstWeekday(c.date);
   let vs = '—';
   let up: boolean | null = null;
@@ -60,12 +57,10 @@ function todayRows(c: Close): ReceiptRow[] {
     }
   }
   const vsLabel = c.salesSameWeekdayLastWeek === 0 ? fill(S.vsNone, 'day', day) : fill(S.vsLabel, 'day', day);
-  const first = c.firstOrderAt ? kstTime(c.firstOrderAt) : c.ordersToday === 0 ? S.firstOrderNone : '—';
   return [
-    { key: 'first', label: S.firstOrder, value: first },
     { key: 'vs', label: vsLabel, value: vs, hot: up === false },
     { key: 'rescued', label: S.rescuedLabel, value: c.rescuedToday == null ? '—' : `${c.rescuedToday}${S.unitCount}`, hot: (c.rescuedToday ?? 0) > 0 },
-    { key: 'ship', label: S.toShipLabel, value: c.ordersToShipToday == null ? '—' : `${c.ordersToShipToday}${S.unitCase}`, href: '/orders', hot: (c.ordersToShipToday ?? 0) > 0 },
+    { key: 'ship', label: S.toShipLabel, value: toShip == null ? '—' : `${num(toShip)}${S.unitCase}`, href: '/orders', hot: (toShip ?? 0) > 0 },
   ];
 }
 
@@ -127,7 +122,7 @@ export default function TonightCard() {
           <ReceiptList
             empty="—"
             sections={[
-              { title: S.today, rows: todayRows(close) },
+              { title: S.today, rows: todayRows(close, data?.ordersToShip) },
               { title: S.tomorrow, rows: tomorrowRows },
             ]}
           />

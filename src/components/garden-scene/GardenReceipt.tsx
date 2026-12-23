@@ -2,22 +2,21 @@
 // D1 P4.7 #3/#4: the receipt grammar shared by Today's Garden (day desk) and
 // Tonight's Garden (night close). Layers, outside in: white stamp paper with
 // evenly cut holes on all four sides, inner white paper with a 1px ink line,
-// pink title strip, four cells between two 1.5px black rules, a pink ledger
-// paper with light red lines for the list, then the day's line and a
+// pink title strip, four cells between two 1.5px black rules, a light pink
+// ledger paper with light red lines for the list, then the day's line and a
 // signature. Lace sits behind the right edge (P4.8: header paper_a, rows paper_b, no polaroid). Colours are the app's four (red, pink, pink-mid, ink) plus white.
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-/** Title with one handwritten red G (the G of GARDEN). */
+/** Script title with one handwritten ink G (the G of Garden). */
 export function ReceiptTitle({ text }: { text: string }) {
-  const up = text.toUpperCase();
-  const i = up.lastIndexOf('G');
+  const i = text.lastIndexOf('G');
   return (
     <h3 className="gd-rc__h">
-      {i < 0 ? up : up.slice(0, i)}
+      {i < 0 ? text : text.slice(0, i)}
       {i >= 0 && <span className="gd-rc__g">G</span>}
-      {i >= 0 && up.slice(i + 1)}
+      {i >= 0 && text.slice(i + 1)}
     </h3>
   );
 }

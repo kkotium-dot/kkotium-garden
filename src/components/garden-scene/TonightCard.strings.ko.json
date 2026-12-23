@@ -36,12 +36,10 @@
     "토요일"
   ],
   "today": "TODAY",
-  "firstOrder": "첫 주문",
-  "firstOrderNone": "오늘 주문 없음",
   "vsLabel": "지난주 {day} 대비",
   "vsNone": "지난주 {day} 매출 없음",
   "rescuedLabel": "오늘 살린 상품",
-  "toShipLabel": "남은 발송",
+  "toShipLabel": "진행할 주문",
   "unitCount": "개",
   "unitCase": "건"
 }
