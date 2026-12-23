@@ -15,6 +15,7 @@ import {
   CheckCircle2, XCircle, Loader2, Clock, MinusCircle, ShieldCheck, ArrowLeft,
 } from 'lucide-react';
 import s from '@/lib/i18n/swap-strings.ko.json';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 type StageKey =
   | 'product_cutout' | 'mood_bg_generate' | 'product_composite'
@@ -142,7 +143,7 @@ export default function ProductSwapPipeline({ productId }: { productId: string }
   const { data, error, isLoading, mutate } = useSWR<PipelineResponse>(
     `/api/products/${productId}/swap-pipeline`,
     fetcher,
-    { refreshInterval: 8000 },
+    { refreshInterval: POLL_INTERVAL_MS, revalidateOnFocus: true },
   );
   const [concept, setConcept] = useState<string>('wood');
   const [busyJob, setBusyJob] = useState<string | null>(null);

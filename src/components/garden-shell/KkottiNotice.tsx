@@ -5,7 +5,7 @@
 // - Mac banner slides in top-right on a new state, hides after ~6s.
 // - Clicking the icon opens one Mac window list (P3.1): Kkotti's own notices
 //   (read state in localStorage) and the app notifications that used to sit
-//   behind the bell (same /api/notifications endpoints: poll every 30s, row
+//   behind the bell (same /api/notifications endpoints: poll every 3 min while visible, row
 //   click = mark read + go to its screen, mark all read). Unread count sits on
 //   the red flower of the envelope; the flower pulses and the envelope wiggles
 //   when the count goes up (the bell's old effect).
@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import strings from './garden-shell.strings.ko.json';
 import { countWord, useKkottiStatus, type KkottiLevel } from './useKkottiStatus';
+import { useVisiblePolling } from '@/lib/hooks/useVisiblePolling';
 
 const SEEN_KEY = 'gd-kkotti-seen';
 const RECENT_KEY = 'gd-kkotti-recent';
@@ -39,7 +40,6 @@ interface RecentNotice {
 
 const L = strings.kkotti;
 const N = strings.kkotti.notices;
-const POLL_MS = 30_000;
 const LIST_PREVIEW = 6;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -132,11 +132,7 @@ export default function KkottiNotice({ compact = false }: { compact?: boolean })
     }
   }, []);
 
-  useEffect(() => {
-    fetchServer();
-    const id = setInterval(fetchServer, POLL_MS);
-    return () => clearInterval(id);
-  }, [fetchServer]);
+  useVisiblePolling(fetchServer);
 
   const markRead = async (id: string) => {
     try {

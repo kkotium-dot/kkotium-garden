@@ -10,6 +10,7 @@
 
 import useSWR from 'swr';
 import { useDashboardStats } from '@/lib/hooks/useDashboardData';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 export type KkottiLevel = 'gate' | 'orders' | 'today' | 'prices' | 'quiet';
 
@@ -39,12 +40,12 @@ const fetcher = <T,>(url: string): Promise<T> =>
 export function useKkottiStatus(): KkottiStatus {
   const { data: stats } = useDashboardStats({ period: 'all' });
   const { data: health } = useSWR<HealthResponse>('/api/system-health', fetcher, {
-    refreshInterval: 60_000,
+    refreshInterval: POLL_INTERVAL_MS,
     revalidateOnFocus: true,
     dedupingInterval: 10_000,
   });
   const { data: matrix } = useSWR<MatrixResponse>('/api/products/asset-jobs-matrix', fetcher, {
-    refreshInterval: 60_000,
+    refreshInterval: POLL_INTERVAL_MS,
     revalidateOnFocus: true,
     dedupingInterval: 10_000,
     keepPreviousData: true,

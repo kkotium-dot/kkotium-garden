@@ -21,6 +21,7 @@ import type { PriceReviewItem } from '@/lib/products/price-review';
 import strings from './garden-scene.strings.ko.json';
 import { START_PATH } from '@/components/garden-shell/hand-paths';
 import { ReceiptShell, ReceiptTitle, ReceiptCells, ReceiptList, ReceiptFoot, type ReceiptCell, type ReceiptRow } from './GardenReceipt';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 const D = strings.desk;
 
@@ -119,7 +120,7 @@ function Ledger() {
   const { data: profit } = useProfitability();
   // Same key and options as KpiStrip / GardenScene, so these are shared SWR cache entries.
   const { data: ts } = useSWR<TimeseriesResponse>('/api/dashboard/metrics-timeseries?days=14', tsFetcher, {
-    refreshInterval: 60_000,
+    refreshInterval: POLL_INTERVAL_MS,
     revalidateOnFocus: true,
     dedupingInterval: 10_000,
     keepPreviousData: true,

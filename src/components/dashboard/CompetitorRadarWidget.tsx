@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { Users, Check, TrendingUp, TrendingDown, Equal } from 'lucide-react';
 import strings from './CompetitorRadarWidget.strings.ko.json';
 import type { CompetitorRow } from '@/app/api/competitors/latest/route';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 const MAX_VISIBLE = 5;
@@ -27,7 +28,7 @@ export default function CompetitorRadarWidget() {
   const { data, error, isLoading } = useSWR<ApiResponse>(
     '/api/competitors/latest',
     fetcher,
-    { refreshInterval: 60_000, revalidateOnFocus: true },
+    { refreshInterval: POLL_INTERVAL_MS, revalidateOnFocus: true },
   );
 
   const rows = data?.data ?? [];
