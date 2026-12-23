@@ -9,15 +9,14 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-/** Title with one handwritten ink G (the G of GARDEN). */
+/** Script title with one handwritten ink G (the G of Garden). */
 export function ReceiptTitle({ text }: { text: string }) {
-  const up = text.toUpperCase();
-  const i = up.lastIndexOf('G');
+  const i = text.lastIndexOf('G');
   return (
     <h3 className="gd-rc__h">
-      {i < 0 ? up : up.slice(0, i)}
+      {i < 0 ? text : text.slice(0, i)}
       {i >= 0 && <span className="gd-rc__g">G</span>}
-      {i >= 0 && up.slice(i + 1)}
+      {i >= 0 && text.slice(i + 1)}
     </h3>
   );
 }

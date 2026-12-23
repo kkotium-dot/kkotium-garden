@@ -1249,6 +1249,14 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-desk__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 28px; align-items: start; }
 .gd-desk__c7 { grid-column: span 7; }
 .gd-desk__c5 { grid-column: span 5; }
+/* The five-things sheet and the day receipt share one row height. Whichever is
+   shorter grows: its rows split the extra evenly, the receipt foot stays at
+   the bottom. Stacked (one per row) they keep their natural height. */
+.gd-desk__grid > .gd-sheet.gd-desk__c7, .gd-desk__grid > .gd-ledger { align-self: stretch; display: flex; flex-direction: column; }
+.gd-desk__grid > .gd-sheet.gd-desk__c7 > .gd-row { flex: 1 0 auto; }
+.gd-ledger > .gd-rcw, .gd-ledger .gd-rc, .gd-ledger .gd-rc__in, .gd-ledger .gd-rc__list { display: flex; flex-direction: column; flex: 1 0 auto; }
+.gd-ledger .gd-rc__sec { display: contents; }
+.gd-ledger .gd-rc__row { flex: 1 0 auto; }
 .gd-card-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 18px 22px 12px; border-bottom: var(--gd-line); }
 .gd-card-h h3 { margin: 0; font-size: 17px; }
 .gd-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 54px 104px; align-items: center; gap: 10px; padding: 13px 22px; border-bottom: var(--gd-line); color: var(--gd-ink); text-decoration: none; }
@@ -1279,8 +1287,8 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-rc__in { background: #fff; border: 1px solid var(--gd-ink); }
 .gd-rc__title { background: var(--gd-pink-mid) url('/garden/d1/paper_a.webp') center / cover; padding: 14px 12px 12px; text-align: center; }
 .gd-rc__h {
-  margin: 0; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 700; font-size: 30px; line-height: 1; letter-spacing: .06em;
-  color: var(--gd-ink); text-transform: uppercase;
+  margin: 0; font-family: var(--gd-font-script); font-weight: 400; font-size: 38px; line-height: 30px;
+  color: var(--gd-ink);
 }
 .gd-rc__g { font-family: var(--gd-font-hand); font-weight: 400; font-size: 1.45em; line-height: 0; letter-spacing: 0; color: var(--gd-ink); margin: 0 .02em 0 .04em; vertical-align: -.08em; }
 .gd-rc__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; background: #fff; }
@@ -1296,7 +1304,7 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
 .gd-rc__list::after { content: ''; position: absolute; top: 0; bottom: 0; right: 50px; width: 1px; background: var(--rc-line); pointer-events: none; }
 .gd-rc__sh { margin: 0; padding: 12px 14px 5px; font-family: var(--font-cormorant-sc), 'Cormorant SC', serif; font-weight: 600; font-size: 14px; line-height: 1.2; letter-spacing: .14em; text-transform: uppercase; color: var(--rc-line); border-bottom: 1px solid var(--rc-line); }
 .gd-rc__row {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 14px; min-height: 30px; line-height: 30px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; min-height: 33px; line-height: 30px;
   font-family: var(--font-special-elite), 'Special Elite', var(--gd-font-mono), Pretendard, monospace; font-size: 13.5px; text-transform: uppercase; letter-spacing: .02em;
   color: var(--gd-ink); text-decoration: none; border-bottom: 1px solid var(--rc-line);
 }
@@ -1313,7 +1321,7 @@ a.gd-rc__row:focus-visible { outline: 2px dashed var(--gd-red); outline-offset: 
 .gd-rc__line { margin: 0; font: italic 15px/1.45 var(--gd-font-serif); color: var(--gd-ink); }
 .gd-rc__sign { margin: 4px 0 0; text-align: right; font-size: 28px; line-height: 1; color: var(--gd-red); }
 @media (max-width: 640px) {
-  .gd-rc__h { font-size: 26px; }
+  .gd-rc__h { font-size: 34px; line-height: 26px; }
   .gd-rc__cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gd-rc__cell:nth-child(3) { border-left: 0; }
   .gd-rc__cell:nth-child(n+3) { border-top: 1px solid rgba(32, 16, 16, .22); }
