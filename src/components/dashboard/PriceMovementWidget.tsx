@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { CircleDollarSign, TrendingUp, TrendingDown, Check } from 'lucide-react';
 import strings from './PriceMovementWidget.strings.ko.json';
 import type { PriceMovementAlertRow } from '@/app/api/alerts/price-movements/route';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 const MAX_VISIBLE = 5;
@@ -47,7 +48,7 @@ export default function PriceMovementWidget() {
   const { data, error, isLoading } = useSWR<ApiResponse>(
     '/api/alerts/price-movements',
     fetcher,
-    { refreshInterval: 60_000, revalidateOnFocus: true },
+    { refreshInterval: POLL_INTERVAL_MS, revalidateOnFocus: true },
   );
 
   const rows = data?.data ?? [];

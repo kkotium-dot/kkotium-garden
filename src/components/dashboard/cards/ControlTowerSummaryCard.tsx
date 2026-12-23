@@ -7,6 +7,7 @@
 import useSWR from 'swr';
 import Link from 'next/link';
 import { Workflow, ArrowRight, CheckCircle2, AlertTriangle, XCircle, Wrench } from 'lucide-react';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 interface PublishItem {
   publishReady: boolean;
@@ -28,7 +29,7 @@ export default function ControlTowerSummaryCard() {
   const { data: mat, isLoading: matLoading } = useSWR<MatrixResponse>(
     '/api/products/asset-jobs-matrix',
     (url: string) => fetcher<MatrixResponse>(url),
-    { refreshInterval: 60_000, revalidateOnFocus: true },
+    { refreshInterval: POLL_INTERVAL_MS, revalidateOnFocus: true },
   );
 
   const isLoading = pubLoading || matLoading;

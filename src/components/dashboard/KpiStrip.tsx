@@ -22,6 +22,7 @@ import useSWR from 'swr';
 import { TrendingUp, ShoppingCart, CreditCard, AlertTriangle, ArrowUp, ArrowDown, type LucideIcon } from 'lucide-react';
 import strings from './KpiStrip.strings.ko.json';
 import { useDashboardStats } from '@/lib/hooks/useDashboardData';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 const fmtWon = (n: number): string =>
   n >= 10000 ? `${(n / 10000).toFixed(1)}만원` : `${n.toLocaleString()}원`;
@@ -122,7 +123,7 @@ export default function KpiStrip() {
   const { data: ts } = useSWR<TimeseriesResponse>(
     '/api/dashboard/metrics-timeseries?days=14',
     tsFetcher,
-    { refreshInterval: 60_000, revalidateOnFocus: true, dedupingInterval: 10_000, keepPreviousData: true },
+    { refreshInterval: POLL_INTERVAL_MS, revalidateOnFocus: true, dedupingInterval: 10_000, keepPreviousData: true },
   );
 
   // Local Order series — always real (#82); "—" only while unavailable/loading.

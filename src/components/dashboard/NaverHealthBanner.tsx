@@ -19,9 +19,10 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AlertTriangle, WifiOff, Unplug, Lock, ShieldAlert, KeyRound, Timer, ServerCrash } from 'lucide-react';
 import strings from './NaverHealthBanner.strings.ko.json';
+import { useVisiblePolling } from '@/lib/hooks/useVisiblePolling';
 
 type ErrorClass =
   | 'FUNNEL_DOWN'
@@ -90,16 +91,7 @@ export default function NaverHealthBanner() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchHealth();
-    const id = setInterval(fetchHealth, 60_000);
-    const onFocus = () => fetchHealth();
-    window.addEventListener('focus', onFocus);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [fetchHealth]);
+  useVisiblePolling(fetchHealth);
 
   // Loading, healthy, or an unclassifiable failure → render nothing (noise 0).
   if (!data || data.healthy || !data.errorClass) return null;

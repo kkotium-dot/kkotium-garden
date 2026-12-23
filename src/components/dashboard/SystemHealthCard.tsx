@@ -9,13 +9,14 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Activity, Package, Sparkles, Bell, Flame, Tag, Clock,
   ArrowRight, Loader2, AlertCircle,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useVisiblePolling } from '@/lib/hooks/useVisiblePolling';
 
 type HealthStatus = 'success' | 'warning' | 'failed' | 'pending';
 
@@ -96,16 +97,7 @@ export function SystemHealthCard() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchHealth();
-    const id = setInterval(fetchHealth, 60_000);
-    const onFocus = () => fetchHealth();
-    window.addEventListener('focus', onFocus);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [fetchHealth]);
+  useVisiblePolling(fetchHealth);
 
   return (
     <div

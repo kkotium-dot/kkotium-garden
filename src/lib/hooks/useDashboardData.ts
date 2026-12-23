@@ -14,18 +14,19 @@
 //  4. Generalization of the pattern proven in Option C (Sidebar.tsx v10).
 
 import useSWR, { type SWRConfiguration } from 'swr';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 // ─── Defaults shared by every dashboard hook ────────────────────────────────
 // These were validated end-to-end in Option C (Sidebar.tsx) — keep in sync.
 export const DASHBOARD_SWR_DEFAULTS: SWRConfiguration = {
-  refreshInterval: 60_000,    // poll every 60s
+  refreshInterval: POLL_INTERVAL_MS, // poll every 3 min (visible tab only)
   revalidateOnFocus: true,    // refetch when user returns to the tab
   dedupingInterval: 10_000,   // suppress duplicate fetches within 10s
   keepPreviousData: true,     // avoid flicker on revalidation
 };
 
 // Slower profile for /api/dashboard/stats only. That route rebuilds the
-// disposition verdicts (inventory history), so polling it every 60s from both
+// disposition verdicts (inventory history), so polling it every 60s (the old default) from both
 // the sidebar and the dashboard was the main Supabase egress driver.
 // The counts it feeds move with crons hours apart; 5 minutes is plenty, and
 // revalidateOnFocus still refreshes as soon as the user returns. (2026-12-13)
@@ -267,7 +268,7 @@ const SWR_PROFILE_24H: SWRConfiguration = {
   keepPreviousData: true,
 };
 
-// 60s profile reuses DASHBOARD_SWR_DEFAULTS (HIGH equivalent).
+// 3 min profile reuses DASHBOARD_SWR_DEFAULTS (HIGH equivalent).
 
 // ─── 4. Good Service score (5 min cadence) ──────────────────────────────────
 export interface GoodServiceApiData {
@@ -550,7 +551,7 @@ export function useUploadReadiness<T = UploadReadinessApiResponse>(options?: {
   const { data, isLoading, isValidating, mutate } = useSWR<T>(
     key,
     jsonFetcher,
-    DASHBOARD_SWR_DEFAULTS,        // 60s, same as Profitability/Sidebar
+    DASHBOARD_SWR_DEFAULTS,        // 3 min, same as Profitability/Sidebar
   );
 
   return {
@@ -849,7 +850,7 @@ export function useEventTimeline(): {
 // SWR layer with dynamic SWR keys driven by user-controlled filter/search.
 // SWR's key-as-dependency contract removes the need for a manual
 // useEffect([filter, searchQuery]) refetch trigger.
-// Cadence: 60s (DASHBOARD_SWR_DEFAULTS) — SEO score editing is interactive
+// Cadence: 3 min (DASHBOARD_SWR_DEFAULTS) — SEO score editing is interactive
 // and the user expects fresh data after AI generation / bulk edit actions.
 // ============================================================================
 

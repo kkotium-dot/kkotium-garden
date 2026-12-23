@@ -7,6 +7,7 @@ import useSWR from 'swr';
 import { Truck, RotateCcw, PackageX, Wrench, BadgePercent } from 'lucide-react';
 import strings from './TodayQueue.strings.ko.json';
 import { useDashboardStats } from '@/lib/hooks/useDashboardData';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 // Control-tower matrix counts — reuses the exact SWR key the matrix widget
 // already mounts on this page, so this is a cache read (no extra request).
@@ -41,7 +42,7 @@ export function useTodayQueue(): { allItems: QueueItem[]; items: QueueItem[]; to
   const { data: matrix } = useSWR<MatrixCountsResponse>(
     '/api/products/asset-jobs-matrix',
     matrixFetcher,
-    { refreshInterval: 60_000, revalidateOnFocus: true, dedupingInterval: 10_000, keepPreviousData: true },
+    { refreshInterval: POLL_INTERVAL_MS, revalidateOnFocus: true, dedupingInterval: 10_000, keepPreviousData: true },
   );
   const { data: priceReview } = useSWR<PriceReviewSummary>(
     '/api/products/price-review?summary=1',

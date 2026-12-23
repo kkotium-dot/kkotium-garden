@@ -13,6 +13,7 @@ import useSWR from 'swr';
 import { Activity, Ban, RotateCcw, Undo2, Loader2, CheckCircle2, XCircle, Clock, Hand } from 'lucide-react';
 import { useState } from 'react';
 import strings from '@/lib/i18n/studio-strings.ko.json';
+import { POLL_INTERVAL_MS } from '@/lib/polling';
 
 interface Job {
   id: string;
@@ -55,7 +56,7 @@ export default function JobLifecyclePanel({ productId }: { productId: string }) 
   const { data, mutate } = useSWR<{ success: boolean; jobs?: Job[] }>(
     productId ? `/api/products/${productId}/jobs` : null,
     fetcher,
-    { refreshInterval: 8000 },
+    { refreshInterval: POLL_INTERVAL_MS, revalidateOnFocus: true },
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
