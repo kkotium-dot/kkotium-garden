@@ -265,8 +265,8 @@ export async function POST(req: Request) {
     // Restock notification (back in stock)
     if (nowInStock.length > 0) {
       await sendDiscord('STOCK_ALERT', '', [{
-        title: ':white_check_mark: 재입고 감지',
-        description: `${nowInStock.map(r => `**${r.productName}**`).join(', ')} 재입고됐어요!`,
+        title: ':white_check_mark: 공급사 재고 다시 확인',
+        description: `${nowInStock.map(r => `**${r.productName}**`).join(', ')} 공급사 재고가 다시 잡혔어요.`,
         color: 0x16a34a,
         timestamp: new Date().toISOString(),
       }]);
