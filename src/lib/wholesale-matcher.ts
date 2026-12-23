@@ -5,6 +5,7 @@
 // Used by sourcing-recommender.ts to enrich opportunities with real wholesale products
 
 import { prisma } from '@/lib/prisma';
+import { parseShipFee } from '@/lib/sources/parse-ship-fee';
 import {
   CATEGORY_MISMATCH_DICT,
   WHITELIST_MODIFIERS,
@@ -21,7 +22,7 @@ export interface WholesaleProduct {
   supplyPrice: number;
   minOrderQty: number;
   inventory: number;
-  shipFee: number;
+  shipFee: number | null;
   imageUrl: string;
   sellerName: string;
   url: string;
@@ -249,7 +250,7 @@ async function searchDomeggookMarket(
       // 마진(%)은 지어내지 않는다 — 이 함수는 실측 공급가만 반환하고, 판매가
       // 추정·마진 계산은 하지 않는다.
 
-      const shipFee = item.deli?.who === 'S' ? 0 : parseInt(String(item.deli?.fee), 10) || 3000;
+      const shipFee = parseShipFee(item.deli);
       const productNo = String(item.no ?? '');
       const sellerName = String(item.nick ?? item.id ?? '');
 

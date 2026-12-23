@@ -134,7 +134,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         seller_nick = ${detail.sellerNick}, seller_id = ${detail.sellerId},
         seller_rank = ${Number(detail.sellerRank)},
         category_name = ${detail.categoryName}, category_code = ${detail.categoryCode},
-        inventory = ${Number(detail.inventory)}, ship_fee = ${Number(detail.shipFee)},
+        inventory = ${Number(detail.inventory)}, ship_fee = ${detail.shipFee},
         can_merge = ${Boolean(detail.canMerge)},
         crawled_at = now()
       WHERE id = (
@@ -159,7 +159,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           'success', 'single',
           ${detail.sellerNick}, ${detail.sellerId}, ${Number(detail.sellerRank)},
           ${detail.categoryName}, ${detail.categoryCode},
-          ${Number(detail.inventory)}, ${Number(detail.shipFee)}, ${Boolean(detail.canMerge)},
+          ${Number(detail.inventory)}, ${detail.shipFee}, ${Boolean(detail.canMerge)},
           'SOURCED'
         )
       `.catch((e) => console.error('[crawl-log-insert]', e));

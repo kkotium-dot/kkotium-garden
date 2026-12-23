@@ -1353,7 +1353,7 @@ function NewProductPageInner() {
               sellerNick: data.crawlSellerNick ?? undefined,
               supplierName: sup.name,
               supplierId: sup.id,
-              shipFee,
+              shipFee: data.crawlShipFee ?? undefined,
               canMerge,
             });
           } else {

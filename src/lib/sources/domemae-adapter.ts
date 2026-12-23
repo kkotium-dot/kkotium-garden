@@ -21,6 +21,7 @@
 // ============================================================================
 
 import { prisma } from '@/lib/prisma';
+import { parseShipFee } from './parse-ship-fee';
 import {
   SourceAdapter,
   ItemDetail,
@@ -85,26 +86,6 @@ export function parseSupplyPrice(val: unknown): number {
     return isNaN(price) ? 0 : price;
   }
   return 0;
-}
-
-/**
- * Parse shipping fee from the deli object. Defaults to 3000 when unknown
- * to match the previous route.ts behavior.
- */
-export function parseShipFee(deli: Record<string, unknown> | undefined): number {
-  if (!deli) return 3000;
-  const supply = deli.supply as Record<string, unknown> | undefined;
-  const dome = deli.dome as Record<string, unknown> | undefined;
-  const src = supply ?? dome;
-  if (!src) return 3000;
-  if (src.type === '\uBB34\uB8CC\uBC30\uC1A1') return 0; // 무료배송
-  const fee = src.fee;
-  if (typeof fee === 'number') return fee;
-  if (typeof fee === 'string') {
-    const n = parseInt(fee, 10);
-    return isNaN(n) ? 3000 : n;
-  }
-  return 3000;
 }
 
 /**
