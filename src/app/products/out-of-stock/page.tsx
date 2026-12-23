@@ -13,7 +13,7 @@
 //
 // ── 화면 정의 ──────────────────────────────────────────────────────────────
 // "앱이 판단한 할 일"이 모이는 단일 지점. 처분 권고별로 그룹핑하고, 그룹 안에서
-// 선택 → 일괄 반영한다. 권고가 없는 품절 상품은 마지막 "재입고 검토" 그룹으로
+// 선택 → 일괄 반영한다. 권고가 없는 품절 상품은 마지막 "품절 처리한 상품" 그룹으로
 // 내려 꿀통지수 기준 우선순위만 보여준다(기존 가치 보존 — 아무것도 잃지 않는다).
 //
 // ── 안전 ───────────────────────────────────────────────────────────────────
@@ -108,7 +108,7 @@ const GROUPS: Array<{
   },
   {
     action: 'MARK_OUT_OF_STOCK',
-    title: '품절 처리 필요',
+    title: '품절 상품 · 판매중지 또는 대체상품 지정 필요',
     why: '공급사 재고가 없는데 스토어는 아직 판매 중이에요. 주문이 들어오면 취소해야 하고, 취소가 쌓이면 스토어 등급이 깎입니다.',
     tone: { fg: '#991b1b', bg: '#fef2f2', bd: '#fecaca' },
     icon: PackageX,
@@ -116,7 +116,7 @@ const GROUPS: Array<{
   },
   {
     action: 'SUSPEND',
-    title: '판매중지 권장',
+    title: '장기 품절 · 판매중지 또는 대체상품 지정 필요',
     why: `${LONG_OUT_OF_STOCK_DAYS}일 넘게 품절이에요. 이대로 두면 노출이 점점 낮아져 순위가 깎입니다. 판매중지는 검색에서만 내려가고 URL·리뷰는 보존돼요.`,
     tone: { fg: '#9a3412', bg: '#fff7ed', bd: '#fed7aa' },
     icon: PauseCircle,
@@ -141,8 +141,8 @@ const GROUPS: Array<{
   },
   {
     action: 'RESTOCK',
-    title: '공급사 재고 복구 대기',
-    why: '아직 처분할 단계는 아니에요. 공급사 재고가 돌아오면 바로 다시 팔 수 있어요. 꿀통지수가 높을수록 먼저 확인하세요.',
+    title: '품절 처리한 상품',
+    why: '앱에서 품절 상태인 상품이에요. 대체상품을 지정하거나 판매중지를 검토하세요. 꿀통지수가 높을수록 먼저 확인하세요.',
     tone: { fg: '#b45309', bg: '#fffbeb', bd: '#fde68a' },
     icon: Package,
     bulk: null,
@@ -258,7 +258,7 @@ export default function DispositionQueuePage() {
         map.get('OPTION_PARTIAL')?.push(p);
       } else if (
         p.status === 'OUT_OF_STOCK' &&
-        // 작업2(#295 실배선) — 재입고 검토도 작업 큐(발행 전용, T-19)다. action이
+        // 작업2(#295 실배선) — 품절 처리한 상품 그룹도 작업 큐(발행 전용, T-19)다. action이
         // 이미 !naverProductId면 NONE을 돌려주지만(disposition.ts:129) 그 경우
         // status만 보고 여기서 다시 주워담으면 미발행 상품이 새어 들어온다.
         isQueueEligible(deriveLifecycleState({ naverProductId: p.naverProductId, status: p.status }))
@@ -266,7 +266,7 @@ export default function DispositionQueuePage() {
         map.get('RESTOCK')?.push(p);
       }
     }
-    // 재입고 검토는 꿀통 높은 순 = 재입고 우선순위
+    // 품절 처리한 상품은 꿀통 높은 순 = 대체상품 확인 우선순위
     map.get('RESTOCK')?.sort((a, b) => (b.honeyScore?.total ?? 0) - (a.honeyScore?.total ?? 0));
     return map;
   }, [searched]);
@@ -377,7 +377,7 @@ export default function DispositionQueuePage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatCard label="처분 대기" value={totalPending} sub="건" color="text-orange-600" />
           <StatCard label="대체상품 찾기" value={criticalCount} sub="공급사 품절" color="text-fuchsia-700" />
-          <StatCard label="재고 복구 대기" value={restockCount} sub="건" color="text-amber-600" />
+          <StatCard label="품절 처리한 상품" value={restockCount} sub="건" color="text-amber-600" />
           <StatCard label="선택" value={selected.size} sub="건" color="text-gray-700" />
         </div>
 

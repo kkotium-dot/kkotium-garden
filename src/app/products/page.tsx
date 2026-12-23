@@ -167,7 +167,7 @@ const TAB_CONFIG: Record<TabKey, {
 // 웹앱 진입 순간 사라지지 않게 한다. 여기 없는 from 값은 조용히 배너를 생략.
 // C2: Lucide icons instead of emoji (no emoji in JSX).
 const HIGHLIGHT_FROM_BANNER: Record<string, { icon: typeof AlertTriangle; text: string }> = {
-  stock:   { icon: PackageX,      text: '품절 알림에서 왔어요 — 공급사 재고가 복구됐는지와 대체상품을 확인해보세요' },
+  stock:   { icon: PackageX,      text: '품절 알림에서 왔어요 — 대체상품 지정이나 판매중지를 확인해보세요' },
   price:   { icon: TrendingDown,  text: '가격 변동 알림에서 왔어요 — 마진 변화를 확인해보세요' },
   publish: { icon: CheckCircle2,  text: '발행 준비 완료 알림에서 왔어요' },
   margin:  { icon: AlertTriangle, text: '마진 경고 알림에서 왔어요 — 순마진이 낮아졌어요' },
@@ -1050,7 +1050,7 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
   const recommendReason = (() => {
     if (dispositionVerdict.action === 'SUSPEND') return '2주 넘게 품절이에유. 순위 깎이기 전에 잠깐 내려두어유 — 리뷰는 안 사라져유.';
     if (dispositionVerdict.action === 'RESOURCE') return '공급처가 사라졌지만 팔린 적 있는 꽃이에유. 지우지 말고 판매중지 후 다른 공급처를 찾아주어유.';
-    if (dispositionVerdict.action === 'MARK_OUT_OF_STOCK') return '지금 주문 들어오면 취소해야 해유. 품절로 바꿔두어유 — 공급사 재고가 복구되면 바로 살아나유.';
+    if (dispositionVerdict.action === 'MARK_OUT_OF_STOCK') return '지금 주문 들어오면 취소해야 해유. 대체상품을 정하거나, 판매 이력이 없으면 판매중지해도 안전해유.';
     return null;
   })();
   const appDriftCount = (() => {
