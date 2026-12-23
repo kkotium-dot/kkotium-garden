@@ -374,3 +374,8 @@
 - ALERT: "네 개선 권장안으로 진행합니다." (새 cron 없이 알림 문장 + 못 읽음 알림)
 - PR #62: "네" (e877b5f 병합 승인, 병합 22d7a1a)
 - Code B 메시지: "전달해서 진행중입니다."
+
+## 2026-12-24 05:02-05:11 (verbatim)
+- 05:02: "이걸 회신 코드에 이어서 진행하면 된다는건가요?" (answer: the git-email message needs no sending; Mac repo already changed)
+- 05:07: "위의 사항 전부 권고사항대로 진행합니다." -> PR #63 (0328b76) merge OK; STORE = do not suspend in the store for now (alerts first); 43454814 + 0-won published products = "원가 미확인" display, no value filling.
+- 05:11: "1. PR #64(7478d5e) 병합 ... 네" / "2. 원가 미확인 지시서 ... 네" / "3. R4-390(Code A) ... 권장안으로 진행할게요" -> R4-390 = keep the 18px right inset on the 390 receipt.

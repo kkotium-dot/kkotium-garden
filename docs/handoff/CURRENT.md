@@ -112,3 +112,9 @@
 ## 2026-12-24 05:20 Desktop 상태
 - PR #62 병합(22d7a1a, 문서). ALERT 지시서 작성: `docs/handoff/CODE_HANDOFF_2026-12-24_ALERT.md`(결제+공급없음 알림, 못 읽음 알림, 새 cron 없음).
 - 맥 저장소 git 작성자 이메일을 대표님 noreply로 변경(29개 작업 폴더). 새 Code 커밋 작성자 확인 후 비공개 전환.
+
+## 2026-12-24 05:15 Desktop
+- Merged: PR #63 (6513b33, supply-cut label "판매중지·대체상품 대기", margin-recalc flag), PR #64 (26ae7ac, paid-order-on-supply-gone alert + order-sync unreadable alert, no new cron). Both production deploys success.
+- Verify: 10:00 and 20:00 KST natural order-sync runs -> cron_invocation_log + STOCK_ALERT channel. 54078486 is already PAID, so no alert is expected for it.
+- Decided: STORE suspension not done (needs explicit GO); R4-390 keep 18px inset; "원가 미확인" display handed to Code B (no DB writes).
+- Open: ORDER_OPTION_ALERT_ENABLED stays off. Email unification verified (new commits carry the noreply author); private switch is the user's call.
