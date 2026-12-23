@@ -107,3 +107,8 @@
 - 열린 PR: #62(문서 2개, 병합 승인 대기). Code B 결과: 212건 높음 14·중간 7·없음 191.
 - 비공개 전환: Vercel↔GitHub 연결 확인, noreply 수령. 남음: Code A·B·Cowork 이메일 통일 → 대표님 전환.
 - 결정 대기: ALERT(A/B/C), #62 병합.
+
+
+## 2026-12-24 05:20 Desktop 상태
+- PR #62 병합(22d7a1a, 문서). ALERT 지시서 작성: `docs/handoff/CODE_HANDOFF_2026-12-24_ALERT.md`(결제+공급없음 알림, 못 읽음 알림, 새 cron 없음).
+- 맥 저장소 git 작성자 이메일을 대표님 noreply로 변경(29개 작업 폴더). 새 Code 커밋 작성자 확인 후 비공개 전환.
