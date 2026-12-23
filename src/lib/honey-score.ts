@@ -5,6 +5,8 @@
 // A-6: keyword search volume based competition weight
 // Sprint 7 P1-B: name-rule warnings surfaced via honey-name-rules.ts
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+import { hasCost } from '@/lib/products/product-margin';
 import { buildHoneyScoreWarnings } from '@/lib/honey-name-rules';
 import { NAVER_DEFAULT_FEE_RATE } from '@/lib/naver-fee-rates-2026';
 import { sellerShippingCost, netSalePrice, DEFAULT_MARGIN_RATES, type MarginShipping, type InstantDiscount } from '@/lib/products/product-margin';
@@ -58,6 +60,8 @@ export interface HoneyScoreResult {
   bonusScore: number;
   marginRate: number;
   netMarginRate: number;
+  /** false = supply price unknown: marginRate / netMarginRate are placeholders (0). */
+  costKnown: boolean;
   marginTier: 'S' | 'A' | 'B' | 'C' | 'D';
   marginTierLabel: string;
   strengths: string[];
@@ -361,13 +365,15 @@ export function calcHoneyScore(input: HoneyScoreInput): HoneyScoreResult {
     D: { color: 'text-red-700',    bg: 'bg-red-50'    },
   };
 
+  const costKnown = hasCost(input.supplierPrice);
   const marginTierObj = getMarginTier(netMarginRate);
   const kkottiData = KKOTTI_BY_GRADE[grade];
 
   const strengths: string[] = [];
   const warnings: string[] = [];
 
-  if (netMarginRate >= 40)      strengths.push(`순마진 ${netMarginRate.toFixed(1)}% — 우수한 수익성`);
+  if (!costKnown)               warnings.push(costUnknown.warning);
+  else if (netMarginRate >= 40) strengths.push(`순마진 ${netMarginRate.toFixed(1)}% — 우수한 수익성`);
   else if (netMarginRate >= 30) strengths.push(`순마진 ${netMarginRate.toFixed(1)}% — 양호한 수익성`);
   else if (netMarginRate < 20)  warnings.push(`순마진 ${netMarginRate.toFixed(1)}% — 수익성 위험 (공급가 재협상 필요)`);
   else                          warnings.push(`순마진 ${netMarginRate.toFixed(1)}% — 수익성 개선 필요`);
@@ -435,6 +441,7 @@ export function calcHoneyScore(input: HoneyScoreInput): HoneyScoreResult {
     bonusScore:       Math.round(rawBonusScore),
     marginRate:       Math.round(marginRate * 10) / 10,
     netMarginRate:    Math.round(netMarginRate * 10) / 10,
+    costKnown,
     marginTier:       marginTierObj.grade,
     marginTierLabel:  marginTierObj.label,
     strengths,

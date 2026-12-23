@@ -1,4 +1,6 @@
 // src/app/api/products/export/naver/route.ts
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+import { hasCost } from '@/lib/products/product-margin';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
@@ -33,7 +35,7 @@ export async function GET(request: NextRequest) {
       `"${p.category || '꽃'}"`,
       '"꽃틔움"',
       p.supplierPrice,
-      `${p.margin.toFixed(2)}%`,
+      hasCost(p.supplierPrice) ? `${p.margin.toFixed(2)}%` : costUnknown.label,
       `"${Array.isArray(p.keywords) ? (p.keywords as string[]).join(',') : ''}"`,
     ]);
 

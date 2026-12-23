@@ -2,6 +2,8 @@
 // /products — Garden Warehouse v6
 // P2-1: supplier grouping, shipping badge, margin warning, bulk float menu, upload readiness filter
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+import { hasCost } from '@/lib/products/product-margin';
 import { productMarginInputs } from '@/lib/products/product-margin';
 import { Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -478,10 +480,10 @@ function MarginCell({ hs, source, supplierPrice }: {
   // 전액이 이익인 것처럼 왜곡된 값(사실상 100%)을 보고하게 된다. 조용히 틀린
   // 숫자를 보여주는 대신 "아직 모른다"고 정직하게 표시한다(#325 정직한 미달성
   // 표시 원칙과 동일 사상).
-  if (source === 'IMPORTED' && (supplierPrice ?? 0) === 0) {
+  if (!hs.costKnown) {
     return (
-      <div className="text-right text-xs font-medium" style={{ color: '#B08968' }} title="공급가 미입력 — 마진 계산 불가">
-        공급가 미입력
+      <div className="text-right text-xs font-medium" style={{ color: '#B08968' }} title={costUnknown.tooltip}>
+        {costUnknown.label}
       </div>
     );
   }
@@ -1192,7 +1194,7 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
                   supplierPrice=0으로 저장된다 — 마진율·순마진율을 그대로 계산해
                   보여주면 왜곡된 값(사실상 100%)이 나온다. 조용히 틀린 숫자를
                   보여주는 대신 공급가 입력 전까지는 정직하게 "계산 불가"로 표시. */}
-              {product.source === 'IMPORTED' && product.supplierPrice === 0 ? (
+              {!hasCost(product.supplierPrice) ? (
                 <>
                   {/* MULTI_PLATFORM_SUPPLIER_CODE_2026-09-09 — 이 드로어(꽃밭
                       돌보기)엔 편집 UI가 없어 별도 편집 페이지로 가야만 공급가를
@@ -1212,7 +1214,7 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
                     <span className="font-semibold text-gray-800">{product.salePrice.toLocaleString()}원</span>
                   </div>
                   <p className="text-xs rounded-lg px-2 py-1.5" style={{ background: '#FFF7ED', color: '#B08968' }}>
-                    공급가 미입력 — 마진 계산 불가 (네이버 가져오기는 원가 정보가 없어요). 공급처에서 확인한 도매가를 입력하면 바로 계산돼요.
+                    {costUnknown.label} — {costUnknown.tooltip}
                   </p>
                 </>
               ) : (
@@ -2908,7 +2910,7 @@ function ProductsPageInner() {
   })();
 
   const renderRow = (p: ScoredProduct, idx: number, isLast: boolean) => {
-    const dangerMargin = p._hs.netMarginRate < 5;
+    const dangerMargin = p._hs.costKnown && p._hs.netMarginRate < 5;
     const isHighlighted = p.id === highlightProductId;
     return (
       <div key={p.id} id={`product-row-${p.id}`}>
@@ -3089,7 +3091,7 @@ function ProductsPageInner() {
         const expanded         = expandedGroups.has(key);
         const groupSelected    = items.every(p => selected.has(p.id));
         const hasTemplateIssue = items.some(p => !p.shippingTemplateId);
-        const hasDangerMargin  = items.some(p => p._hs.netMarginRate < 5);
+        const hasDangerMargin  = items.some(p => p._hs.costKnown && p._hs.netMarginRate < 5);
         return (
           <div key={key} style={{ borderBottom: '1.5px solid #F8DCE5' }}>
             <div className="flex items-center gap-3 px-4 py-3 hover:bg-pink-50 transition-colors" style={{ background: '#FFF8FA' }}>
@@ -3609,16 +3611,16 @@ function ProductsPageInner() {
                       <span style={{ fontSize: 14, fontWeight: 800, color: '#1A1A1A' }}>
                         {Number(p.salePrice ?? 0).toLocaleString()}원
                       </span>
-                      {p.source === 'IMPORTED' && p.supplierPrice === 0 ? (
+                      {!hasCost(p.supplierPrice) ? (
                         <span
                           style={{
                             fontSize: 11, fontWeight: 700,
                             padding: '2px 8px', borderRadius: 99,
                             background: '#FFF7ED', color: '#B08968', border: '1px solid #FDE9D0',
                           }}
-                          title="공급가 미입력 — 마진 계산 불가"
+                          title={costUnknown.tooltip}
                         >
-                          공급가 미입력
+                          {costUnknown.label}
                         </span>
                       ) : typeof honey?.netMarginRate === 'number' && (
                         <span

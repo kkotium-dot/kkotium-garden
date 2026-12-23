@@ -1,5 +1,7 @@
 'use client';
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+import { hasCost } from '@/lib/products/product-margin';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Package } from 'lucide-react';
@@ -79,7 +81,7 @@ export default function ProductCard({ product }: ProductCardProps) {
                   product.margin,
                 )}`}
               >
-                {formatPercent(product.margin)}
+                {hasCost(product.supplierPrice) ? formatPercent(product.margin) : costUnknown.label}
               </span>
             </div>
           </div>

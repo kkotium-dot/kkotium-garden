@@ -16,6 +16,7 @@
 // - All user-facing Korean strings live in `discord-strings.ko.json`.
 // - This file contains NO Korean literals or escape sequences — only English identifiers.
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 import { GRADE_EMOJI } from '@/lib/discord';
 import type { DiscordChannel } from '@/lib/discord';
 import STRINGS from './discord-strings.ko.json';
@@ -429,7 +430,7 @@ export interface StockAlertProduct {
   salePrice: number;
   honeyScore: number;
   honeyGrade: string;
-  netMarginRate: number;
+  netMarginRate: number | null;
   daysOos?: number;
   alternatives?: { alt_product_name: string; platform_code: string; platform_url?: string }[];
   // B15 (2026-09-09) — "2차 방어선" 감지: 등록된 대체상품 전원의 자체 재고까지
@@ -452,7 +453,7 @@ export function buildStockAlertEmbed(params: StockAlertEmbedParams): DiscordEmbe
 
   const situationLines = list.map((p, i) => {
     const oosLabel = p.daysOos ? ` (${fmt(S.oosLabel, { days: p.daysOos })})` : '';
-    return `${i + 1}. **${p.name}**${oosLabel}\n   ${GRADE_EMOJI[p.honeyGrade] ?? ''}${C.honeyScore} ${p.honeyScore}${C.ptSuffix} | ${C.salePrice} ${won(p.salePrice)}${C.wonSuffix} | ${C.netMargin} ${p.netMarginRate.toFixed(1)}%`;
+    return `${i + 1}. **${p.name}**${oosLabel}\n   ${GRADE_EMOJI[p.honeyGrade] ?? ''}${C.honeyScore} ${p.honeyScore}${C.ptSuffix} | ${C.salePrice} ${won(p.salePrice)}${C.wonSuffix} | ${p.netMarginRate === null ? costUnknown.label : `${C.netMargin} ${p.netMarginRate.toFixed(1)}%`}`;
   });
   let situation = situationLines.length > 0
     ? situationLines.join('\n\n')

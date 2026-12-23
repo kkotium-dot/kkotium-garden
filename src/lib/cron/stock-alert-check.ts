@@ -128,7 +128,7 @@ export async function runStockOutAlertCheck(products: OosProductRow[]): Promise<
       salePrice:     p.salePrice,
       honeyScore:    score.total,
       honeyGrade:    score.grade,
-      netMarginRate: score.netMarginRate,
+      netMarginRate: score.costKnown ? score.netMarginRate : null,
       daysOos:       daysOosById.get(p.id) ?? undefined,
       alternatives,
       allAlternativesOos,

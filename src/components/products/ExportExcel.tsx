@@ -1,5 +1,7 @@
 'use client';
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+import { hasCost } from '@/lib/products/product-margin';
 import { useState } from 'react';
 
 interface Product {
@@ -55,7 +57,7 @@ export default function ExportExcel({ products, selectedIds }: ExportExcelProps)
         p.category || '',
         p.supplierPrice || 0,
         p.salePrice || 0,
-        p.margin?.toFixed(1) || 0,
+        hasCost(p.supplierPrice) ? (p.margin?.toFixed(1) || 0) : costUnknown.label,
         p.shippingFee || 0,
         p.status === 'published' ? '판매중' : p.status === 'draft' ? '초안' : '준비중',
         new Date(p.createdAt).toLocaleDateString('ko-KR'),

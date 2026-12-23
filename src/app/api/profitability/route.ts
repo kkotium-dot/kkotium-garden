@@ -21,8 +21,11 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const grade = await getSellerGrade();
+    // Cost unknown (supply price 0) would read as almost pure profit: leave
+    // those out of every figure and report how many there are.
+    const unknownCostCount = await prisma.product.count({ where: { status: { in: ['ACTIVE', 'DRAFT'] }, supplierPrice: { lte: 0 } } });
     const products = await prisma.product.findMany({
-      where: { status: { in: ['ACTIVE', 'DRAFT'] } },
+      where: { status: { in: ['ACTIVE', 'DRAFT'] }, supplierPrice: { gt: 0 } },
       select: {
         id: true,
         name: true,
@@ -124,6 +127,7 @@ export async function GET() {
       data: {
         summary: {
           totalProducts,
+          unknownCostCount,
           activeCount: activeProducts.length,
           avgMarginNormal,
           avgMarginMarketing,

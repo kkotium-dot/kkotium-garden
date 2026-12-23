@@ -131,7 +131,7 @@ export async function loadTuningScores(
           tags: Array.isArray(p.tags) ? (p.tags as string[]) : [],
           hasMainImage: !!p.mainImage,
         }).netMarginRate
-      : 0;
+      : null;
     const nameSeoScore = diagnoseProductName(p.name ?? '').score;
     const d1 = d1Of(p.category);
     const imageCount = (p.mainImage ? 1 : 0) + (Array.isArray(p.images) ? p.images.length : 0);

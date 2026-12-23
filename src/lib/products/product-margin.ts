@@ -297,6 +297,14 @@ export function shippingScenarioMargins(
   return { alone, freeOver: full, mixed: { ...full, shipping: { ...full.shipping, thresholdMet: false } } };
 }
 
+/**
+ * The one test for 'is the cost known'. A supply price of 0 means unknown
+ * (imported listings), never free: no margin is shown or judged for it.
+ */
+export function hasCost(supplierPrice: number | null | undefined): boolean {
+  return n0(supplierPrice) > 0;
+}
+
 /** Stored Product.margin (%), rounded. 0 when either price is missing. */
 export function storedMarginPct(
   supplierPrice: number | null | undefined,
@@ -305,7 +313,7 @@ export function storedMarginPct(
   rates: MarginRates = DEFAULT_MARGIN_RATES,
   discount?: InstantDiscount,
 ): number {
-  if (n0(supplierPrice) <= 0 || netSalePrice(salePrice, discount) <= 0) return 0;
+  if (!hasCost(supplierPrice) || netSalePrice(salePrice, discount) <= 0) return 0;
   return Math.round(productMargin(supplierPrice, salePrice, shipping, rates, discount).margin);
 }
 

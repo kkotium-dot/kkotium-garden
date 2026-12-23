@@ -12,6 +12,7 @@
 //     from the product's supplierPrice.
 // ============================================================================
 
+import { hasCost } from '@/lib/products/product-margin';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { updateProductPrice, updateProductStock } from '@/lib/naver/api-client';
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     // Margin guidance for a price push (warning only — never blocks).
     let margin: { supplierPrice: number | null; marginPct: number | null; reverseMargin: boolean; lowMargin: boolean } | undefined;
     if (field === 'price') {
-      const sp = typeof product.supplierPrice === 'number' ? product.supplierPrice : null;
+      const sp = hasCost(product.supplierPrice) ? product.supplierPrice : null;
       const marginPct = sp != null && value > 0 ? Math.round(((value - sp) / value) * 100) : null;
       margin = {
         supplierPrice: sp,

@@ -59,3 +59,11 @@ const pctDisc = reviewProduct({ id: 'i', ...base, salePrice: 20000, supplierPric
 const fp = productMargin(12000, pctDisc.fitPrice, shippingObj, undefined, { unit: 'PERCENT', value: 20 });
 assert.ok(fp.margin >= 30 && fp.profit >= 1500);
 console.log('price-review MARGIN-FIX-2: ok');
+
+// COST-UNKNOWN: a supply price of 0 is never reviewed or shown as a margin.
+import { hasCost } from './product-margin';
+import { calcHoneyScore } from '../honey-score';
+if (reviewProduct({ id: 'z', name: 'z', salePrice: 10000, supplierPrice: 0 }) !== null) throw new Error('cost 0 reviewed');
+const z = calcHoneyScore({ salePrice: 10000, supplierPrice: 0 });
+if (hasCost(0) || z.costKnown || z.netMarginRate !== 0 || z.warnings.some((w) => w.startsWith('순마진'))) throw new Error('cost 0 margin');
+console.log('price-review cost-unknown: ok');

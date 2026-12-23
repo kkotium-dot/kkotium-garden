@@ -42,7 +42,9 @@ const EXCLUDED_STATUSES = ['DELETED', 'DISCONTINUED'];
 export async function loadPriceReview(): Promise<{
   settings: PriceReviewSettings;
   items: PriceReviewItem[];
-  counts: ReturnType<typeof countPriceReview>;
+  counts: ReturnType<typeof countPriceReview> & { unknownCost: number };
+  /** Published listings left out because the supply price is unknown. */
+  unknownCost: Array<{ id: string; name: string; mainImage: string | null; salePrice: number }>;
 }> {
   const [settings, rates] = await Promise.all([getPriceReviewSettings(), getStoredMarginRates()]);
   const products = await prisma.product.findMany({
@@ -89,5 +91,10 @@ export async function loadPriceReview(): Promise<{
     supplyUp: supplyUp.get(p.id) ?? null,
   }));
   const items = buildPriceReview(inputs, settings, rates);
-  return { settings, items, counts: countPriceReview(items) };
+  const unknownCost = await prisma.product.findMany({
+    where: { naverProductId: { not: null }, status: { notIn: EXCLUDED_STATUSES }, supplierPrice: { lte: 0 } },
+    select: { id: true, name: true, mainImage: true, salePrice: true },
+    orderBy: { name: 'asc' },
+  });
+  return { settings, items, counts: { ...countPriceReview(items), unknownCost: unknownCost.length }, unknownCost };
 }

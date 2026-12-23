@@ -31,8 +31,8 @@ export interface TuningScoreInput {
   daysSinceLastSale?: number | null;
 
   // ── 마진위기 ──
-  /** Net margin rate (%), from calcHoneyScore. */
-  netMarginRate: number;
+  /** Net margin rate (%), from calcHoneyScore. null = cost unknown: not judged. */
+  netMarginRate: number | null;
 
   // ── 성장여력 ──
   /** diagnoseProductName(name).score, 0-100. */
@@ -111,7 +111,8 @@ export function computeTuningScore(input: TuningScoreInput): TuningScoreResult {
   // ── 2) 마진위기 (0~30) ──
   let margin = 0;
   const m = input.netMarginRate;
-  if (m < 0) { margin = 30; reasons.push({ text: '역마진 — 팔수록 손해', weight: 30 }); }
+  if (m === null) { /* cost unknown */ }
+  else if (m < 0) { margin = 30; reasons.push({ text: '역마진 — 팔수록 손해', weight: 30 }); }
   else if (m < 5) { margin = 24; reasons.push({ text: `순마진 ${m.toFixed(1)}% — 마진 위기`, weight: 24 }); }
   else if (m < 10) { margin = 14; reasons.push({ text: `순마진 ${m.toFixed(1)}% — 마진 낮음`, weight: 14 }); }
   else if (m < 15) { margin = 6; reasons.push({ text: `순마진 ${m.toFixed(1)}% — 다소 낮음`, weight: 6 }); }
