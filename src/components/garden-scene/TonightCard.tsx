@@ -2,9 +2,9 @@
 // P4.7 #4 Tonight's Garden (board v6): the day-close card at the top of the
 // dashboard, shown on the night theme only. Date and time line, yarn
 // lettering, then the same receipt grammar as Today's Garden: pink title
-// strip, four cells (SALES, ORDERS, SHIPPED, DECIDE), a TODAY list (orders
-// today, sales against the same weekday last week, products saved today,
-// orders waiting to be handled) and three TOMORROW check lines, tonight's line signed
+// strip, four cells (SALES, ORDERS, SHIPPED, DECIDE), a TODAY list (sales
+// against the same weekday last week, products saved today, orders waiting to
+// be handled) and three TOMORROW check lines, tonight's line signed
 // 'xo kkotti'. One button: close the day (folds the
 // card until the next KST day, saved on this device only).
 // Values come from summary.todayClose (data lane). Nothing that reads the
@@ -58,7 +58,6 @@ function todayRows(c: Close, toShip: number | undefined): ReceiptRow[] {
   }
   const vsLabel = c.salesSameWeekdayLastWeek === 0 ? fill(S.vsNone, 'day', day) : fill(S.vsLabel, 'day', day);
   return [
-    { key: 'orders', label: S.ordersToday, value: c.ordersToday == null ? '—' : `${num(c.ordersToday)}${S.unitCase}` },
     { key: 'vs', label: vsLabel, value: vs, hot: up === false },
     { key: 'rescued', label: S.rescuedLabel, value: c.rescuedToday == null ? '—' : `${c.rescuedToday}${S.unitCount}`, hot: (c.rescuedToday ?? 0) > 0 },
     { key: 'ship', label: S.toShipLabel, value: toShip == null ? '—' : `${num(toShip)}${S.unitCase}`, href: '/orders', hot: (toShip ?? 0) > 0 },

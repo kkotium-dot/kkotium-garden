@@ -36,7 +36,6 @@
     "토요일"
   ],
   "today": "TODAY",
-  "ordersToday": "오늘의 주문",
   "vsLabel": "지난주 {day} 대비",
   "vsNone": "지난주 {day} 매출 없음",
   "rescuedLabel": "오늘 살린 상품",
