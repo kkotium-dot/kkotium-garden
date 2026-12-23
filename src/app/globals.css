@@ -1294,12 +1294,12 @@ main > .gd-cut.gd-title__cut, .gd-cut.gd-title__cut { height: 0; margin: 0; back
   mask: linear-gradient(#000 0 0) content-box, radial-gradient(circle at 50% 50%, transparent 4.4px, #000 4.9px) 7px 7px / 14px 14px round;
 }
 .gd-rc__in { background: #fff; border: 1px solid var(--gd-ink); }
-.gd-rc__title { background: var(--gd-pink-mid) url('/garden/d1/paper_a.webp') center / cover; padding: 12px 12px 10px; text-align: center; }
+.gd-rc__title { background: var(--gd-pink-mid) url('/garden/d1/paper_a.webp') center / cover; padding: 17px 12px 5px; text-align: center; }
 .gd-rc__h {
   margin: 0; font-family: var(--gd-font-script); font-weight: 400; font-size: 38px; line-height: 30px;
   color: var(--gd-ink);
 }
-.gd-rc__g { font-family: var(--gd-font-hand); font-weight: 400; font-size: 1.45em; line-height: 0; letter-spacing: 0; color: var(--gd-ink); margin: 0 .02em 0 .04em; vertical-align: -.08em; }
+.gd-rc__g { font-family: var(--gd-font-hand); font-weight: 400; font-size: 1.16em; line-height: 0; letter-spacing: 0; color: var(--gd-ink); margin: 0 .02em 0 .04em; vertical-align: -.09em; }
 .gd-rc__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; background: #fff; }
 .gd-rc__cell { padding: 10px 6px 11px; min-width: 0; text-align: center; }
 .gd-rc__cell + .gd-rc__cell { border-left: 1px solid rgba(32, 16, 16, .22); }
