@@ -2,6 +2,9 @@
 // Upload readiness — 11-point automatic checklist for Naver Smart Store upload
 // Used by: products/new (side panel), reactivation cards, products table, excel modal
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+import { hasCost } from '@/lib/products/product-margin';
+
 // ── Abuse word blacklist (Naver algorithm penalty triggers) ──────────────────
 export const ABUSE_WORDS = [
   '무료배송', '최저가', '특가', '할인', '세일', '긴급', '한정',
@@ -38,6 +41,8 @@ export interface ReadinessItem {
   label: string;        // short label shown in pill/badge
   message: string;      // failure message shown when not passing
   weight: number;       // weight out of 100 total
+  /** Supply price unknown: not passed, but not a low-margin warning either. */
+  costUnknown?: boolean;
 }
 
 // ── Input type ───────────────────────────────────────────────────────────────
@@ -180,7 +185,8 @@ export function calcUploadReadiness(input: ReadinessInput): ReadinessResult {
   const sf  = shippingFee   ?? 3000;
   const NAVER_FEE_RATE = 0.05733;
   let netMarginPassed = false;
-  if (sp > 0 && sup > 0) {
+  const costKnown = hasCost(sup);
+  if (sp > 0 && costKnown) {
     const naverFee   = sp * NAVER_FEE_RATE;
     const netProfit  = sp - sup - sf - naverFee;
     const netMargin  = netProfit / sp;
@@ -279,8 +285,9 @@ export function calcUploadReadiness(input: ReadinessInput): ReadinessResult {
     {
       id: 'net_margin',
       passed: netMarginPassed,
-      label: '순마진 30%+',
-      message: '순마진 30% 미만 — 광고비·반품비 발생 시 적자 위험',
+      label: costKnown ? '순마진 30%+' : costUnknown.label,
+      message: costKnown ? '순마진 30% 미만 — 광고비·반품비 발생 시 적자 위험' : costUnknown.warning,
+      costUnknown: !costKnown,
       weight: WEIGHTS.net_margin,
     },
   ];

@@ -174,9 +174,10 @@ function ProductRow({
                     gap: 3,
                     padding: '2px 6px',
                     borderRadius: 6,
-                    background: '#fff0ef',
-                    border: '1px solid #ffd6d3',
-                    color: '#b91c1c',
+                    // Cost unknown is not a failed margin: amber, not red.
+                    background: item.costUnknown ? '#fffbeb' : '#fff0ef',
+                    border: `1px solid ${item.costUnknown ? '#fde68a' : '#ffd6d3'}`,
+                    color: item.costUnknown ? '#b45309' : '#b91c1c',
                     fontSize: 10,
                     fontWeight: 700,
                     textDecoration: 'none',
@@ -185,7 +186,7 @@ function ProductRow({
                   title={item.message}
                 >
                   <ChipIcon size={9} />
-                  {meta.short}
+                  {item.costUnknown ? item.label : meta.short}
                 </Link>
               );
             })}
