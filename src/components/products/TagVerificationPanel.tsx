@@ -29,10 +29,10 @@ interface Props {
 }
 
 const TONE = {
-  verified: { bg: '#F0FDF4', border: '#BBF7D0', text: '#15803D', icon: CheckCircle2, iconColor: '#16A34A' },
-  weak:     { bg: '#FEFCE8', border: '#FEF08A', text: '#854D0E', icon: AlertTriangle, iconColor: '#CA8A04' },
-  missing:  { bg: '#FEF2F2', border: '#FCA5A5', text: '#991B1B', icon: XCircle, iconColor: '#DC2626' },
-  error:    { bg: '#F5F5F5', border: '#E5E5E5', text: '#737373', icon: AlertTriangle, iconColor: '#A3A3A3' },
+  verified: { bg: 'var(--gd-win-stripe)', border: 'var(--gd-ink)', text: 'var(--gd-ink)', icon: CheckCircle2, iconColor: 'var(--gd-ink)' },
+  weak:     { bg: 'var(--gd-blush)', border: 'var(--gd-red)', text: 'var(--gd-red)', icon: AlertTriangle, iconColor: 'var(--gd-red)' },
+  missing:  { bg: 'var(--gd-blush)', border: 'var(--gd-red)', text: 'var(--gd-red)', icon: XCircle, iconColor: 'var(--gd-red)' },
+  error:    { bg: 'var(--gd-win-stripe)', border: 'var(--gd-ink)', text: 'var(--gd-ink-62)', icon: AlertTriangle, iconColor: 'var(--gd-ink-62)' },
 } as const;
 
 export default function TagVerificationPanel({ tags, style }: Props) {
@@ -72,14 +72,14 @@ export default function TagVerificationPanel({ tags, style }: Props) {
       style={{
         marginTop: 8,
         padding: '10px 12px',
-        borderRadius: 10,
-        background: '#FAFAFA',
-        border: '1px solid #E5E5E5',
+        borderRadius: 0,
+        background: 'var(--gd-win-stripe)',
+        border: '1px solid var(--gd-ink)',
         ...style,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: '#525252' }}>
+        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: 'var(--gd-ink-62)' }}>
           태그 사전 등재 확인 ({validTags.length}개)
         </p>
         <button
@@ -89,10 +89,10 @@ export default function TagVerificationPanel({ tags, style }: Props) {
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
             padding: '4px 10px', borderRadius: 999,
-            background: busy ? '#E5E5E5' : '#FFFFFF',
-            border: '1px solid #D4D4D4',
+            background: busy ? 'var(--gd-win-stripe)' : '#FFFFFF',
+            border: '1px solid var(--gd-ink)',
             fontSize: 11, fontWeight: 700,
-            color: busy ? '#737373' : '#1A1A1A',
+            color: busy ? 'var(--gd-ink-62)' : 'var(--gd-ink)',
             cursor: busy ? 'not-allowed' : 'pointer',
           }}
         >
@@ -102,7 +102,7 @@ export default function TagVerificationPanel({ tags, style }: Props) {
       </div>
 
       {error && (
-        <p style={{ margin: '6px 0 0', fontSize: 11, color: '#991B1B' }}>
+        <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--gd-red)' }}>
           {error}
         </p>
       )}
@@ -128,10 +128,10 @@ function Summary({ result }: { result: TagVerification[] }) {
   const err      = result.filter((v) => v.status === 'error').length;
   return (
     <div style={{ display: 'flex', gap: 8, fontSize: 11 }}>
-      <span style={{ color: '#15803D', fontWeight: 700 }}>SEO 유효 {verified}</span>
-      <span style={{ color: '#854D0E', fontWeight: 700 }}>약함 {weak}</span>
-      <span style={{ color: '#991B1B', fontWeight: 700 }}>미등재 {missing}</span>
-      {err > 0 && <span style={{ color: '#737373' }}>오류 {err}</span>}
+      <span style={{ color: 'var(--gd-ink)', fontWeight: 700 }}>SEO 유효 {verified}</span>
+      <span style={{ color: 'var(--gd-red)', fontWeight: 700 }}>약함 {weak}</span>
+      <span style={{ color: 'var(--gd-red)', fontWeight: 700 }}>미등재 {missing}</span>
+      {err > 0 && <span style={{ color: 'var(--gd-ink-62)' }}>오류 {err}</span>}
     </div>
   );
 }
@@ -143,7 +143,7 @@ function TagRow({ verification }: { verification: TagVerification }) {
     <div
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
-        padding: '6px 10px', borderRadius: 8,
+        padding: '6px 10px', borderRadius: 0,
         background: tone.bg, border: `1px solid ${tone.border}`,
       }}
     >

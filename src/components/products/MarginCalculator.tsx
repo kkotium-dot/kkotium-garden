@@ -103,10 +103,10 @@ const DEFAULTS: LocalState = {
 };
 
 const MARGIN_LEVELS = [
-  { min: 50, labelKr: '우수', color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-200' },
-  { min: 30, labelKr: '양호', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
-  { min: 15, labelKr: '보통', color: 'text-yellow-700', bg: 'bg-yellow-50', border: 'border-yellow-200' },
-  { min: -Infinity, labelKr: '낮음', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
+  { min: 50, labelKr: '우수', color: 'text-[var(--gd-ink)]', bg: 'bg-white', border: 'border-[var(--gd-ink)]' },
+  { min: 30, labelKr: '양호', color: 'text-[var(--gd-ink)]', bg: 'bg-white', border: 'border-[var(--gd-ink)]' },
+  { min: 15, labelKr: '보통', color: 'text-[var(--gd-red)]', bg: 'bg-[var(--gd-blush)]', border: 'border-[var(--gd-red)]' },
+  { min: -Infinity, labelKr: '낮음', color: 'text-[var(--gd-red)]', bg: 'bg-[var(--gd-blush)]', border: 'border-[var(--gd-red)]' },
 ] as const;
 
 // ----------------------------------------------------------------
@@ -191,46 +191,46 @@ function MarginCategorySearch({
 
   return (
     <div className="relative" ref={containerRef}>
-      <label className="block text-xs font-medium text-gray-500 mb-1">
+      <label className="block text-xs font-medium text-[var(--gd-ink-62)] mb-1">
         카테고리 (수수료 자동 적용)
       </label>
       {value ? (
-        <div className="flex items-start gap-1.5 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="flex-1 text-xs text-blue-800 break-words leading-relaxed">{value}</p>
+        <div className="flex items-start gap-1.5 px-3 py-2 bg-white border border-[var(--gd-ink)] rounded-none">
+          <p className="flex-1 text-xs text-[var(--gd-ink)] break-words leading-relaxed">{value}</p>
           <button
             type="button"
             onClick={handleClear}
-            className="shrink-0 text-blue-400 hover:text-blue-600 text-xs mt-0.5"
+            className="shrink-0 text-[var(--gd-ink)] hover:text-[var(--gd-ink)] text-xs mt-0.5"
           >
             x
           </button>
         </div>
       ) : (
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--gd-ink-62)]" />
           <input
             type="text"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setIsOpen(true); }}
             onFocus={() => setIsOpen(true)}
             placeholder={loading ? '로딩 중...' : `${allCats.length.toLocaleString()}개 카테고리 검색`}
-            className="w-full pl-8 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
+            className="w-full pl-8 pr-3 py-1.5 text-sm border border-[var(--gd-ink)] rounded-none focus:ring-2 focus:ring-[var(--gd-red)] focus:border-transparent"
           />
           <ElevatedDropdown
             anchorRef={containerRef}
             open={isOpen && results.length > 0}
             onClose={() => setIsOpen(false)}
           >
-            <div className="bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+            <div className="bg-white border border-[var(--gd-ink)] rounded-none shadow-none max-h-48 overflow-y-auto">
               {results.map((cat) => (
                 <button
                   key={cat.code}
                   type="button"
                   onClick={() => handleSelect(cat)}
-                  className="w-full px-3 py-2 text-left hover:bg-pink-50 text-sm border-b border-gray-50 last:border-b-0"
+                  className="w-full px-3 py-2 text-left hover:bg-[var(--gd-blush)] text-sm border-b border-[var(--gd-win-rule)] last:border-b-0"
                 >
-                  <span className="text-gray-900">{cat.fullPath}</span>
-                  <span className="ml-2 text-xs text-gray-400">{cat.code}</span>
+                  <span className="text-[var(--gd-ink)]">{cat.fullPath}</span>
+                  <span className="ml-2 text-xs text-[var(--gd-ink-62)]">{cat.code}</span>
                 </button>
               ))}
             </div>
@@ -240,7 +240,7 @@ function MarginCategorySearch({
             open={isOpen && !!query && results.length === 0 && !loading}
             onClose={() => setIsOpen(false)}
           >
-            <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-sm text-gray-500 text-center">
+            <div className="bg-white border border-[var(--gd-ink)] rounded-none shadow-none p-3 text-sm text-[var(--gd-ink-62)] text-center">
               검색 결과가 없습니다
             </div>
           </ElevatedDropdown>
@@ -261,18 +261,18 @@ function NumField({
 }) {
   return (
     <div>
-      <label className="block text-xs font-medium text-gray-500 mb-0.5">{label}</label>
+      <label className="block text-xs font-medium text-[var(--gd-ink-62)] mb-0.5">{label}</label>
       <div className="relative">
         <NumberInput
           value={value}
           onChange={onChange}
           min={min ?? 0}
           disabled={disabled}
-          className={`w-full pr-8 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent disabled:bg-gray-100 disabled:text-gray-400
+          className={`w-full pr-8 text-sm border border-[var(--gd-ink)] rounded-none focus:ring-2 focus:ring-[var(--gd-red)] focus:border-transparent disabled:bg-[var(--gd-blush)] disabled:text-[var(--gd-ink-62)]
             ${small ? 'px-2 py-1' : 'px-3 py-2'}`}
           placeholder="0"
         />
-        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400">{suffix}</span>
+        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--gd-ink-62)]">{suffix}</span>
       </div>
     </div>
   );
@@ -620,10 +620,9 @@ export function MarginCalculator({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <Calculator className="w-4 h-4 text-pink-500" />
-          <h3 className="text-sm font-bold text-gray-800">실전 마진 계산기</h3>
+          <Calculator className="w-4 h-4 text-[var(--gd-red)]" />
           {isIndependent && (
-            <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded font-medium">
+            <span className="text-[10px] px-1.5 py-0.5 bg-[var(--gd-blush)] text-[var(--gd-red)] rounded-none font-medium">
               독립 모드
             </span>
           )}
@@ -633,7 +632,7 @@ export function MarginCalculator({
             type="button"
             onClick={handleRefresh}
             title="상품정보 동기화"
-            className="p-1.5 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-md transition-colors"
+            className="p-1.5 text-[var(--gd-ink-62)] hover:text-[var(--gd-ink)] hover:bg-white rounded-none transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
@@ -641,7 +640,7 @@ export function MarginCalculator({
             type="button"
             onClick={handleReset}
             title="초기화"
-            className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors"
+            className="p-1.5 text-[var(--gd-ink-62)] hover:text-[var(--gd-red)] hover:bg-[var(--gd-blush)] rounded-none transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -655,15 +654,15 @@ export function MarginCalculator({
       />
 
       {/* Fee rate badge — shows current applied rate */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-        <span className="text-xs text-gray-500">네이버 수수료 (2026):</span>
-        <span className="text-xs font-bold text-pink-600">
+      <div className="flex items-center gap-2 px-3 py-2 bg-[var(--gd-win-stripe)] border border-[var(--gd-ink)] rounded-none">
+        <span className="text-xs text-[var(--gd-ink-62)]">네이버 수수료 (2026):</span>
+        <span className="text-xs font-bold text-[var(--gd-red)]">
           {formatFeeRate(effectiveFeeRate)}
         </span>
         {selectedD1 && (
-          <span className="text-xs text-gray-400">({selectedD1})</span>
+          <span className="text-xs text-[var(--gd-ink-62)]">({selectedD1})</span>
         )}
-        <span className="ml-auto text-[10px] text-gray-400">
+        <span className="ml-auto text-[10px] text-[var(--gd-ink-62)]">
           {local.feeRateOverride !== null ? '수동' : '자동'}
         </span>
       </div>
@@ -674,17 +673,17 @@ export function MarginCalculator({
           <div
             role="radiogroup"
             aria-label="유입 채널 선택"
-            className="flex items-center gap-1 p-1 bg-gray-100 rounded-lg"
+            className="flex items-center gap-1 p-1 bg-[var(--gd-blush)] rounded-none"
           >
             <button
               type="button"
               role="radio"
               aria-checked={local.salesChannel === 'normal'}
               onClick={() => updateLocal({ salesChannel: 'normal' })}
-              className={`flex-1 px-2 py-1 text-[11px] font-semibold rounded-md transition-colors ${
+              className={`flex-1 px-2 py-1 text-[11px] font-semibold rounded-none transition-colors ${
                 local.salesChannel === 'normal'
-                  ? 'bg-white text-pink-600 shadow-sm border border-pink-200'
-                  : 'text-gray-500 hover:text-gray-700'
+                  ? 'bg-white text-[var(--gd-red)] shadow-sm border border-[var(--gd-ink)]'
+                  : 'text-[var(--gd-ink-62)] hover:text-[var(--gd-ink)]'
               }`}
             >
               일반 노출 {formatFeeRate(getNaverFeeRate(selectedCategoryCode || undefined, 'normal', sellerGrade))}
@@ -698,10 +697,10 @@ export function MarginCalculator({
               title={feeBreakdown.isExceptionCategory
                 ? '예외 카테고리(디지털/가전·도서) — 마케팅 링크 인하 미적용'
                 : '블로그·SNS·검색광고 등 자체 광고 경로로 유입 시'}
-              className={`flex-1 px-2 py-1 text-[11px] font-semibold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`flex-1 px-2 py-1 text-[11px] font-semibold rounded-none transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                 local.salesChannel === 'marketing'
-                  ? 'bg-white text-green-600 shadow-sm border border-green-200'
-                  : 'text-gray-500 hover:text-gray-700'
+                  ? 'bg-white text-[var(--gd-ink)] shadow-sm border border-[var(--gd-ink)]'
+                  : 'text-[var(--gd-ink-62)] hover:text-[var(--gd-ink)]'
               }`}
             >
               자체마케팅 {feeBreakdown.isExceptionCategory
@@ -709,7 +708,7 @@ export function MarginCalculator({
                 : formatFeeRate(getNaverFeeRate(selectedCategoryCode || undefined, 'marketing', sellerGrade))}
             </button>
           </div>
-          <p className="mt-1 text-[10px] text-gray-400 leading-relaxed px-1">
+          <p className="mt-1 text-[10px] text-[var(--gd-ink-62)] leading-relaxed px-1">
             {local.salesChannel === 'marketing' && !feeBreakdown.isExceptionCategory
               ? '자체 경로: 블로그·SNS·검색광고 등 셀러 자체 유입 가정 — 판매수수료 0.91%(부가세 포함 1.00%)'
               : feeBreakdown.isExceptionCategory
@@ -721,9 +720,9 @@ export function MarginCalculator({
 
       {/* Fee breakdown tooltip */}
       {!local.feeRateOverride && (
-        <div className="text-[10px] text-gray-400 px-1 leading-relaxed">
+        <div className="text-[10px] text-[var(--gd-ink-62)] px-1 leading-relaxed">
           주문관리 {formatFeeRate(feeBreakdown.orderManagementRate)} + 판매수수료 {formatFeeRate(feeBreakdown.salesFeeRate)}({feeBreakdown.channelLabel}) = {formatFeeRate(effectiveFeeRate)}
-          <span className="ml-1 text-gray-300">| {feeBreakdown.gradeLabel} · 2025.6.2 개편</span>
+          <span className="ml-1 text-[var(--gd-ink-62)]">| {feeBreakdown.gradeLabel} · 2025.6.2 개편</span>
         </div>
       )}
 
@@ -736,7 +735,7 @@ export function MarginCalculator({
           onChange={(v) => { updateLocal({ supplierPrice: v }); pushToForm('supplierPrice', v); }}
         />
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-0.5">판매가</label>
+          <label className="block text-xs font-medium text-[var(--gd-ink-62)] mb-0.5">판매가</label>
           <div className="flex items-center gap-1">
             <div className="relative flex-1 min-w-0">
               <NumberInput
@@ -746,12 +745,12 @@ export function MarginCalculator({
                   pushToForm('salePrice', v);
                 }}
                 min={0}
-                className="w-full pr-6 pl-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
+                className="w-full pr-6 pl-3 py-2 text-sm border border-[var(--gd-ink)] rounded-none focus:ring-2 focus:ring-[var(--gd-red)] focus:border-transparent"
                 placeholder="0"
               />
-              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400">원</span>
+              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--gd-ink-62)]">원</span>
             </div>
-            <span className="shrink-0 text-gray-300 text-sm">−</span>
+            <span className="shrink-0 text-[var(--gd-ink-62)] text-sm">−</span>
             <div className="relative w-20 shrink-0">
               <NumberInput
                 value={local.instantDiscount}
@@ -765,7 +764,7 @@ export function MarginCalculator({
                 }}
                 max={local.discountUnit === 'percent' ? 100 : undefined}
                 aria-label="즉시할인"
-                className="w-full pl-2 pr-8 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
+                className="w-full pl-2 pr-8 py-2 text-sm border border-[var(--gd-ink)] rounded-none focus:ring-2 focus:ring-[var(--gd-red)] focus:border-transparent"
                 style={{ fontVariantNumeric: 'tabular-nums' }}
                 placeholder="할인"
               />
@@ -778,17 +777,17 @@ export function MarginCalculator({
                    클릭 가능한 토글임이 시각적으로 안 드러났음(Desktop 조작 시
                    실제로 헷갈렸던 사례). 작은 칩 스타일(배경+테두리+라운드)로
                    바꿔 버튼임을 명확히 함 — 클릭 로직은 그대로, 시각만 강화. */
-                className="absolute right-1 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[11px] font-bold text-pink-600 bg-pink-50 border border-pink-200 rounded-md hover:bg-pink-100 hover:border-pink-300 transition-colors cursor-pointer"
+                className="absolute right-1 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[11px] font-bold text-[var(--gd-red)] bg-[var(--gd-blush)] border border-[var(--gd-ink)] rounded-none hover:bg-[var(--gd-blush)] hover:border-[var(--gd-ink)] transition-colors cursor-pointer"
               >
                 {local.discountUnit === 'percent' ? '%' : '원'}
               </button>
             </div>
           </div>
-          <div className="mt-1 flex items-center gap-1 text-xs text-gray-500" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            <span className="text-gray-400">→ 실판매가</span>
-            <span className="font-medium text-gray-700">{breakdown.effectivePrice.toLocaleString()}원</span>
+          <div className="mt-1 flex items-center gap-1 text-xs text-[var(--gd-ink-62)]" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <span className="text-[var(--gd-ink-62)]">→ 실판매가</span>
+            <span className="font-medium text-[var(--gd-ink)]">{breakdown.effectivePrice.toLocaleString()}원</span>
             {local.salePrice > 0 && breakdown.discountAmount > 0 && (
-              <span className="px-1.5 py-0.5 bg-red-100 text-red-600 rounded-full font-medium">
+              <span className="px-1.5 py-0.5 bg-[var(--gd-blush)] text-[var(--gd-red)] rounded-full font-medium">
                 {local.discountUnit === 'percent'
                   ? `−${breakdown.discountAmount.toLocaleString()}원`
                   : `${Math.round((breakdown.discountAmount / local.salePrice) * 100)}%`}
@@ -800,7 +799,7 @@ export function MarginCalculator({
 
       {/* Main Margin Display */}
       {local.supplierPrice > 0 && local.salePrice > 0 && (
-        <div className={`rounded-lg p-3 border ${marginLevel.bg} ${marginLevel.border}`}>
+        <div className={`rounded-none p-3 border ${marginLevel.bg} ${marginLevel.border}`}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               {headlineMargin >= 0
@@ -820,13 +819,13 @@ export function MarginCalculator({
               <p className={`text-lg font-bold ${marginLevel.color}`}>
                 {(baseMargin?.profit ?? breakdown.profit).toLocaleString()}원
               </p>
-              <p className="text-xs text-gray-500">투자수익률 (ROI) {breakdown.roi.toFixed(1)}%</p>
+              <p className="text-xs text-[var(--gd-ink-62)]">투자수익률 (ROI) {breakdown.roi.toFixed(1)}%</p>
             </div>
           </div>
           {baseMargin && (
-            <p className="text-xs text-gray-500 mb-2">
+            <p className="text-xs text-[var(--gd-ink-62)] mb-2">
               상품 목록·꿀통지수와 같은 기준 · 추가 비용(반품 위험·포장·광고·반품안심·리뷰) 반영 시 실전{' '}
-              <span className="font-medium text-gray-700">{breakdown.marginRate.toFixed(1)}% · {breakdown.profit.toLocaleString()}원</span>
+              <span className="font-medium text-[var(--gd-ink)]">{breakdown.marginRate.toFixed(1)}% · {breakdown.profit.toLocaleString()}원</span>
             </p>
           )}
 
@@ -834,10 +833,10 @@ export function MarginCalculator({
             <div className="text-xs mb-2 border-t border-current/10 pt-1.5 space-y-0.5" aria-label="주문 형태별 마진">
               {scenarios.map((row) => (
                 <div key={row.key} className="flex justify-between gap-2">
-                  <span className="text-gray-600">{row.label}</span>
-                  <span className={`font-medium ${row.m.profit < 0 ? 'text-red-700' : 'text-gray-800'}`}>
+                  <span className="text-[var(--gd-ink-62)]">{row.label}</span>
+                  <span className={`font-medium ${row.m.profit < 0 ? 'text-[var(--gd-red)]' : 'text-[var(--gd-ink)]'}`}>
                     {(Math.round(row.m.margin * 10) / 10).toFixed(1)}% · {Math.round(row.m.profit).toLocaleString()}원
-                    <span className="text-gray-400 font-normal"> (배송 순 {Math.round(row.m.shipping.net).toLocaleString()}원)</span>
+                    <span className="text-[var(--gd-ink-62)] font-normal"> (배송 순 {Math.round(row.m.shipping.net).toLocaleString()}원)</span>
                   </span>
                 </div>
               ))}
@@ -845,11 +844,11 @@ export function MarginCalculator({
           )}
 
           {/* Quick summary */}
-          <div className="flex items-center gap-2 text-xs text-gray-600 mb-2 flex-wrap">
+          <div className="flex items-center gap-2 text-xs text-[var(--gd-ink-62)] mb-2 flex-wrap">
             <span>수수료 {formatFeeRate(breakdown.naverFeeRate)}</span>
-            <span className="text-gray-300">|</span>
+            <span className="text-[var(--gd-ink-62)]">|</span>
             <span>{breakdown.naverFee.toLocaleString()}원</span>
-            <span className="text-gray-300">|</span>
+            <span className="text-[var(--gd-ink-62)]">|</span>
             <span>총비용 {breakdown.totalCost.toLocaleString()}원</span>
           </div>
 
@@ -857,7 +856,7 @@ export function MarginCalculator({
           <button
             type="button"
             onClick={() => setShowDetail(!showDetail)}
-            className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 transition-colors"
+            className="flex items-center gap-1 text-xs text-[var(--gd-ink-62)] hover:text-[var(--gd-ink)] transition-colors"
           >
             {showDetail ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             {showDetail ? '접기' : '비용 상세 (항목별 수정 가능)'}
@@ -925,7 +924,7 @@ export function MarginCalculator({
                     <button
                       type="button"
                       onClick={() => updateLocal({ feeRateOverride: null })}
-                      className="text-xs text-blue-500 hover:text-blue-700 underline"
+                      className="text-xs text-[var(--gd-ink)] hover:text-[var(--gd-ink)] underline"
                     >
                       자동 복원
                     </button>
@@ -945,11 +944,11 @@ export function MarginCalculator({
                   </span>
                   <span>{breakdown.naverFee.toLocaleString()}원</span>
                 </div>
-                <div className="flex justify-between text-gray-400 pl-2">
+                <div className="flex justify-between text-[var(--gd-ink-62)] pl-2">
                   <span>└ 주문관리 ({formatFeeRate(feeBreakdown.orderManagementRate)})</span>
                   <span>{breakdown.orderMgmtFee.toLocaleString()}원</span>
                 </div>
-                <div className="flex justify-between text-gray-400 pl-2">
+                <div className="flex justify-between text-[var(--gd-ink-62)] pl-2">
                   <span>└ 판매수수료 ({formatFeeRate(feeBreakdown.salesFeeRate)})</span>
                   <span>{breakdown.salesFee.toLocaleString()}원</span>
                 </div>
@@ -958,13 +957,13 @@ export function MarginCalculator({
                   <span>{shipCost.net.toLocaleString()}원</span>
                 </div>
                 {(freeShippingThreshold ?? 0) > 0 && (
-                  <p className="text-[11px] text-gray-500 pl-2">무료배송 판정: 정가 합계 기준 (즉시할인 전 · 옵션가 포함 · 묶음그룹 합산) {Number(freeShippingThreshold).toLocaleString()}원 이상</p>
+                  <p className="text-[11px] text-[var(--gd-ink-62)] pl-2">무료배송 판정: 정가 합계 기준 (즉시할인 전 · 옵션가 포함 · 묶음그룹 합산) {Number(freeShippingThreshold).toLocaleString()}원 이상</p>
                 )}
                 {shipCost.quantityBased && (
-                  <p className="text-[11px] text-gray-500 pl-2">수량별 배송비: 1개 주문 기준으로 계산했어요</p>
+                  <p className="text-[11px] text-[var(--gd-ink-62)] pl-2">수량별 배송비: 1개 주문 기준으로 계산했어요</p>
                 )}
                 {shipCost.supplierFeeUnverified && (
-                  <p className="text-[11px] text-orange-600 pl-2">공급사 배송비 확인 필요 (판매 배송비와 같다고 가정)</p>
+                  <p className="text-[11px] text-[var(--gd-red)] pl-2">공급사 배송비 확인 필요 (판매 배송비와 같다고 가정)</p>
                 )}
                 <div className="flex justify-between">
                   <span>포장비</span>
@@ -1004,19 +1003,19 @@ export function MarginCalculator({
 
       {/* Target Margin + Recommended Price */}
       {local.supplierPrice > 0 && (
-        <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+        <div className="bg-[var(--gd-win-stripe)] rounded-none p-3 border border-[var(--gd-ink)]">
           <div className="flex items-center gap-2 mb-2">
-            <Target className="w-4 h-4 text-gray-600" />
-            <span className="text-xs font-medium text-gray-600">목표 마진율</span>
+            <Target className="w-4 h-4 text-[var(--gd-ink-62)]" />
+            <span className="text-xs font-medium text-[var(--gd-ink-62)]">목표 마진율</span>
             <div className="flex items-center gap-1">
               <NumberInput
                 value={local.targetMargin}
                 onChange={(v) => updateLocal({ targetMargin: v })}
-                className="w-14 px-2 py-1 text-sm text-center border border-gray-300 rounded focus:ring-2 focus:ring-pink-500"
+                className="w-14 px-2 py-1 text-sm text-center border border-[var(--gd-ink)] rounded-none focus:ring-2 focus:ring-[var(--gd-red)]"
                 min={0}
                 max={90}
               />
-              <span className="text-xs text-gray-500">%</span>
+              <span className="text-xs text-[var(--gd-ink-62)]">%</span>
             </div>
           </div>
 
@@ -1024,7 +1023,7 @@ export function MarginCalculator({
       {selectedD1 && (() => {
         const profile = getMarginProfile(selectedD1);
         return (
-          <p className="text-[10px] text-blue-500 px-1">
+          <p className="text-[10px] text-[var(--gd-ink)] px-1">
             {selectedD1} 권장: 최소 {profile.min}% · 권장 {profile.recommended}% · {profile.reason}
           </p>
         );
@@ -1033,25 +1032,25 @@ export function MarginCalculator({
       {recommendedPrice > 0 && (
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-gray-500">추천 판매가</p>
-                <p className="text-lg font-bold text-pink-600">{recommendedPrice.toLocaleString()}원</p>
+                <p className="text-xs text-[var(--gd-ink-62)]">추천 판매가</p>
+                <p className="text-lg font-bold text-[var(--gd-red)]">{recommendedPrice.toLocaleString()}원</p>
               </div>
               {local.salePrice !== recommendedPrice ? (
                 <button
                   type="button"
                   onClick={applyRecommendedPrice}
-                  className="px-3 py-1.5 text-xs font-medium text-white bg-pink-500 hover:bg-pink-600 rounded-lg transition-colors"
+                  className="px-3 py-1.5 text-xs font-medium text-white bg-[var(--gd-red)] hover:bg-[var(--gd-ink)] rounded-none transition-colors"
                 >
                   적용
                 </button>
               ) : (
-                <span className="text-xs text-green-600 font-medium">목표 달성 OK</span>
+                <span className="text-xs text-[var(--gd-ink)] font-medium">목표 달성 OK</span>
               )}
             </div>
           )}
 
           {local.salePrice > 0 && recommendedPrice > 0 && local.salePrice !== recommendedPrice && (
-            <p className="mt-1.5 text-xs text-gray-500">
+            <p className="mt-1.5 text-xs text-[var(--gd-ink-62)]">
               {local.salePrice < recommendedPrice
                 ? `${(recommendedPrice - local.salePrice).toLocaleString()}원 올리면 ${local.targetMargin}% 달성`
                 : `실전 ${breakdown.marginRate.toFixed(1)}% > 목표 ${local.targetMargin}%`}
@@ -1064,10 +1063,10 @@ export function MarginCalculator({
           정하고, 할인율을 고르면 필요한 정가(판매가)를 10원단위로 역산. 위의
           목표마진율→추천판매가(순방향)와 반대 방향(목표 실판매가→정가+할인율). */}
       {local.supplierPrice > 0 && (
-        <div className="bg-gray-50 rounded-lg p-3 border border-gray-200 space-y-2">
+        <div className="bg-[var(--gd-win-stripe)] rounded-none p-3 border border-[var(--gd-ink)] space-y-2">
           <div className="flex items-center gap-2">
-            <Target className="w-4 h-4 text-gray-600" />
-            <span className="text-xs font-medium text-gray-600">마진 역산 (목표 실판매가 → 정가+할인율)</span>
+            <Target className="w-4 h-4 text-[var(--gd-ink-62)]" />
+            <span className="text-xs font-medium text-[var(--gd-ink-62)]">마진 역산 (목표 실판매가 → 정가+할인율)</span>
           </div>
           <NumField
             label="목표 실판매가 (손님이 실제로 낼 금액)"
@@ -1075,17 +1074,17 @@ export function MarginCalculator({
             onChange={setReverseTarget}
           />
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">할인율</label>
+            <label className="block text-xs font-medium text-[var(--gd-ink-62)] mb-1">할인율</label>
             <div className="flex items-center gap-1.5 flex-wrap">
               {[5, 10, 15, 20, 30].map(rate => (
                 <button
                   key={rate}
                   type="button"
                   onClick={() => setReverseDiscountRate(rate)}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-none border transition-colors ${
                     reverseDiscountRate === rate
-                      ? 'bg-pink-50 text-pink-600 border-pink-300'
-                      : 'bg-white text-gray-500 border-gray-200 hover:border-pink-200'
+                      ? 'bg-[var(--gd-blush)] text-[var(--gd-red)] border-[var(--gd-ink)]'
+                      : 'bg-white text-[var(--gd-ink-62)] border-[var(--gd-ink)] hover:border-[var(--gd-ink)]'
                   }`}
                 >
                   {rate}%
@@ -1095,22 +1094,22 @@ export function MarginCalculator({
           </div>
 
           {reverseCalc && (
-            <div className="pt-2 border-t border-gray-200 space-y-1.5">
+            <div className="pt-2 border-t border-[var(--gd-ink)] space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500">필요 정가 (판매가)</span>
-                <span className="text-base font-bold text-pink-600">{reverseCalc.requiredListPrice.toLocaleString()}원</span>
+                <span className="text-xs text-[var(--gd-ink-62)]">필요 정가 (판매가)</span>
+                <span className="text-base font-bold text-[var(--gd-red)]">{reverseCalc.requiredListPrice.toLocaleString()}원</span>
               </div>
-              <p className="text-[10px] text-gray-400 text-right">
+              <p className="text-[10px] text-[var(--gd-ink-62)] text-right">
                 {reverseDiscountRate}% 할인 시 −{reverseCalc.discountAmount.toLocaleString()}원 → 실판매가 {reverseTarget.toLocaleString()}원
               </p>
               <div className="flex items-center justify-between">
-                <span className={`text-xs font-medium ${reverseCalc.marginRate >= 15 ? 'text-green-600' : reverseCalc.marginRate >= 0 ? 'text-yellow-600' : 'text-red-600'}`}>
+                <span className={`text-xs font-medium ${reverseCalc.marginRate >= 15 ? 'text-[var(--gd-ink)]' : reverseCalc.marginRate >= 0 ? 'text-[var(--gd-red)]' : 'text-[var(--gd-red)]'}`}>
                   이 조합의 마진율 {reverseCalc.marginRate.toFixed(1)}% ({reverseCalc.profit.toLocaleString()}원)
                 </span>
                 <button
                   type="button"
                   onClick={applyReverseCalc}
-                  className="px-3 py-1.5 text-xs font-medium text-white bg-pink-500 hover:bg-pink-600 rounded-lg transition-colors"
+                  className="px-3 py-1.5 text-xs font-medium text-white bg-[var(--gd-red)] hover:bg-[var(--gd-ink)] rounded-none transition-colors"
                 >
                   적용
                 </button>
@@ -1129,15 +1128,15 @@ export function MarginCalculator({
           { label: '대규모 광고', rate: 15, hint: '판매가의 15% 광고비' },
         ];
         return (
-          <div style={{ background: '#f8f9ff', border: '1.5px solid #e0e7ff', borderRadius: 14, padding: '14px 16px', marginBottom: 4 }}>
+          <div style={{ background: '#FFFFFF', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '14px 16px', marginBottom: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: '#6366f1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <TrendingUp size={11} style={{ color: '#fff' }} />
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--gd-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <TrendingUp size={11} style={{ color: '#FFFFFF' }} />
                 </div>
                 <div>
-                  <p style={{ fontSize: 13, fontWeight: 800, color: '#1e1b4b', margin: 0 }}>광고 켜면 얼마 남나요?</p>
-                  <p style={{ fontSize: 10, color: '#6b7280', margin: 0 }}>광고비 시나리오별 실이익</p>
+                  <p style={{ fontSize: 13, fontWeight: 800, color: 'var(--gd-ink)', margin: 0 }}>광고 켜면 얼마 남나요?</p>
+                  <p style={{ fontSize: 10, color: 'var(--gd-ink-62)', margin: 0 }}>광고비 시나리오별 실이익</p>
                 </div>
               </div>
             </div>
@@ -1150,9 +1149,9 @@ export function MarginCalculator({
                 const isSafe    = adjMargin >= 20;
                 const isWarn    = adjMargin >= 5 && adjMargin < 20;
                 const isDanger  = adjMargin < 5;
-                const bg     = isSafe ? '#f0fdf4' : isWarn ? '#fffbeb' : '#fef2f2';
-                const border = isSafe ? '#bbf7d0' : isWarn ? '#fde68a' : '#fecaca';
-                const color  = isSafe ? '#15803d' : isWarn ? '#b45309' : '#b91c1c';
+                const bg     = isSafe ? 'var(--gd-win-stripe)' : isWarn ? 'var(--gd-blush)' : 'var(--gd-blush)';
+                const border = isSafe ? '#FFFFFF' : isWarn ? 'var(--gd-pink-mid)' : 'var(--gd-blush)';
+                const color  = isSafe ? 'var(--gd-ink)' : isWarn ? 'var(--gd-red)' : 'var(--gd-red)';
                 const statusLabel = isSafe ? '안전' : isWarn ? '주의' : '위험';
                 const isActive = local.adCostRate === sc.rate;
                 return (
@@ -1161,26 +1160,26 @@ export function MarginCalculator({
                     type="button"
                     onClick={() => updateLocal({ adCostRate: sc.rate })}
                     style={{
-                      background: isActive ? bg : '#fff',
-                      border: `2px solid ${isActive ? color : border}`,
-                      borderRadius: 10, padding: '10px 12px',
+                      background: isActive ? bg : '#FFFFFF',
+                      border: `1px solid ${isActive ? color : border}`,
+                      borderRadius: 0, padding: '10px 12px',
                       cursor: 'pointer', textAlign: 'left',
-                      outline: isActive ? `2px solid ${color}` : 'none',
+                      outline: isActive ? `1px solid ${color}` : 'none',
                       outlineOffset: 1,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#374151' }}>{sc.label}</span>
-                      <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 99, background: isSafe ? '#dcfce7' : isWarn ? '#fef9c3' : '#fecaca', color }}>{statusLabel}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gd-ink)' }}>{sc.label}</span>
+                      <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 99, background: isSafe ? 'var(--gd-win-stripe)' : isWarn ? 'var(--gd-blush)' : 'var(--gd-blush)', color }}>{statusLabel}</span>
                     </div>
                     <p style={{ fontSize: 18, fontWeight: 900, color, margin: '0 0 1px' }}>
                       {adjMargin.toFixed(1)}%
                     </p>
-                    <p style={{ fontSize: 10, color: '#6b7280', margin: 0 }}>
+                    <p style={{ fontSize: 10, color: 'var(--gd-ink-62)', margin: 0 }}>
                       {adjProfit >= 0 ? '+' : ''}{adjProfit.toLocaleString()}원
                     </p>
                     {sc.rate > 0 && (
-                      <p style={{ fontSize: 9, color: '#9ca3af', margin: '3px 0 0' }}>
+                      <p style={{ fontSize: 9, color: 'var(--gd-ink-62)', margin: '3px 0 0' }}>
                         {sc.hint} ({adCostAmt.toLocaleString()}원)
                       </p>
                     )}
@@ -1188,7 +1187,7 @@ export function MarginCalculator({
                 );
               })}
             </div>
-            <p style={{ fontSize: 10, color: '#9ca3af', marginTop: 8, textAlign: 'center' }}>
+            <p style={{ fontSize: 10, color: 'var(--gd-ink-62)', marginTop: 8, textAlign: 'center' }}>
               {'20%+ 안전 | 5~20% 주의 | 5% 미만 위험 — 선택 시 위의 광고비(%)에 자동 적용'}
             </p>
           </div>
@@ -1197,10 +1196,10 @@ export function MarginCalculator({
 
       {/* Margin level guide */}
       <div className="flex gap-1.5 text-[10px]">
-        <span className="px-1.5 py-0.5 bg-green-50 text-green-700 rounded">50%+ 우수</span>
-        <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded">30~50% 양호</span>
-        <span className="px-1.5 py-0.5 bg-yellow-50 text-yellow-700 rounded">15~30% 보통</span>
-        <span className="px-1.5 py-0.5 bg-red-50 text-red-700 rounded">~15% 낮음</span>
+        <span className="px-1.5 py-0.5 bg-white text-[var(--gd-ink)] rounded-none">50%+ 우수</span>
+        <span className="px-1.5 py-0.5 bg-white text-[var(--gd-ink)] rounded-none">30~50% 양호</span>
+        <span className="px-1.5 py-0.5 bg-[var(--gd-blush)] text-[var(--gd-red)] rounded-none">15~30% 보통</span>
+        <span className="px-1.5 py-0.5 bg-[var(--gd-blush)] text-[var(--gd-red)] rounded-none">~15% 낮음</span>
       </div>
     </div>
   );
