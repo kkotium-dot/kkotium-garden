@@ -8,6 +8,8 @@ import { prisma } from '@/lib/prisma';
 import { naverRequest, NaverApiError, uploadImagesToNaver } from '@/lib/naver/api-client';
 import { writeLinkFields } from '@/lib/product-link';
 import { assertPublishable } from '@/lib/products/publish-review-gate';
+import { hasCost } from '@/lib/products/product-margin';
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 import {
   buildNaverProductPayload,
   buildDeliveryInfo,
@@ -104,6 +106,16 @@ export async function POST(request: NextRequest) {
       }, { status: 409 });
     }
 
+    // 1-c. BATCH-REG-COST — unknown cost is never registered, forceRegister
+    // included. dryRun passes through and reports it (costBlock).
+    const costBlock = hasCost(dbProduct.supplierPrice) ? null : costUnknown.registerBlocked;
+    if (costBlock && !dryRun) {
+      return NextResponse.json(
+        { success: false, error: costBlock, stage: 'COST_UNKNOWN' },
+        { status: 409 }
+      );
+    }
+
     // 2. Load shipping template if linked
     let shippingTemplate: ShippingTemplateData | null = null;
     if (dbProduct.shipping_template_id) {
@@ -170,7 +182,8 @@ export async function POST(request: NextRequest) {
     if (!validation.canRegister && !forceRegister) {
       return NextResponse.json({
         success: false,
-        error: 'Validation failed — fix issues before registration',
+        error: costBlock ?? 'Validation failed — fix issues before registration',
+        costBlock,
         validation,
       }, { status: 422 });
     }
@@ -305,7 +318,8 @@ export async function POST(request: NextRequest) {
         },
         payload,
         // 검수 게이트 사유만 — dryRun은 차단하지 않는다(ADR-0003 결정3).
-        canPublish: gate.canPublish,
+        canPublish: gate.canPublish && !costBlock,
+        costBlock,
         reviewReasons: gate.review.reasons,
         supply: gate.supply,
       });

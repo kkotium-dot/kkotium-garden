@@ -9,6 +9,8 @@ import { buildNaverProductPayload } from '@/lib/naver/product-builder';
 import { naverRequest } from '@/lib/naver/api-client';
 import { sendDiscord } from '@/lib/discord';
 import { assertPublishable } from '@/lib/products/publish-review-gate';
+import { hasCost } from '@/lib/products/product-margin';
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,6 +104,19 @@ export async function POST(request: NextRequest) {
           status: 'skipped',
           error: 'Already registered on Naver',
           naverProductId: product.naverProductId,
+        });
+        continue;
+      }
+
+      // BATCH-REG-COST: unknown cost is never registered; dryRun reports it too.
+      // The review gate below does not catch it (margin leaves the score).
+      if (!hasCost(product.supplierPrice)) {
+        results.push({
+          id: product.id,
+          name: product.name,
+          sku: product.sku,
+          status: 'skipped',
+          error: costUnknown.registerBlocked,
         });
         continue;
       }
