@@ -50,4 +50,5 @@
 | D-GONE-RESULT | 212건: 높음 14·중간 7·없음 191. 판매이력 6건 전부 없음. 연결은 옵션·수량 확인 후 미리보기→GO. 앱 표시 '판매중지·대체상품 대기'는 전 공급 없는 상품에 적용 | 2026-12-24 | 1 | Code B 표시 작업 지시 || D2-PLAN | 작업 화면 본문 디자인 적용 계획: 화면별 현황 실측표(Code A) 후 우선순위 확정. 씨앗심기·꽃단장 작업실·관제탑·주문·상품 목록 | 2026-12-24 | 1 | 열림(Code A 실측 지시 대기, 우선순위는 대표님 결정) |
 | MARKET-500 | /api/naver/market-analysis 500 (네이버 쇼핑 검색 404 SE05) 다음 작업으로 | 2026-12-24 | 1 | 열림(Code B 읽기 조사 권장) |
 
-| PUT-GATE | 상품 수정 PUT 경로(/api/naver/products/update)에 발행 준비도(원가 미확인) 서버 관문이 없음. 기존 confirm/dryRun 관문과 GET 실패 시 하드 블록은 있음. Code B 제안: 관문 추가 여부 | 대표님 결정 대기 (권장: 추가, 원가 미확인은 PUT 차단) | 2026-12-24 |
+| PUT-GATE | 상품 수정 PUT 서버 관문(원가 미확인 차단) | 구현 완료(f73a629, PR 병합 대기). 표: docs/handoff/CODE_RESULT_2026-12-25_PUT_GATE.md | 2026-12-25 |
+| BATCH-REG-COST | 신규 등록(일괄·단건 POST) 원가 미확인 차단 | 구현 완료(e2aa543, PR 병합 대기). 상세: docs/handoff/CODE_RESULT_2026-12-25_BATCH_REG_COST.md | 2026-12-25 |

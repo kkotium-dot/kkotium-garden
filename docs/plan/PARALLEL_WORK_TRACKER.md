@@ -3550,3 +3550,9 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 - 실측은 읽기만(DB·네이버·디스코드 쓰기 0). 표 래퍼 overflow-hidden → overflow-x-auto 1줄.
 
 ## rev — 2026-12-24 Code A: 씨앗심기 수정 화면 1024px 미만 세로 배치 (390 잘림 수정). market-analysis 500은 미처리.
+
+## rev — 2026-12-25 Code B: PUT-GATE (원가 미확인 상품 네이버 쓰기 차단)
+- f73a629. 수정·일괄 동기화·가격/재고 반영·재판매·이미지 반영 5개 라우트에 관문, 품절 계열은 허용. 네이버 실 PUT·디스코드 발송 0.
+
+## rev — 2026-12-25 Code B: BATCH-REG-COST (원가 미확인 상품 신규 등록 차단)
+- e2aa543. batch-register·naver/products/register에 hasCost() 관문, dryRun에 사유. 네이버 실 쓰기·디스코드 발송 0.
