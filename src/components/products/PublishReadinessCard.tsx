@@ -2,9 +2,9 @@
 // src/components/products/PublishReadinessCard.tsx
 //
 // 2026-07-10 — Publish-readiness SURFACE (spec: PUBLISH_READINESS_SURFACE_SPEC_
-// 2026-07-10, 원칙 #240). Renders the structured 8-item gate verdict from
-// /api/products/[id]/publish-checklist as a "발행 준비 X/8" badge + expandable
-// checklist (pass 초록 / fail 코랄 / na 회색 + 고치러 가기 link). The publish CTA
+// 2026-07-10, 원칙 #240). Renders the structured 9-item gate verdict from
+// /api/products/[id]/publish-checklist as a "발행 준비 X/9" badge + expandable
+// checklist (pass 초록 / fail 코랄 / na 회색 / warn 노랑 + 고치러 가기 link). The publish CTA
 // links to the pre-publish review screen and is DISABLED when ready=false, with
 // the remaining items named as the reason — the irreversible GO stays on that
 // screen (#46 gate unchanged). Read-only.
@@ -15,14 +15,14 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import {
-  ShieldCheck, CheckCircle2, XCircle, MinusCircle, ChevronDown, ChevronUp,
+  ShieldCheck, CheckCircle2, XCircle, MinusCircle, AlertTriangle, ChevronDown, ChevronUp,
   ArrowRight, Loader2,
 } from 'lucide-react';
 import strings from '@/lib/i18n/publish-readiness-strings.ko.json';
 
-type CheckStatus = 'pass' | 'fail' | 'na';
+type CheckStatus = 'pass' | 'fail' | 'na' | 'warn';
 type CheckKey =
-  | 'name' | 'category' | 'mainImage' | 'salePrice'
+  | 'name' | 'category' | 'mainImage' | 'salePrice' | 'cost'
   | 'address' | 'readiness' | 'unitPrice' | 'origin';
 
 interface ReadinessCheck {
@@ -76,12 +76,14 @@ const STATUS_ICON: Record<CheckStatus, React.ElementType> = {
   pass: CheckCircle2,
   fail: XCircle,
   na: MinusCircle,
+  warn: AlertTriangle,
 };
 // pass 초록 · fail 코랄 · na 회색 (spec §2-B-1).
 const STATUS_COLOR: Record<CheckStatus, { text: string; bg: string; border: string }> = {
   pass: { text: '#047857', bg: '#ECFDF5', border: '#A7F3D0' },
   fail: { text: '#B91C1C', bg: '#FEF2F2', border: '#FECACA' },
   na:   { text: '#6B7280', bg: '#F9FAFB', border: '#E5E7EB' },
+  warn: { text: '#B45309', bg: '#FFFBEB', border: '#FDE68A' },
 };
 
 function checkLabel(key: CheckKey): string {
@@ -94,10 +96,11 @@ function checkMessage(chk: ReadinessCheck): string {
   // A messageKey selects a specific reason variant (e.g. origin 'failMismatch').
   const base =
     (chk.messageKey && t[chk.messageKey]) ??
-    (chk.status === 'pass' ? t.pass : t.fail);
+    (chk.status === 'pass' ? t.pass : chk.status === 'warn' ? t.warn : t.fail);
   return chk.detail ? `${base} (${chk.detail})` : base;
 }
 function statusWord(status: CheckStatus): string {
+  if (status === 'warn') return c.statusWarn;
   return status === 'pass' ? c.statusPass : status === 'fail' ? c.statusFail : c.statusNa;
 }
 
@@ -211,7 +214,7 @@ export default function PublishReadinessCard({ productId }: { productId: string 
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">{checkMessage(chk)}</p>
                 </div>
-                {chk.status === 'fail' && (
+                {(chk.status === 'fail' || chk.status === 'warn') && (
                   <a
                     href={chk.fixHref}
                     className="shrink-0 inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-[11px] font-medium text-pink-600 hover:bg-pink-50"

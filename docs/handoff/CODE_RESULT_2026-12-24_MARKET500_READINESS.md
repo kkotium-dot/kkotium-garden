@@ -61,3 +61,11 @@
 A 구현 위치: `validateForRegistration`에 `!naverProductId && !hasCost(supplierPrice)` 오류 1건, `getPublishReadiness`에 `cost` 항목(상태 'warn' 추가), 카드·문구 파일, 테스트. 판정은 기존 `hasCost()` 하나를 쓴다.
 
 별도 결정: PUT 수정 경로에 관문이 없는 것, 카드의 8항목과 서버 검수 관문(100점·검수 승인·이미지 경고)의 기준 차이.
+
+## 3. 구현 (대표님 승인: 두 건 모두 A안)
+
+- MARKET-500: `api/naver/market-analysis`는 호출 없이 `SHOPPING_SEARCH_ENDED`를 200으로 응답. 화면 4곳(상품 옆 패널 카드, 씨앗심기 가격 비교 칩, 검색 조련사 '경쟁' 열, 시장 분석 트렌드 위젯)과 쓰지 않게 된 `generateMarketInsight` 삭제.
+- 원가 미확인: `validateForRegistration`이 미등록 상품은 오류, 등록 상품은 경고. 발행 준비에 '공급가' 항목 추가(총 9칸). 테스트 `src/lib/naver/publish-readiness.cost.test.ts`.
+- 확인: tsc 0, 테스트 3종 통과, `npm run build` 성공. 로컬 화면: 43454814 '8/9 · 공급가 확인 필요', 미등록 원가 0 상품(`cmubxufxm0002118eddw34x81`) '4/9 · 공급가 필요', 검색 조련사·시장 분석 화면, `market-analysis` 요청 0건.
+- 열어 보지 않음: 상품 옆 패널, 씨앗심기 가격 칸, 검수 화면, 상품 목록 배지.
+- 그대로 둠: PUT 수정 경로의 관문 부재, 다른 쇼핑검색 사용처, 상품 목록의 배지 색(등록 상품은 8/9라도 초록).

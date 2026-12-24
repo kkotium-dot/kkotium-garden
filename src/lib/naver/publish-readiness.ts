@@ -2,12 +2,12 @@
 // ============================================================================
 // Publish-readiness SURFACE layer (spec: PUBLISH_READINESS_SURFACE_SPEC_2026-07-10,
 // 원칙 #240). validateForRegistration (product-builder.ts) is the single GO-gate
-// authority: it decides — via 8 HARD BLOCK checks — whether a product can be
+// authority: it decides — via HARD BLOCK checks — whether a product can be
 // registered. But it only returns opaque error STRINGS, surfaced solely when a
 // publish is attempted. Operators therefore cannot see, ahead of time, which
 // requirements pass and which block.
 //
-// getPublishReadiness turns the SAME 8 checks into a STRUCTURED, per-item verdict
+// getPublishReadiness turns the SAME checks into a STRUCTURED, per-item verdict
 // (pass / fail / na + a "fix it" link) that the app can render as a checklist and
 // aggregate on the control tower — so the operator judges publishability inside
 // the app instead of relying on an external analysis.
@@ -23,8 +23,10 @@
 import {
   validateForRegistration,
   evaluateOriginTruth,
+  COST_UNKNOWN_GATE_MESSAGE,
   type LocalProduct,
 } from './product-builder';
+import { hasCost } from '../products/product-margin';
 import {
   classifyUnitPricePolicy,
   validateUnitPriceFields,
@@ -32,15 +34,18 @@ import {
 } from './unit-price-policy';
 import { calcUploadReadiness, type ReadinessInput } from '../upload-readiness';
 
-export type CheckStatus = 'pass' | 'fail' | 'na';
+// 'warn' = needs attention but does not block; it is not counted as passed.
+export type CheckStatus = 'pass' | 'fail' | 'na' | 'warn';
 
-// Stable keys — the 8 HARD BLOCK checks of validateForRegistration, in
+// Stable keys — the 9 checks of validateForRegistration (cost only blocks an
+// unpublished product), in
 // operator-workflow order. The UI maps these to Korean labels/messages.
 export type CheckKey =
   | 'name'
   | 'category'
   | 'mainImage'
   | 'salePrice'
+  | 'cost'
   | 'address'
   | 'readiness'
   | 'unitPrice'
@@ -67,7 +72,7 @@ export interface PublishReadiness {
   ready: boolean;
   /** Checks that are pass OR na (na = 통과 취급, spec §2-A). */
   passed: number;
-  /** Always the full check count (spec badge "발행 준비 X/8"). */
+  /** Always the full check count (spec badge "발행 준비 X/9"). */
   total: number;
   checks: ReadinessCheck[];
   /** Live on Naver (naverProductId present). #240 강화 — 등록상태 한 줄. */
@@ -158,6 +163,19 @@ export function getPublishReadiness(
       message: ok ? 'Sale price is set' : 'Sale price must be greater than 0',
       fixHref: editHref,
       detail: product.salePrice > 0 ? String(product.salePrice) : undefined,
+    });
+  }
+
+  // supply price known (hasCost, single rule). Unknown: blocks a new publish,
+  // only warns on a product already on Naver (mirrors the gate).
+  {
+    const ok = hasCost(product.supplierPrice);
+    checks.push({
+      key: 'cost',
+      label: 'Supply price',
+      status: ok ? 'pass' : product.naverProductId ? 'warn' : 'fail',
+      message: ok ? 'Supply price is set' : COST_UNKNOWN_GATE_MESSAGE,
+      fixHref: editHref,
     });
   }
 

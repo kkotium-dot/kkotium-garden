@@ -12,7 +12,10 @@
 // 않는다).
 // ============================================================================
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+
 export function translateGateMessage(msg: string): string {
+  if (msg.startsWith('Supply price unknown')) return costUnknown.warning;
   if (msg.startsWith('Product name is required')) return '상품명이 필요해요 (최소 5자)';
   if (msg.startsWith('Valid Naver leaf category code required')) {
     const m = msg.match(/got "([^"]*)"/);

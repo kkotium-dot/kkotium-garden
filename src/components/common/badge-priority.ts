@@ -40,7 +40,7 @@ export const BADGE_PRIORITY = {
   stock: 40,
   /** 발행/판매 상태(#240). */
   registration: 50,
-  /** 발행 준비도 N/8. */
+  /** 발행 준비도 N/9. */
   readiness: 60,
   /** 상품명 등급 — 개선 여지. */
   nameGrade: 70,
