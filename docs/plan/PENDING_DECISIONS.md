@@ -379,3 +379,8 @@
 - 05:02: "이걸 회신 코드에 이어서 진행하면 된다는건가요?" (answer: the git-email message needs no sending; Mac repo already changed)
 - 05:07: "위의 사항 전부 권고사항대로 진행합니다." -> PR #63 (0328b76) merge OK; STORE = do not suspend in the store for now (alerts first); 43454814 + 0-won published products = "원가 미확인" display, no value filling.
 - 05:11: "1. PR #64(7478d5e) 병합 ... 네" / "2. 원가 미확인 지시서 ... 네" / "3. R4-390(Code A) ... 권장안으로 진행할게요" -> R4-390 = keep the 18px right inset on the 390 receipt.
+
+## 2026-12-24 13:06 (verbatim)
+- 54078486: "구매자에게 안내해놓은 상태입니다. 이부분은 신경안써도됩니다 스토어에는 판매 중지 처리해놨어요 전시는 해놔야해요 그래야 검색해서 유입이라도 되며 제고가 생기면 풀수있기때문이죠. 보통 품절로 잘 돌려놓지 않습니다."
+- Applied: 54078486 closed on the operator side (buyer notified, store suspended by the operator). Principle reconfirmed (#443): keep supply-cut listings displayed, do not mark sold out, do not delete.
+- Instruction: "이어서 병렬작업 누락없이 진행합니다."

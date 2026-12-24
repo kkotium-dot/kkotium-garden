@@ -7,13 +7,13 @@ Base main 57066ed. Stages: 1 visible in production, 2 merging/deploying, 3 PR wa
 | 1 | PR #59 receipt B (400px right column), 3-width production measurement | 1 | - | closed (Code A measured 1440/834/390, overflow 0, console 0) |
 | 2 | R4-390 keep 18px inset | 1 | - | closed |
 | 3 | PR #63 supply-cut label + margin-recalc flag | 1 (6513b33) | - | check counts on product list (224 waiting; unpublished drafts with sourceGone may now fall under "supplier check needed") |
-| 4 | PR #64 paid-order-on-supply-gone alert + unreadable-sync alert | 1 (26ae7ac) | - | first natural run: order-sync 10:58 KST via catch-up, outcome ok after merge. 20:00 KST run + STOCK_ALERT channel still to watch. Real Discord send untested |
+| 4 | PR #64 paid-order-on-supply-gone alert + unreadable-sync alert | 1 (26ae7ac) | - | first natural run after merge: order-sync row at 10:58 KST (01:58 UTC) is the 01:00 UTC Vercel cron arriving late (not a catch-up run), outcome ok. 20:00 KST run + STOCK_ALERT channel still to watch. Real Discord send untested |
 | 5 | PR #65 cost-unknown display (211 zero-cost, 200 published) | 1 (57066ed) | Code A | screens not yet checked: price review list, product list, 43454814 detail, detail page, profitability, Excel, Discord wording |
 | 6 | STORE suspension of the 14 (and other supply-cut) listings | 6 | operator | not done by decision; needs explicit GO + 14-row list |
 | 7 | D-GONE 14 high candidates (7 match, 4 confirm, 3 partial) | 6 | operator + Code B | link only after preview + GO |
-| 8 | 54078486 (deadline 12-24 23:59) | 6 | operator | decide cancel/buyer notice today |
+| 8 | 54078486 | closed | operator | buyer notified and store suspended by the operator (13:06); listing stays displayed |
 | 9 | D-ASSET cutout + Korean handwriting font | 6 | operator | 23:00 KST reminder, do not ask earlier |
-| 10 | D-CRONLOG: original 01:00 UTC order-sync row missing, only catch-up row 01:58 UTC | 5 | Code B | investigate whether Vercel cron call is logged |
+| 10 | D-CRONLOG: no row is missing (20 scheduled = 20 rows); the 01:58 UTC row is the 01:00 cron arriving late, 4 failures logged as upstream_unavailable | closed | Code B | docs fix in PR #67 |
 | 11 | D-SHIPFEE-FIX stored-value correction beyond the 28 | 5 | Code B | recount, then preview + GO |
 | 12 | Snapshot over-read review (Supabase egress) | 5 | Code B | before the Supabase grace period ends 1/12 |
 | 13 | Private switch for the repo | 6 | operator | new commits already carry noreply author; flip to private, then push one code commit and confirm Vercel deploys it |
