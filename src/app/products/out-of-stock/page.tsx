@@ -306,6 +306,7 @@ export default function DispositionQueuePage() {
         });
         const j = await r.json();
         if (!j.success) throw new Error(j.error ?? 'preview failed');
+        if (j.wouldBlockRealPut) throw new Error(j.wouldBlockRealPut);
         rows.push({
           productId: p.id, name: p.name, ok: true,
           changed: j.changedTopLevelFields ?? [],

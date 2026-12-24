@@ -17,6 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { updateProductPrice, updateProductStock } from '@/lib/naver/api-client';
 import { writeLinkFields } from '@/lib/product-link';
+import { costPutBlock } from '@/lib/naver/cost-put-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,12 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const dryRun = body?.dryRun !== false;
   const confirm = body?.confirm === true;
   const willWrite = !dryRun && confirm;
+
+  // Stock 0 only stops selling, so it stays open when the cost is unknown.
+  const costBlock = costPutBlock(product.supplierPrice, field === 'stock' && value === 0);
+  if (willWrite && costBlock) {
+    return NextResponse.json({ success: false, error: costBlock, stage: 'COST_UNKNOWN' }, { status: 409 });
+  }
 
   try {
     if (willWrite) {
@@ -87,6 +94,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       dryRun: !willWrite,
       goGated: !willWrite && !dryRun, // requested a write without confirm
       margin,
+      wouldBlockRealPut: costBlock,
       ...result,
     });
   } catch (e) {
