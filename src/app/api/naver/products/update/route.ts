@@ -13,6 +13,8 @@
 //   - The real PUT runs ONLY when `confirm === true` AND `dryRun !== true`.
 //   - Any other call (default, or dryRun:true) returns a dryRun preview and
 //     never touches Naver. A bare call can never mutate the live product.
+//   - Unknown cost (supply price 0) refuses the real PUT even with confirm:true
+//     (stage COST_UNKNOWN); the dryRun preview reports the reason.
 //
 // Image change parity with register: when a fresh representative/detail image
 // is present, it is uploaded to Naver first (external URL -> shop-phinf), then
@@ -23,6 +25,7 @@ import { prisma } from '@/lib/prisma';
 import { naverRequest, NaverApiError, uploadImagesToNaver, getProduct } from '@/lib/naver/api-client';
 import { buildNaverProductPayload } from '@/lib/naver/product-builder';
 import { loadNaverUpdateContext } from '@/lib/naver/load-update-context';
+import { costPutBlock } from '@/lib/naver/cost-put-gate';
 import { normalizeCustomerBenefit, toNaverCustomerBenefit } from '@/lib/products/customer-benefit';
 
 // v2 상품 수정 null 방어 (권위=NAVER_STORE_OPERATIONS_UPDATE_2026-07-09 §4-C):
@@ -239,6 +242,8 @@ export async function POST(request: NextRequest) {
 
     const { product, validation, deliveryInfo, noticeAssets, storeName } = ctx;
 
+    const costBlock = costPutBlock(product.supplierPrice);
+
     // 8. dryRun preview — build with Supabase/Cloudinary URLs (no Naver upload,
     // no PUT). Mirrors register's dryRun so the operator can fact-check.
     if (isDryRun) {
@@ -258,11 +263,12 @@ export async function POST(request: NextRequest) {
         fieldsRequested: Array.isArray(fields) ? fields : null,
         validation,
         nullDefense: defense.notes,
-        wouldBlockRealPut: defense.leafCategoryIdInvalid
+        costUnknown: costBlock !== null,
+        wouldBlockRealPut: costBlock ?? (defense.leafCategoryIdInvalid
           ? '카테고리코드가 앱 DB와 네이버 양쪽 모두에서 확인되지 않아 실 수정(confirm:true)은 차단됩니다 — 카테고리를 먼저 지정하세요.'
           : defense.getFailed
             ? '네이버 현재 상품 정보를 읽지 못해 실 수정(confirm:true)은 차단됩니다 — 네이버 연결 상태를 확인하세요.'
-            : null,
+            : null),
         payloadPreview: {
           name: payload.originProduct.name,
           leafCategoryId: payload.originProduct.leafCategoryId,
@@ -290,6 +296,11 @@ export async function POST(request: NextRequest) {
         },
         note: '실 수정 미실행 — confirm:true 로 호출해야 PUT (비가역). 전체 페이로드 교체이므로 누락 필드는 제거됨에 주의.',
       });
+    }
+
+    // Unknown cost: refuse before any Naver call (no image upload, no GET, no PUT).
+    if (costBlock) {
+      return NextResponse.json({ success: false, error: costBlock, stage: 'COST_UNKNOWN' }, { status: 409 });
     }
 
     // 9. Real update — upload images to Naver first (external URL -> shop-phinf),

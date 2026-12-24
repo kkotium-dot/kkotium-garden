@@ -2,6 +2,9 @@
 
 > 이전 판(12-09)은 이 아래 "이전 인계"에 그대로 보존. 열린 질문은 `docs/plan/OPEN_QUESTIONS.md`가 원천.
 
+## 12-25 Code B: PUT-GATE
+- 원가 미확인 상품의 네이버 쓰기 차단(f73a629), PR 병합 대기. 상세 `CODE_RESULT_2026-12-25_PUT_GATE.md`. 열린 결정 BATCH-REG-COST.
+
 ## 12-23 상태
 - main: #52(손글씨 폰트)·#53(재고 점검 시간 배분+켜질 때 따라잡기)·#54(오너클랜 재고 읽기 시간 한도 수정, 9a48761) 병합. 네이버 쓰기 0건, 디스코드 수동 발송 0건.
 - 대표님 액션 대기: 새 누끼·한글 손글씨 폰트 업로드, CRON_SECRET를 맥 catchup.env에 넣고 install-catchup.sh 실행.
