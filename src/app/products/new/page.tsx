@@ -5535,6 +5535,10 @@ const handleGenerate = async () => {
                 salePrice: Number(price) || 0,
                 supplierPrice: Number(supplierPrice) || 0,
                 shippingFee: Number(basicDeliveryFee) || 3000,
+                shipping_fee_type: deliveryFeeType,
+                supplierShippingFee: supplierShipFee !== '' && Number.isFinite(Number(supplierShipFee)) ? Number(supplierShipFee) : undefined,
+                freeShippingThreshold: deliveryFeeType === '조건부 무료' ? Number(conditionalFreeAmount) || undefined : undefined,
+                customer_benefit: { discountValue: Number(discountValue) || 0, discountUnit: discountUnit === '%' ? 'PERCENT' : 'WON' },
               });
               const gs = READINESS_GRADE_STYLE[rd.grade];
               const col = getReadinessColor(rd.score);

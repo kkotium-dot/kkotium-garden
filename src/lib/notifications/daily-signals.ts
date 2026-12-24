@@ -7,7 +7,7 @@
 
 import { productMarginInputs } from '@/lib/products/product-margin';
 import { calcHoneyScore } from '@/lib/honey-score';
-import { calcUploadReadiness } from '@/lib/upload-readiness';
+import { readinessMarginFields, calcUploadReadiness } from '@/lib/upload-readiness';
 import { computeRevivalScore, revivalSignalsFromProduct } from '@/lib/products/revival-score';
 import { loadTuningScores, type TuningSourceProduct } from '@/lib/products/tuning-signals';
 import { NAVER_CATEGORIES_FULL } from '@/lib/naver/naver-categories-full';
@@ -86,6 +86,7 @@ export async function computeOpsDigestSignals(
         mainImage: p.mainImage,
         salePrice: p.salePrice,
         supplierPrice: p.supplierPrice,
+        ...readinessMarginFields(p),
       });
       if (rd.failed.length === 0) publishReady.push({ name: p.name, productId: p.id });
     }

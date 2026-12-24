@@ -30,7 +30,7 @@ import {
   validateUnitPriceFields,
   type UnitPriceFields,
 } from './unit-price-policy';
-import { calcUploadReadiness, type ReadinessInput } from '../upload-readiness';
+import { calcUploadReadiness, readinessMarginFields, type ReadinessInput } from '../upload-readiness';
 
 export type CheckStatus = 'pass' | 'fail' | 'na';
 
@@ -186,7 +186,7 @@ export function getPublishReadiness(
       shippingTemplateId: hasShippingTemplate ? 'yes' : undefined,
       salePrice: product.salePrice,
       supplierPrice: product.supplierPrice,
-      shippingFee: product.shippingFee ?? 3000,
+      ...readinessMarginFields(product),
     };
     const readiness = calcUploadReadiness(readinessInput);
     const ok = readiness.grade !== 'D';

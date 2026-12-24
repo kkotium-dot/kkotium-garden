@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { Sprout, ArrowRight, PartyPopper } from 'lucide-react';
 import {
   calcUploadReadiness,
+  readinessMarginFields,
   getReadinessColor,
   type ReadinessItemId,
 } from '@/lib/upload-readiness';
@@ -52,7 +53,7 @@ function rankForCompletion(products: DashboardProduct[]): RankedItem[] {
         shippingTemplateId: p.shippingTemplateId,
         salePrice: p.salePrice,
         supplierPrice: p.supplierPrice,
-        shippingFee: p.shippingFee ?? 3000,
+        ...readinessMarginFields(p),
       });
       return {
         product: p,
