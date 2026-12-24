@@ -123,3 +123,8 @@
 - Merged and deployed: PR #65 (57066ed, cost-unknown display). Open PRs: none.
 - order-sync after #64: 10:58 KST (01:58 UTC) via catch-up, ok. Original 01:00 UTC row absent (D-CRONLOG).
 - Next: Code A checks #65 screens in production; Code B takes D-CRONLOG; operator decisions listed in OMISSION_AUDIT_2026-12-24b.md.
+
+## 2026-12-24 Code A (디자인 D1) 운영 실측 + 390폭 표 수정
+- #65 화면 실측(운영, 1440·834·390): 마진 목록 51건과 '원가 미확인 200개' 겹침 0, 상품 목록·43454814 상세에 마진 숫자 없음, 콘솔 0, 페이지 가로 넘침 0.
+- 수정: 가격 다시 보기 표가 390폭에서 잘리던 것 → 표 칸 가로 스크롤(`overflow-x-auto`). 배포 전이며, 운영 화면에 같은 클래스를 임시 적용해 3폭 확인. tsc 0.
+- 남은 관찰(수정 안 함): 원가 미확인 접힘 목록은 표 아래에 있음, 상품 상세에 '판매중지·대체상품 대기' 표시 없음, 수정 화면은 도매가 빈칸인데 '순마진 30% 미만' 경고가 뜸.
