@@ -395,3 +395,9 @@
 - 14:10: "제가 이내용 보내줬었나요?" (the Code B PR #68 reply, resent) / "이내용까지 확인하고 코드에 전달할 사항 없는지 확인합니다."
 - 14:11: "답변필요의 내용 모두 권고 개선안으로 승인이며 다시 코드내용 누락없이 업데이트해주세요 아직 전달 a,b둘다 안했어요"
 - Applied: PR #68 (9ade27b) merged -> 0582259, production deploy success. READY-MARGIN approved as "change, but report the number of products whose grade changes before merging". Code A and Code B messages not yet delivered as of 14:11 (reissued below in chat).
+
+## 2026-12-24 14:42 (verbatim)
+- "현재 스토어 디자인 전체적으로 적용된거아니죠? 온실 아틀리에 씨앗심기 등등 디테일한 사항들 아직 계획한것 적용이 안된거죠? 모든 작업 계획들 누락없이 더블체크 정확한 정보와 출처를 통해 교차검증하며 오류와 환각을 없애고 진행합니다. 이해되나요?"
+- "이어서 병렬작업 우선순위대로 누락없이 진행합니다."
+- Desktop finding (code + docs search, not a visual check of production): shell, dashboard, login and the work-page title strip are applied; work-page bodies (seed planting /products/new, product list) still use the old gray Tailwind styling (107 and 49 gray classes, 0 design-token uses); concept-board items (Mac-window right column on seed planting, flower-styling workroom iMessage/Preview/Finder, love-letters bubble, patrol sheet on the control tower) have no matching code. No written per-screen application plan exists -> D2-PLAN opened (see OPEN_QUESTIONS).
+- Open: PR #69 (f601375) and PR #70 (e05db78) merge approval; Q1 market-analysis 500 as next task.
