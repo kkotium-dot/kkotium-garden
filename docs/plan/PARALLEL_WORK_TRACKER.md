@@ -3548,3 +3548,5 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 
 ## rev — 2026-12-24 Code A: #65 운영 실측, 가격 다시 보기 390폭 표 잘림 수정
 - 실측은 읽기만(DB·네이버·디스코드 쓰기 0). 표 래퍼 overflow-hidden → overflow-x-auto 1줄.
+
+## rev — 2026-12-24 Code A: 씨앗심기 수정 화면 1024px 미만 세로 배치 (390 잘림 수정). market-analysis 500은 미처리.
