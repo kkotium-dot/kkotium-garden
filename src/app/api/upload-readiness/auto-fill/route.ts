@@ -16,6 +16,7 @@ import {
   AUTOFILLABLE_ITEMS,
   type AutoFillableItemId,
 } from '@/lib/upload-readiness-filler';
+import { hasCost } from '@/lib/products/product-margin';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,6 +90,7 @@ export async function POST(request: NextRequest) {
         success: true,
         suggestions: [],
         unfillable: nonAutofillable,
+        costUnknown: !hasCost(product.supplierPrice),
         autofillableRequested: [],
         autofillableSucceeded: [],
         message: '자동 채우기 가능한 항목이 없습니다. 셀러 수동 작업이 필요한 항목만 남아 있습니다.',
@@ -114,6 +116,7 @@ export async function POST(request: NextRequest) {
       success: true,
       suggestions,
       unfillable: nonAutofillable,
+      costUnknown: !hasCost(product.supplierPrice),
       autofillableRequested: autofillable,
       autofillableSucceeded: suggestions.map((s) => s.itemId),
     });

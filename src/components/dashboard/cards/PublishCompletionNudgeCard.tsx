@@ -34,7 +34,7 @@ function isTestResidue(p: DashboardProduct): boolean {
 interface RankedItem {
   product: DashboardProduct;
   score: number;
-  missing: { id: ReadinessItemId; short: string }[];
+  missing: { id: ReadinessItemId; text: string }[];
 }
 
 function rankForCompletion(products: DashboardProduct[]): RankedItem[] {
@@ -57,7 +57,10 @@ function rankForCompletion(products: DashboardProduct[]): RankedItem[] {
       return {
         product: p,
         score: readiness.score,
-        missing: readiness.failed.slice(0, 3).map((f) => ({ id: f.id, short: ITEM_TO_TAB[f.id]?.short ?? f.label })),
+        missing: readiness.failed.slice(0, 3).map((f) => ({
+          id: f.id,
+          text: f.costUnknown ? f.label : `${ITEM_TO_TAB[f.id]?.short ?? f.label} 부족`,
+        })),
       };
     })
     // 완주 임박 = 준비도 내림차순(§3 F-1) — 가장 적은 손질로 발행 가능한 것이 최상단.
@@ -120,7 +123,7 @@ export default function PublishCompletionNudgeCard({
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                         {missing.map((m) => (
                           <span key={m.id} style={{ fontSize: 10, fontWeight: 700, color: '#737373', background: '#FAFAFA', border: '1px solid #E5E5E5', borderRadius: 7, padding: '2px 7px' }}>
-                            {m.short} 부족
+                            {m.text}
                           </span>
                         ))}
                       </div>

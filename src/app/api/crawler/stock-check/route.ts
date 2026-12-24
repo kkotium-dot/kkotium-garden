@@ -9,6 +9,7 @@ import * as iconv from 'iconv-lite';
 import * as cheerio from 'cheerio';
 import { sendDiscord, buildStockAlertEmbed, buildPriceChangeEmbed } from '@/lib/discord';
 import { calcHoneyScore } from '@/lib/honey-score';
+import { hasCost } from '@/lib/products/product-margin';
 import { readSubstituteInfo, hasSubstitutePlan } from '@/lib/product-link';
 
 // ── OOS detection patterns (Korean supplier sites) ──────────────────────────
@@ -252,7 +253,7 @@ export async function POST(req: Request) {
         const hs = calcHoneyScore({ salePrice: 0, supplierPrice: r.previousPrice });
         return {
           id: r.productId, name: r.productName, sku: r.sku, salePrice: 0,
-          honeyScore: hs.total, honeyGrade: hs.grade, netMarginRate: hs.netMarginRate,
+          honeyScore: hs.total, honeyGrade: hs.grade, netMarginRate: hasCost(r.previousPrice) ? hs.netMarginRate : null,
           alternatives: alts,
         };
       }));
@@ -273,12 +274,14 @@ export async function POST(req: Request) {
     }
 
     // #💰가격-변동
-    if (priceChanges.length > 0) {
+    // Cost unknown on either side: there is no margin to compare (same as PATCH).
+    const marginChanges = priceChanges.filter(r => hasCost(r.previousPrice) && hasCost(r.detectedPrice));
+    if (marginChanges.length > 0) {
       // Need salePrice from product for margin calc — fetch from results
       const productMap = new Map(productsWithUrls.map(p => [p.id, p]));
 
       const embed = buildPriceChangeEmbed({
-        changes: priceChanges.map(r => {
+        changes: marginChanges.map(r => {
           const p = productMap.get(r.productId);
           const salePrice = p?.sale_price ?? 0;
           const naverFee = salePrice * 0.055;

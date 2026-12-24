@@ -16,6 +16,7 @@
 //   5. Footer  — cancel + apply (with selected count)
 //   6. Done    — score-up toast + auto-close
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Sparkles, X, CheckCircle2, ChevronRight, AlertCircle,
@@ -148,6 +149,7 @@ export default function AutoFillModal({
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [suggestions, setSuggestions] = useState<AutoFillSuggestion[]>([]);
   const [unfillable, setUnfillable] = useState<NonAutoFillableItemId[]>([]);
+  const [noCost, setNoCost] = useState(false);
 
   // Selection state
   // Product-name modes are radio-style (only one applies — all overwrite the name field)
@@ -177,6 +179,7 @@ export default function AutoFillModal({
         }
         const sugs: AutoFillSuggestion[] = Array.isArray(data.suggestions) ? data.suggestions : [];
         const unf: NonAutoFillableItemId[] = Array.isArray(data.unfillable) ? data.unfillable : [];
+        setNoCost(data.costUnknown === true);
         setSuggestions(sugs);
         setUnfillable(unf);
 
@@ -520,7 +523,7 @@ export default function AutoFillModal({
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {unfillable.map((id) => (
-                      <ManualItemCard key={id} productId={productId} itemId={id} />
+                      <ManualItemCard key={id} productId={productId} itemId={id} noCost={noCost} />
                     ))}
                   </div>
                 </section>
@@ -673,12 +676,16 @@ function SuggestionCard({
 
 // ── Sub-component: manual-only item card with deep-link ──────────────────────
 function ManualItemCard({
-  productId, itemId,
+  productId, itemId, noCost,
 }: {
   productId: string;
   itemId: NonAutoFillableItemId;
+  noCost: boolean;
 }) {
-  const meta = NON_FILL_META[itemId];
+  // Supply price unknown: ask for the cost, do not call it a low margin.
+  const meta = itemId === 'net_margin' && noCost
+    ? { ...NON_FILL_META.net_margin, label: costUnknown.label, description: costUnknown.tooltip }
+    : NON_FILL_META[itemId];
   const Icon = meta.Icon;
   const href = `/products/new?edit=${productId}&focus=${meta.tab}`;
 

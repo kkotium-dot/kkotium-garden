@@ -3,6 +3,7 @@
 // 꼬띠 AI + 네이버 통합 평가 로직
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 import { hasCost } from '@/lib/products/product-margin';
 import type {
   KkottiEvaluation,
@@ -157,7 +158,9 @@ function getMessage(score: number, breakdown: any): string {
 function getSuggestions(product: ProductData, breakdown: any): string[] {
   const suggestions: string[] = [];
 
-  if (breakdown.margin < 15) {
+  if (!hasCost(product.supplierPrice)) {
+    suggestions.push(costUnknown.warning);
+  } else if (breakdown.margin < 15) {
     const targetMargin = 30;
     const targetPrice = Math.ceil(product.supplierPrice / (1 - targetMargin / 100));
     suggestions.push(`판매가를 ${targetPrice.toLocaleString()}원으로 올려보세요 (마진 ${targetMargin}%)`);

@@ -2,6 +2,8 @@
 
 import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 import { hasCost } from '@/lib/products/product-margin';
+import InventoryBadge from '@/components/products/InventoryBadge';
+import { useInventoryBadges } from '@/lib/hooks/useInventoryBadges';
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -16,6 +18,9 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiDone, setAiDone] = useState(false);
+  // Same badge and inputs as the product list (verdict: disposition.ts).
+  const { byProductId } = useInventoryBadges();
+  const inventory = byProductId[productId];
 
   const handleAiKeywords = async () => {
     if (!product) return;
@@ -79,6 +84,20 @@ export default function ProductDetailPage() {
         </Link>
         <h1 className="text-2xl font-bold text-gray-800 mt-4">{product.name}</h1>
         <p className="text-sm text-gray-500">SKU: {product.sku}</p>
+        {inventory && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <InventoryBadge
+              inv={inventory}
+              mode={product.naverProductId ? 'selling' : 'sourcing'}
+              product={{
+                salesCount: product.salesCount,
+                lastSaleDate: product.lastSaleDate,
+                naverProductId: product.naverProductId,
+                naverStatusType: product.naver_status_type,
+              }}
+            />
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

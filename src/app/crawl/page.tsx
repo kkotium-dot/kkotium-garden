@@ -23,6 +23,8 @@ import { useSellerGrade } from '@/lib/hooks/useSellerGrade';
 import { calcPrefillSalePrice, calcMarketSalePrice, calcNetMargin } from '@/lib/naver-margin-advisor';
 import { encodePrefill, type CrawlPrefillInput, type RawPrefillOption } from '@/lib/crawl/prefill-schema';
 import { resolveSourceInput } from '@/lib/sources/url-resolver';
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+import { hasCost } from '@/lib/products/product-margin';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface CrawledOption {
@@ -1295,8 +1297,8 @@ function CrawlPageInner() {
                   {[
                     { label:'손익분기', value: sBreakeven > 0 ? `${sBreakeven.toLocaleString()}원` : '—', color:'#555' },
                     { label:`수수료${formatFeeRate(naverFeeRate)}`, value:`${sCommission.toLocaleString()}원`, color:'#c2410c' },
-                    { label:'순이익', value:`${(sellPrice - supPrice - sShipNet - sCommission).toLocaleString()}원`, color: (sellPrice-supPrice-sShipNet-sCommission)>=0?'#15803d':'#b91c1c' },
-                    { label:'순마진율', value:`${sNetMargin.toFixed(1)}%`, color: sNetMargin>=20?'#15803d':sNetMargin>=10?'#c2410c':'#b91c1c' },
+                    { label:'순이익', value: hasCost(supPrice) ? `${(sellPrice - supPrice - sShipNet - sCommission).toLocaleString()}원` : costUnknown.label, color: !hasCost(supPrice) ? '#b45309' : (sellPrice-supPrice-sShipNet-sCommission)>=0?'#15803d':'#b91c1c' },
+                    { label:'순마진율', value: hasCost(supPrice) ? `${sNetMargin.toFixed(1)}%` : costUnknown.label, color: !hasCost(supPrice) ? '#b45309' : sNetMargin>=20?'#15803d':sNetMargin>=10?'#c2410c':'#b91c1c' },
                   ].map(({ label, value, color }) => (
                     <div key={label}><p style={{ fontSize:10, color:'#888', margin:'0 0 3px' }}>{label}</p><p style={{ fontSize:14, fontWeight:900, color, margin:0 }}>{value}</p></div>
                   ))}
@@ -1597,8 +1599,8 @@ function CrawlPageInner() {
                             <div style={{ color:'#ddd', fontSize:16, fontWeight:300 }}>/</div>
                             <div>
                               <p style={{ fontSize:10, color:'#aaa', margin:'0 0 2px' }}>예상 수익</p>
-                              <p style={{ fontSize:13, fontWeight:700, color: (saleP-(r.editedPrice??r.supplierPrice??0)-crawlShipNet(r.shipFee))>0?'#15803d':'#b91c1c', margin:0 }}>
-                                {(saleP - (r.editedPrice??r.supplierPrice??0) - crawlShipNet(r.shipFee)).toLocaleString()}원
+                              <p style={{ fontSize:13, fontWeight:700, color: !hasCost(supCost) ? '#b45309' : (saleP-supCost-crawlShipNet(r.shipFee))>0?'#15803d':'#b91c1c', margin:0 }}>
+                                {hasCost(supCost) ? `${(saleP - supCost - crawlShipNet(r.shipFee)).toLocaleString()}원` : costUnknown.label}
                               </p>
                             </div>
                           </div>
