@@ -22,6 +22,7 @@ import {
 import Link from 'next/link';
 import {
   calcUploadReadiness,
+  readinessMarginFields,
   READINESS_GRADE_STYLE,
   getReadinessColor,
   type ReadinessItemId,
@@ -379,7 +380,7 @@ export default function UploadReadinessWidget({
           shippingTemplateId: (p as any).shippingTemplateId ?? (p as any).shipping_template_id,
           salePrice: p.salePrice,
           supplierPrice: p.supplierPrice,
-          shippingFee: (p as any).shippingFee ?? 3000,
+          ...readinessMarginFields(p),
         });
         // Issue #3 fix: if we have an optimistic override for this product
         // (= AI fill was just applied), trust the server-canonical newScore over

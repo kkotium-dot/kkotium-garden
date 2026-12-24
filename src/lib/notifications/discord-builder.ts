@@ -359,11 +359,12 @@ export function buildFourModeRecommendEmbed(params: FourModeEmbedParams): Discor
       situationLines.push(`_${meta.emptyNote}_`);
     } else {
       m.items.forEach((opp, i) => {
-        const margin = opp.estimatedMargin.toFixed(0);
+        // Sourcing candidates carry no cost (estimatedMargin stays 0): no margin to show.
+        const margin = opp.estimatedMargin > 0 ? `${C.netMargin} ${opp.estimatedMargin.toFixed(0)}%` : costUnknown.label;
         const rt = (opp as { recoType?: RecoTypeTag | null }).recoType;
         const typeTag = rt ? `${rt.emoji} ${rt.label} ` : '';
         situationLines.push(
-          `${i + 1}. ${typeTag}**${opp.keyword}** — ${C.netMargin} ${margin}% / 경쟁 ${opp.competition} / ${opp.monthlySearchVolume.toLocaleString()}회/월`
+          `${i + 1}. ${typeTag}**${opp.keyword}** — ${margin} / 경쟁 ${opp.competition} / ${opp.monthlySearchVolume.toLocaleString()}회/월`
         );
       });
     }

@@ -9,7 +9,8 @@ import * as iconv from 'iconv-lite';
 import * as cheerio from 'cheerio';
 import { sendDiscord, buildStockAlertEmbed, buildPriceChangeEmbed } from '@/lib/discord';
 import { calcHoneyScore } from '@/lib/honey-score';
-import { hasCost } from '@/lib/products/product-margin';
+import { hasCost, productMargin, productMarginInputs } from '@/lib/products/product-margin';
+import { getStoredMarginRates } from '@/lib/seller-grade.server';
 import { readSubstituteInfo, hasSubstitutePlan } from '@/lib/product-link';
 
 // ── OOS detection patterns (Korean supplier sites) ──────────────────────────
@@ -233,6 +234,23 @@ export async function POST(req: Request) {
     let stockSent = false;
     let priceSent = false;
 
+    // Margins in both messages come from the single rule (product-margin.ts).
+    const rates = await getStoredMarginRates();
+    const pricing = new Map((await prisma.product.findMany({
+      where: { id: { in: [...newlyOos, ...priceChanges].map(r => r.productId) } },
+      select: {
+        id: true, salePrice: true, shippingFee: true, shipping_fee_type: true, supplierShippingFee: true,
+        freeShippingThreshold: true, instant_discount: true, customer_benefit: true,
+      },
+    })).map(p => [p.id, p]));
+    // null = no margin to show (cost or sale price unknown).
+    const marginOf = (id: string, cost: number | null | undefined): number | null => {
+      const p = pricing.get(id);
+      if (!p || !hasCost(cost) || p.salePrice <= 0) return null;
+      const { shipping, instantDiscount } = productMarginInputs(p);
+      return productMargin(cost, p.salePrice, shipping, rates, instantDiscount).margin;
+    };
+
     // #📦재고-알림
     if (newlyOos.length > 0) {
       // P4 (#223): substitute plan now comes from substitute_info (was the dead
@@ -250,10 +268,12 @@ export async function POST(req: Request) {
             }))
           : [];
 
-        const hs = calcHoneyScore({ salePrice: 0, supplierPrice: r.previousPrice });
+        const row = pricing.get(r.productId);
+        const salePrice = row?.salePrice ?? 0;
+        const hs = calcHoneyScore({ salePrice, supplierPrice: r.previousPrice, ...(row ? productMarginInputs(row) : {}) });
         return {
-          id: r.productId, name: r.productName, sku: r.sku, salePrice: 0,
-          honeyScore: hs.total, honeyGrade: hs.grade, netMarginRate: hasCost(r.previousPrice) ? hs.netMarginRate : null,
+          id: r.productId, name: r.productName, sku: r.sku, salePrice,
+          honeyScore: hs.total, honeyGrade: hs.grade, netMarginRate: marginOf(r.productId, r.previousPrice),
           alternatives: alts,
         };
       }));
@@ -274,33 +294,24 @@ export async function POST(req: Request) {
     }
 
     // #💰가격-변동
-    // Cost unknown on either side: there is no margin to compare (same as PATCH).
-    const marginChanges = priceChanges.filter(r => hasCost(r.previousPrice) && hasCost(r.detectedPrice));
+    // Cost or sale price unknown: there is no margin to compare (same as PATCH).
+    const marginChanges = priceChanges.flatMap(r => {
+      const oldMargin = marginOf(r.productId, r.previousPrice);
+      const newMargin = marginOf(r.productId, r.detectedPrice);
+      if (oldMargin === null || newMargin === null) return [];
+      return [{
+        productId: r.productId,
+        productName: r.productName,
+        sku: r.sku,
+        oldPrice: r.previousPrice,
+        newPrice: r.detectedPrice!,
+        changePct: r.changePct,
+        oldMargin,
+        newMargin,
+      }];
+    });
     if (marginChanges.length > 0) {
-      // Need salePrice from product for margin calc — fetch from results
-      const productMap = new Map(productsWithUrls.map(p => [p.id, p]));
-
-      const embed = buildPriceChangeEmbed({
-        changes: marginChanges.map(r => {
-          const p = productMap.get(r.productId);
-          const salePrice = p?.sale_price ?? 0;
-          const naverFee = salePrice * 0.055;
-          const oldMargin = p && salePrice > 0
-            ? ((salePrice - r.previousPrice - naverFee - 3000) / salePrice) * 100 : 0;
-          const newMargin = p && salePrice > 0 && r.detectedPrice
-            ? ((salePrice - r.detectedPrice - naverFee - 3000) / salePrice) * 100 : 0;
-          return {
-            productId: r.productId,
-            productName: r.productName,
-            sku: r.sku,
-            oldPrice: r.previousPrice,
-            newPrice: r.detectedPrice!,
-            changePct: r.changePct,
-            oldMargin,
-            newMargin,
-          };
-        }),
-      });
+      const embed = buildPriceChangeEmbed({ changes: marginChanges });
 
       const res = await sendDiscord('PRICE_CHANGE', '', [embed]);
       priceSent = res.ok;

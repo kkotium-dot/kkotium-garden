@@ -9,7 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { calcUploadReadiness, type ReadinessItemId } from '@/lib/upload-readiness';
+import { calcUploadReadiness, readinessMarginFields, type ReadinessItemId } from '@/lib/upload-readiness';
 import {
   autoFillAll,
   partitionReadinessItems,
@@ -52,6 +52,12 @@ export async function POST(request: NextRequest) {
         shipping_template_id: true,
         salePrice: true,
         supplierPrice: true,
+        shipping_fee_type: true,
+        shippingFee: true,
+        supplierShippingFee: true,
+        freeShippingThreshold: true,
+        instant_discount: true,
+        customer_benefit: true,
       },
     });
 
@@ -78,6 +84,7 @@ export async function POST(request: NextRequest) {
         shippingTemplateId: product.shipping_template_id,
         salePrice: product.salePrice,
         supplierPrice: product.supplierPrice,
+        ...readinessMarginFields(product),
       });
       itemIds = readiness.failed.map((f) => f.id);
     }
@@ -339,6 +346,12 @@ export async function PATCH(request: NextRequest) {
         images: true,
         salePrice: true,
         supplierPrice: true,
+        shipping_fee_type: true,
+        shippingFee: true,
+        supplierShippingFee: true,
+        freeShippingThreshold: true,
+        instant_discount: true,
+        customer_benefit: true,
         shipping_template_id: true,
       },
     });
@@ -354,6 +367,7 @@ export async function PATCH(request: NextRequest) {
       shippingTemplateId: updated.shipping_template_id,
       salePrice: updated.salePrice,
       supplierPrice: updated.supplierPrice,
+      ...readinessMarginFields(updated),
     });
 
     return NextResponse.json({

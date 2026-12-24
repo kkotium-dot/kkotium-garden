@@ -3,7 +3,9 @@
 // Used by: products/new (side panel), reactivation cards, products table, excel modal
 
 import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
-import { hasCost } from '@/lib/products/product-margin';
+import {
+  hasCost, netSalePrice, productMargin, productMarginInputs,
+} from '@/lib/products/product-margin';
 
 // ── Abuse word blacklist (Naver algorithm penalty triggers) ──────────────────
 export const ABUSE_WORDS = [
@@ -73,6 +75,25 @@ export interface ReadinessInput {
   salePrice?: number | null;
   supplierPrice?: number | null;
   shippingFee?: number | null;
+  // The rest of what the single margin rule reads from a product row.
+  shipping_fee_type?: string | null;
+  supplierShippingFee?: number | null;
+  freeShippingThreshold?: number | null;
+  instant_discount?: unknown;
+  customer_benefit?: unknown;
+}
+
+/** Spread into calcUploadReadiness so every screen judges the same margin. */
+export function readinessMarginFields(p: Pick<ReadinessInput,
+  'shipping_fee_type' | 'shippingFee' | 'supplierShippingFee' | 'freeShippingThreshold' | 'instant_discount' | 'customer_benefit'>) {
+  return {
+    shipping_fee_type: p.shipping_fee_type,
+    shippingFee: p.shippingFee,
+    supplierShippingFee: p.supplierShippingFee,
+    freeShippingThreshold: p.freeShippingThreshold,
+    instant_discount: p.instant_discount,
+    customer_benefit: p.customer_benefit,
+  };
 }
 
 // ── Output type ──────────────────────────────────────────────────────────────
@@ -119,7 +140,6 @@ export function calcUploadReadiness(input: ReadinessInput): ReadinessResult {
     shippingTemplateId,
     salePrice = 0,
     supplierPrice = 0,
-    shippingFee = 3000,
   } = input;
 
   const safeKeywords = Array.isArray(keywords) ? keywords.filter(Boolean) : [];
@@ -179,19 +199,14 @@ export function calcUploadReadiness(input: ReadinessInput): ReadinessResult {
   // 10. Shipping template connected
   const shippingPassed = !!(shippingTemplateId && shippingTemplateId.length > 0);
 
-  // 11. Net margin >= 30%
+  // 11. Net margin >= 30% — product-margin.ts, the single rule, at the default
+  // grade fee (the same basis as the list's 꿀통지수 margin).
   const sp  = salePrice     ?? 0;
   const sup = supplierPrice ?? 0;
-  const sf  = shippingFee   ?? 3000;
-  const NAVER_FEE_RATE = 0.05733;
-  let netMarginPassed = false;
   const costKnown = hasCost(sup);
-  if (sp > 0 && costKnown) {
-    const naverFee   = sp * NAVER_FEE_RATE;
-    const netProfit  = sp - sup - sf - naverFee;
-    const netMargin  = netProfit / sp;
-    netMarginPassed  = netMargin >= 0.30;
-  }
+  const { shipping, instantDiscount } = productMarginInputs(input);
+  const netMarginPassed = costKnown && netSalePrice(sp, instantDiscount) > 0
+    && productMargin(sup, sp, shipping, undefined, instantDiscount).margin >= 30;
 
   // ── Build items ────────────────────────────────────────────────────────────
   const items: ReadinessItem[] = [
@@ -293,7 +308,12 @@ export function calcUploadReadiness(input: ReadinessInput): ReadinessResult {
   ];
 
   // ── Calculate score (sum of weights for passed items) ─────────────────────
-  const score = items.reduce((acc, item) => (item.passed ? acc + item.weight : acc), 0);
+  // Cost unknown: the margin item leaves the calculation (not scored as 0), so
+  // the score is the share of the remaining weight.
+  const counted = items.filter((i) => !i.costUnknown);
+  const total = counted.reduce((acc, i) => acc + i.weight, 0);
+  const earned = counted.reduce((acc, i) => (i.passed ? acc + i.weight : acc), 0);
+  const score = Math.round((earned / total) * 100);
 
   // ── Grade ─────────────────────────────────────────────────────────────────
   const grade: ReadinessResult['grade'] =

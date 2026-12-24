@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { calcHoneyScore } from '@/lib/honey-score';
 import { getReactivationReason, type ReactivationReason } from '@/lib/daily-slots';
-import { calcUploadReadiness, getReadinessColor } from '@/lib/upload-readiness';
+import { calcUploadReadiness, readinessMarginFields, getReadinessColor } from '@/lib/upload-readiness';
 import NameDiagnosisBadge, { type NameBadgeData } from '@/components/products/NameDiagnosisBadge';
 import InventoryBadge from '@/components/products/InventoryBadge';
 import { useInventoryBadges } from '@/lib/hooks/useInventoryBadges';
@@ -34,6 +34,10 @@ interface Product {
   naverProductId?: string | null;
   naver_status_type?: string | null;
   salesCount?: number | null;
+  // Inputs of the single margin rule (product-margin.ts), from /api/products.
+  shippingFee?: number | null; shipping_fee_type?: string | null;
+  supplierShippingFee?: number | null; freeShippingThreshold?: number | null;
+  instant_discount?: number | null;
   // #58 근본수정 (2026-09-22) — SeoEditDrawer(/naver-seo가 이미 검증한 우측
   // 슬라이딩 편집 캔버스)를 그대로 재사용하기 위한 필드. /api/products가
   // 이미 select에서 내려주고 있었음(route.ts 129~131줄) — 프론트 타입
@@ -490,6 +494,7 @@ function ReactivationPageInner() {
                         mainImage: item.product.mainImage,
                         salePrice: item.product.salePrice,
                         supplierPrice: item.product.supplierPrice,
+                        ...readinessMarginFields(item.product),
                       });
                       const col = getReadinessColor(rd.score);
                       const failSnippets = rd.failed.slice(0, 2).map(f => f.label).join(', ');

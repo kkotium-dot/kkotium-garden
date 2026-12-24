@@ -38,7 +38,7 @@ import { translateGateMessages } from '@/lib/naver/gate-message-i18n';
 import publishGateCopy from '@/lib/products/publish-gate.strings.ko.json';
 import { BADGE_PRIORITY } from '@/components/common/badge-priority';
 import { StageBadge } from '@/components/products/StageBadge';
-import { calcUploadReadiness, getReadinessColor } from '@/lib/upload-readiness';
+import { calcUploadReadiness, readinessMarginFields, getReadinessColor } from '@/lib/upload-readiness';
 import { useProductsList } from '@/lib/hooks/useDashboardData';
 import { useInventoryBadges, type InventoryBadgeData } from '@/lib/hooks/useInventoryBadges';
 import { kkottiZombieLine } from '@/lib/products/kkotti-zombie-voice';
@@ -1801,7 +1801,7 @@ function NaverRegisterModal({
       shippingTemplateId: p.shippingTemplateId,
       salePrice: p.salePrice,
       supplierPrice: p.supplierPrice,
-      shippingFee: p.shippingFee,
+      ...readinessMarginFields(p),
     }).score,
   }));
 
@@ -2065,7 +2065,7 @@ function ReadinessCheckModal({
       shippingTemplateId: p.shippingTemplateId,
       salePrice: p.salePrice,
       supplierPrice: p.supplierPrice,
-      shippingFee: p.shippingFee,
+      ...readinessMarginFields(p),
     }),
   }));
   const failing  = results.filter(r => r.rd.score < 60);
@@ -3001,7 +3001,7 @@ function ProductsPageInner() {
               shippingTemplateId: p.shippingTemplateId,
               salePrice: p.salePrice,
               supplierPrice: p.supplierPrice,
-              shippingFee: p.shippingFee,
+              ...readinessMarginFields(p),
             });
             const col = getReadinessColor(rd.score);
             return (

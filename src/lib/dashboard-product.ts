@@ -25,6 +25,11 @@ export interface DashboardProduct {
   shippingTemplateId?: string | null;
   images?: string[];
   shippingFee?: number;
+  // Inputs of the single margin rule (product-margin.ts).
+  shipping_fee_type?: string | null;
+  supplierShippingFee?: number | null;
+  freeShippingThreshold?: number | null;
+  instant_discount?: number | null;
   internalTags?: string[];
   // F-1 완주 임박 넛지(docs/design/F_PUBLISH_COMPLETION_NUDGE_2026-08-27.md)
   // — "미발행" 판정(naverProductId IS NULL)과 테스트잔재 배제(source=NATIVE
@@ -74,6 +79,10 @@ export function normalizeProducts(raw: unknown[]): DashboardProduct[] {
           : typeof p.shipping_fee === 'number'
             ? p.shipping_fee
             : 3000,
+      shipping_fee_type: (p.shipping_fee_type as string | null | undefined) ?? null,
+      supplierShippingFee: typeof p.supplierShippingFee === 'number' ? p.supplierShippingFee : null,
+      freeShippingThreshold: typeof p.freeShippingThreshold === 'number' ? p.freeShippingThreshold : null,
+      instant_discount: typeof p.instant_discount === 'number' ? p.instant_discount : null,
       internalTags: Array.isArray(p.internalTags) ? (p.internalTags as string[]) : [],
       naverProductId: (p.naverProductId as string | null | undefined) ?? null,
       source: (p.source as string | undefined) ?? 'NATIVE',

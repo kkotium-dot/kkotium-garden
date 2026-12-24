@@ -11,7 +11,7 @@ import {
   Sparkles, MessageCircle, ThumbsUp, ThumbsDown, Plus,
 } from 'lucide-react';
 import Link from 'next/link';
-import { calcUploadReadiness, getReadinessColor } from '@/lib/upload-readiness';
+import { calcUploadReadiness, readinessMarginFields, getReadinessColor } from '@/lib/upload-readiness';
 import { checkProductName, getGradeColor, getSeverityColor } from '@/lib/product-name-checker';
 import { formatSearchVolume, getCompetitionColor, type KeywordStat } from '@/lib/naver/keyword-api';
 import type { SentimentResult, KeywordWithSentiment, Sentiment } from '@/lib/review-sentiment-analyzer';
@@ -1003,7 +1003,7 @@ export default function NaverSeoProductTable({
                       shippingTemplateId: product.shippingTemplateId ?? undefined,
                       salePrice: product.salePrice,
                       supplierPrice: product.supplierPrice ?? 0,
-                      shippingFee: product.shippingFee ?? 3000,
+                      ...readinessMarginFields(product),
                     });
                     const rdCol = getReadinessColor(rd.score);
                     return (
