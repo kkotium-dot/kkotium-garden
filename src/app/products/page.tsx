@@ -26,7 +26,6 @@ import { deriveOriginKind, type OriginKind } from '@/lib/products/origin-kind';
 import { hasSalesAssets } from '@/lib/products/sales-assets';
 import NameDiagnosisBadge, { type NameBadgeData } from '@/components/products/NameDiagnosisBadge';
 import TuningBadge, { type TuningBadgeData } from '@/components/products/TuningBadge';
-import MarketAnalysisCard from '@/components/products/MarketAnalysisCard';
 import CareSideStrip from '@/components/products/CareSideStrip';
 import InventoryBadge, { inventoryBadgeRank, OptionSoldOutBadge } from '@/components/products/InventoryBadge';
 import { hasPartialOptionSoldOut, type OptionStockSummary } from '@/lib/sources/option-stock';
@@ -1337,9 +1336,6 @@ function SidePanel({ product, inventory, onClose, onDelete, onMutate, onReset, o
                 </div>
               )}
             </div>
-
-            {/* 8. 시장 분석 — 데이터 있을 때만(컴포넌트 자체 판단, R1). */}
-            <MarketAnalysisCard productName={product.name} />
 
             {/* 9. 꼬띠 한마디 — 라벨 없음, 좀비 아닐 때만(1.과 중복 방지). */}
             {!product.tuningScore?.isZombie && (

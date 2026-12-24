@@ -3,6 +3,7 @@
 // Core builder for POST /external/v2/products
 // Integrates C-8 attribute completeness checker as pre-registration gate
 
+import { hasCost } from '@/lib/products/product-margin';
 import { calcAttributeCompleteness, type ProductAttributeData } from '../category-attributes';
 import { calcUploadReadiness, type ReadinessInput } from '../upload-readiness';
 import { NAVER_CATEGORIES_FULL } from './naver-categories-full';
@@ -303,6 +304,8 @@ export interface NoticeAssets {
 // ─── Local DB product type (matches Prisma Product model) ────────────────────
 
 export interface LocalProduct {
+  /** Set once the product is on Naver. Absent/null = not published yet. */
+  naverProductId?: string | null;
   id: string;
   name: string;
   salePrice: number;
@@ -870,6 +873,8 @@ export interface ValidationResult {
   missingRequired: string[];
 }
 
+export const COST_UNKNOWN_GATE_MESSAGE = 'Supply price unknown (cost is 0)';
+
 export function validateForRegistration(
   product: LocalProduct,
   hasShippingTemplate: boolean,
@@ -898,6 +903,12 @@ export function validateForRegistration(
   }
   if (!hasAddresses) {
     errors.push('Naver address IDs not synced (run addressbook sync first)');
+  }
+
+  // Unknown cost (supply price 0): a new publish is blocked, because the margin
+  // cannot be judged. A product already on Naver stays editable (warning only).
+  if (!hasCost(product.supplierPrice)) {
+    (product.naverProductId ? warnings : errors).push(COST_UNKNOWN_GATE_MESSAGE);
   }
 
   // C-8 attribute completeness check — resolve d1 from the canonical Naver leaf code

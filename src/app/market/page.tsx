@@ -8,7 +8,6 @@ import { useMemo } from 'react';
 import { BarChart3, RefreshCw } from 'lucide-react';
 import CompetitionMonitorWidget from '@/components/dashboard/CompetitionMonitorWidget';
 import CompetitorRadarWidget from '@/components/dashboard/CompetitorRadarWidget';
-import MarketTrendWidget from '@/components/dashboard/MarketTrendWidget';
 import PriceMovementWidget from '@/components/dashboard/PriceMovementWidget';
 import DataLabTrendWidget from '@/components/dashboard/DataLabTrendWidget';
 import GoldenWindowWidget from '@/components/dashboard/GoldenWindowWidget';
@@ -55,7 +54,6 @@ export default function MarketPage() {
 
       {/* Grid — 2 columns on wide screens for scan density; stacks on narrow. */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16 }}>
-        <MarketTrendWidget products={products} productsLoading={productsLoading} />
         <DataLabTrendWidget />
         <CompetitionMonitorWidget />
         <CompetitorRadarWidget />
