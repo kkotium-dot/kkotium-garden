@@ -118,3 +118,8 @@
 - Verify: 10:00 and 20:00 KST natural order-sync runs -> cron_invocation_log + STOCK_ALERT channel. 54078486 is already PAID, so no alert is expected for it.
 - Decided: STORE suspension not done (needs explicit GO); R4-390 keep 18px inset; "원가 미확인" display handed to Code B (no DB writes).
 - Open: ORDER_OPTION_ALERT_ENABLED stays off. Email unification verified (new commits carry the noreply author); private switch is the user's call.
+
+## 2026-12-24 13:00 Desktop
+- Merged and deployed: PR #65 (57066ed, cost-unknown display). Open PRs: none.
+- order-sync after #64: 10:58 KST (01:58 UTC) via catch-up, ok. Original 01:00 UTC row absent (D-CRONLOG).
+- Next: Code A checks #65 screens in production; Code B takes D-CRONLOG; operator decisions listed in OMISSION_AUDIT_2026-12-24b.md.
