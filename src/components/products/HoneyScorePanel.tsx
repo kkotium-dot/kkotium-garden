@@ -1,7 +1,7 @@
 'use client';
 // HoneyScorePanel — 꼬띠 꿀통지수 실시간 평가 패널
 // Placed in product registration right panel, reads live form inputs
-// Design: app unified style — white card, #F63B28 accent, #FFB3CE lines
+// Design: app unified style — white card, #E62310 accent, #FFB3CE lines
 
 import { useState, useMemo } from 'react';
 import {
@@ -35,7 +35,7 @@ interface HoneyScorePanelProps {
 function ScoreBar({ value, color }: { value: number; color: string }) {
   return (
     <div style={{
-      flex: 1, height: 5, background: '#F8DCE5', borderRadius: 99, overflow: 'hidden',
+      flex: 1, height: 5, background: '#FFF3F9', borderRadius: 99, overflow: 'hidden',
     }}>
       <div style={{
         width: `${Math.max(2, value)}%`, height: '100%',
@@ -53,8 +53,8 @@ function KkottiFace({ mood, size = 44 }: { mood: HoneyScoreResult['kkottiMood'];
     mouthType: 'smile-big' | 'smile' | 'flat' | 'frown';
     accessory?: 'star' | 'sweat';
   }> = {
-    celebrate: { hatColor: '#F63B28', bodyColor: '#fce7f3', bootColor: '#f472b6', eyeType: 'happy',   mouthType: 'smile-big', accessory: 'star'  },
-    happy:     { hatColor: '#F63B28', bodyColor: '#fce7f3', bootColor: '#f472b6', eyeType: 'happy',   mouthType: 'smile',     accessory: undefined },
+    celebrate: { hatColor: '#E62310', bodyColor: '#fce7f3', bootColor: '#f472b6', eyeType: 'happy',   mouthType: 'smile-big', accessory: 'star'  },
+    happy:     { hatColor: '#E62310', bodyColor: '#fce7f3', bootColor: '#f472b6', eyeType: 'happy',   mouthType: 'smile',     accessory: undefined },
     thinking:  { hatColor: '#2563eb', bodyColor: '#eff6ff', bootColor: '#93c5fd', eyeType: 'normal',  mouthType: 'flat',      accessory: undefined },
     worried:   { hatColor: '#ca8a04', bodyColor: '#fef9c3', bootColor: '#fbbf24', eyeType: 'worried', mouthType: 'frown',     accessory: undefined },
     stressed:  { hatColor: '#dc2626', bodyColor: '#fee2e2', bootColor: '#f87171', eyeType: 'stressed',mouthType: 'frown',     accessory: 'sweat'  },
@@ -143,9 +143,9 @@ function ScoreRing({ score, grade }: { score: number; grade: HoneyScoreResult['g
   const circ = 2 * Math.PI * r;
   const filled = (score / 100) * circ;
   const colors: Record<string, string> = {
-    S: 'var(--m-grape-fg)', A: 'var(--m-mint-fg)', B: 'var(--m-sky-fg)', C: 'var(--m-amber-fg)', D: 'var(--m-coral-fg)',
+    S: '#201010', A: '#201010', B: '#201010', C: '#E62310', D: '#E62310',
   };
-  const col = colors[grade] ?? 'var(--m-gray-fg)';
+  const col = colors[grade] ?? '#756B6B';
 
   return (
     <svg width="64" height="64" viewBox="0 0 64 64">
@@ -204,13 +204,13 @@ export default function HoneyScorePanel({
 
   // Grade accent color for border/bg
   const gradeColor: Record<string, string> = {
-    S: 'var(--m-grape-fg)', A: 'var(--m-mint-fg)', B: 'var(--m-sky-fg)', C: 'var(--m-amber-fg)', D: 'var(--m-coral-fg)',
+    S: '#201010', A: '#201010', B: '#201010', C: '#E62310', D: '#E62310',
   };
   const gradeLight: Record<string, string> = {
-    S: 'var(--m-grape-bg)', A: 'var(--m-mint-bg)', B: 'var(--m-sky-bg)', C: 'var(--m-amber-bg)', D: 'var(--m-coral-bg)',
+    S: '#FFFFFF', A: '#FFFFFF', B: '#FFFFFF', C: '#FFFFFF', D: '#FFFFFF',
   };
-  const gc  = gradeColor[result.grade] ?? 'var(--m-coral-fg)';
-  const gbl = gradeLight[result.grade] ?? 'var(--m-coral-bg)';
+  const gc  = gradeColor[result.grade] ?? '#E62310';
+  const gbl = gradeLight[result.grade] ?? '#FFFFFF';
 
   return (
     <div className="kk-card" style={{ overflow: 'hidden' }}>
@@ -218,17 +218,16 @@ export default function HoneyScorePanel({
       {/* ── Header ── */}
       <div style={{
         padding: '12px 16px',
-        borderBottom: '1px solid #F8DCE5',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        background: hasPricing ? gbl : '#FFF8FB',
+        borderBottom: '1px solid #FFE0EF',
+        display: hasPricing ? 'flex' : 'none', alignItems: 'center', justifyContent: 'space-between',
+        background: hasPricing ? gbl : '#FFFFFF',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <BarChart2 size={14} style={{ color: hasPricing ? gc : '#B0A0A8' }} />
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#1A1A1A' }}>꿀통지수</span>
+          <BarChart2 size={14} style={{ color: hasPricing ? gc : '#756B6B' }} />
           {hasPricing && (
             <span style={{
               fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 99,
-              background: gc, color: '#fff',
+              background: gc, color: '#FFFFFF',
             }}>
               {gradeDisplay.label}
             </span>
@@ -238,8 +237,8 @@ export default function HoneyScorePanel({
           <button
             onClick={() => setDialogueKey(k => k + 1)}
             style={{
-              padding: 5, borderRadius: 7, background: 'transparent',
-              border: 'none', cursor: 'pointer', color: '#B0A0A8',
+              padding: 5, borderRadius: 0, background: 'transparent',
+              border: 'none', cursor: 'pointer', color: '#756B6B',
             }}
             title="꼬띠 다시 말하기"
           >
@@ -254,7 +253,7 @@ export default function HoneyScorePanel({
         {!hasPricing ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0' }}>
             <KkottiFace mood="thinking" size={40} />
-            <p style={{ fontSize: 12, color: '#B0A0A8', margin: 0, lineHeight: 1.5 }}>
+            <p style={{ fontSize: 12, color: '#756B6B', margin: 0, lineHeight: 1.5 }}>
               판매가 + 공급가 입력 시<br />꿀통지수가 계산됩니다
             </p>
           </div>
@@ -263,15 +262,15 @@ export default function HoneyScorePanel({
             {/* ── Kkotti character + score ring ── */}
             <div style={{
               display: 'flex', alignItems: 'center', gap: 12,
-              padding: '12px 14px', borderRadius: 14,
-              background: gbl, border: `1.5px solid ${gc}30`,
+              padding: '12px 14px', borderRadius: 0,
+              background: gbl, border: `1px solid ${gc}`,
             }}>
               <KkottiFace mood={result.kkottiMood} size={48} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ fontSize: 11, fontWeight: 800, color: gc, margin: '0 0 4px' }}>
                   {moodMeta.label}
                 </p>
-                <p style={{ fontSize: 12, color: '#374151', lineHeight: 1.5, margin: 0 }}>
+                <p style={{ fontSize: 12, color: '#201010', lineHeight: 1.5, margin: 0 }}>
                   {result.kkottiDialogue}
                 </p>
               </div>
@@ -281,15 +280,15 @@ export default function HoneyScorePanel({
             {/* ── Kkotti tip bubble ── */}
             <div style={{
               display: 'flex', alignItems: 'flex-start', gap: 8,
-              padding: '10px 12px', borderRadius: 12,
-              background: '#fffbeb', border: '1px solid #fde68a',
+              padding: '10px 12px', borderRadius: 0,
+              background: '#FFF3F9', border: '1px solid #E62310',
             }}>
-              <div style={{ color: '#f59e0b', flexShrink: 0, marginTop: 1 }}>
+              <div style={{ color: '#E62310', flexShrink: 0, marginTop: 1 }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2a7 7 0 0 1 7 7c0 2.9-1.8 5.4-4.3 6.5V17a1 1 0 0 1-1 1h-3.4a1 1 0 0 1-1-1v-1.5C6.8 14.4 5 11.9 5 9a7 7 0 0 1 7-7zm-1 18h2v2h-2v-2z"/>
                 </svg>
               </div>
-              <p style={{ fontSize: 11, color: '#92400e', margin: 0, lineHeight: 1.5 }}>
+              <p style={{ fontSize: 11, color: '#E62310', margin: 0, lineHeight: 1.5 }}>
                 {result.kkottiTip}
               </p>
             </div>
@@ -301,23 +300,23 @@ export default function HoneyScorePanel({
                 { label: '순마진율',  value: result.netMarginRate, suffix: '%',
                   sub: `수수료 ${formatFeeRate(effectiveFeeRate)} 반영` },
               ].map(item => {
-                const col = item.value >= 40 ? '#16a34a'
-                  : item.value >= 30 ? '#2563eb'
-                  : item.value >= 20 ? '#ca8a04' : '#F63B28';
+                const col = item.value >= 40 ? '#201010'
+                  : item.value >= 30 ? '#201010'
+                  : item.value >= 20 ? '#E62310' : '#E62310';
                 return (
                   <div key={item.label} style={{
-                    background: '#FFF8FB', borderRadius: 12,
+                    background: '#FFFFFF', borderRadius: 0,
                     padding: '10px 12px', textAlign: 'center',
-                    border: '1px solid #F8DCE5',
+                    border: '1px solid #201010',
                   }}>
-                    <p style={{ fontSize: 10, color: '#B0A0A8', margin: '0 0 4px', fontWeight: 600 }}>
+                    <p style={{ fontSize: 10, color: '#756B6B', margin: '0 0 4px', fontWeight: 600 }}>
                       {item.label}
                     </p>
                     <p style={{ fontSize: 20, fontWeight: 900, color: col, margin: 0, lineHeight: 1 }}>
                       {item.value.toFixed(1)}{item.suffix}
                     </p>
                     {item.sub && (
-                      <p style={{ fontSize: 10, color: '#B0A0A8', margin: '3px 0 0' }}>{item.sub}</p>
+                      <p style={{ fontSize: 10, color: '#756B6B', margin: '3px 0 0' }}>{item.sub}</p>
                     )}
                   </div>
                 );
@@ -329,7 +328,7 @@ export default function HoneyScorePanel({
               onClick={() => setDetailOpen(o => !o)}
               style={{
                 width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                gap: 4, padding: '6px 0', fontSize: 11, color: '#B0A0A8',
+                gap: 4, padding: '6px 0', fontSize: 11, color: '#756B6B',
                 background: 'transparent', border: 'none', cursor: 'pointer',
               }}
             >
@@ -345,20 +344,20 @@ export default function HoneyScorePanel({
                 {/* Sub-score bars */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                   {[
-                    { label: '수익성',    score: result.marginScore,     color: '#9333ea', weight: '40%' },
-                    { label: '2026 SEO', score: result.seoScore,         color: '#2563eb', weight: '35%' },
-                    { label: '경쟁강도',  score: result.competitionScore, color: '#16a34a', weight: '15%' },
-                    { label: '보너스',    score: result.bonusScore,       color: '#f59e0b', weight: '10%' },
+                    { label: '수익성',    score: result.marginScore,     color: '#201010', weight: '40%' },
+                    { label: '2026 SEO', score: result.seoScore,         color: '#201010', weight: '35%' },
+                    { label: '경쟁강도',  score: result.competitionScore, color: '#201010', weight: '15%' },
+                    { label: '보너스',    score: result.bonusScore,       color: '#E62310', weight: '10%' },
                   ].map(item => (
                     <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 10, color: '#B0A0A8', width: 52, flexShrink: 0 }}>
+                      <span style={{ fontSize: 10, color: '#756B6B', width: 52, flexShrink: 0 }}>
                         {item.label}
                       </span>
                       <ScoreBar value={item.score} color={item.color} />
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#374151', width: 22, textAlign: 'right', flexShrink: 0 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: '#201010', width: 22, textAlign: 'right', flexShrink: 0 }}>
                         {item.score}
                       </span>
-                      <span style={{ fontSize: 10, color: '#D1C4CA', width: 26, flexShrink: 0 }}>
+                      <span style={{ fontSize: 10, color: '#756B6B', width: 26, flexShrink: 0 }}>
                         {item.weight}
                       </span>
                     </div>
@@ -370,8 +369,8 @@ export default function HoneyScorePanel({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {result.strengths.map((s, i) => (
                       <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                        <CheckCircle size={11} style={{ color: '#16a34a', flexShrink: 0, marginTop: 1 }} />
-                        <span style={{ fontSize: 11, color: '#15803d' }}>{s}</span>
+                        <CheckCircle size={11} style={{ color: '#201010', flexShrink: 0, marginTop: 1 }} />
+                        <span style={{ fontSize: 11, color: '#201010' }}>{s}</span>
                       </div>
                     ))}
                   </div>
@@ -382,8 +381,8 @@ export default function HoneyScorePanel({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {result.warnings.map((w, i) => (
                       <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                        <AlertCircle size={11} style={{ color: '#d97706', flexShrink: 0, marginTop: 1 }} />
-                        <span style={{ fontSize: 11, color: '#92400e' }}>{w}</span>
+                        <AlertCircle size={11} style={{ color: '#E62310', flexShrink: 0, marginTop: 1 }} />
+                        <span style={{ fontSize: 11, color: '#E62310' }}>{w}</span>
                       </div>
                     ))}
                   </div>
@@ -393,9 +392,9 @@ export default function HoneyScorePanel({
 
             {/* ── Recommendation pill ── */}
             <div style={{
-              padding: '9px 14px', borderRadius: 12, textAlign: 'center',
+              padding: '9px 14px', borderRadius: 0, textAlign: 'center',
               fontSize: 12, fontWeight: 700,
-              background: gbl, color: gc, border: `1.5px solid ${gc}40`,
+              background: gbl, color: gc, border: `1px solid ${gc}`,
             }}>
               {result.recommendation}
             </div>

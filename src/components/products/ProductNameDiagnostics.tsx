@@ -46,25 +46,25 @@ function polishProductName(name: string, ctx: NameDiagnosisContext): string {
 const STATUS_ORDER: Record<CheckStatus, number> = { fail: 0, warn: 1, pass: 2 };
 
 const STATUS_STYLE: Record<CheckStatus, { color: string; bg: string; Icon: typeof CheckCircle2 }> = {
-  fail: { color: '#dc2626', bg: '#fef2f2', Icon: XCircle },
-  warn: { color: '#d97706', bg: '#fffbeb', Icon: AlertTriangle },
-  pass: { color: '#16a34a', bg: '#f0fdf4', Icon: CheckCircle2 },
+  fail: { color: '#E62310', bg: '#FFF3F9', Icon: XCircle },
+  warn: { color: '#E62310', bg: '#FFF3F9', Icon: AlertTriangle },
+  pass: { color: '#201010', bg: '#FFF7FB', Icon: CheckCircle2 },
 };
 
 function gradeTone(grade: NameDiagnosis['grade']): { color: string; bg: string } {
   switch (grade) {
-    case 'S': return { color: '#16a34a', bg: '#f0fdf4' };
-    case 'A': return { color: '#2563eb', bg: '#eff6ff' };
-    case 'B': return { color: '#d97706', bg: '#fffbeb' };
-    default:  return { color: '#dc2626', bg: '#fef2f2' };
+    case 'S': return { color: '#201010', bg: '#FFF7FB' };
+    case 'A': return { color: '#201010', bg: '#FFF7FB' };
+    case 'B': return { color: '#E62310', bg: '#FFF3F9' };
+    default:  return { color: '#E62310', bg: '#FFF3F9' };
   }
 }
 
 // ── NAME-DIAG-2: keyword-competition (롱테일 추천) helpers ──────────────────────
 const BAND_STYLE: Record<CompetitionBand, { color: string; bg: string; label: string }> = {
-  low:  { color: '#16a34a', bg: '#f0fdf4', label: '여유' },
-  mid:  { color: '#2563eb', bg: '#eff6ff', label: '적정' },
-  high: { color: '#dc2626', bg: '#fef2f2', label: '주의' },
+  low:  { color: '#201010', bg: '#FFF7FB', label: '여유' },
+  mid:  { color: '#201010', bg: '#FFF7FB', label: '적정' },
+  high: { color: '#E62310', bg: '#FFF3F9', label: '주의' },
 };
 
 function fmtCount(n: number | null): string {
@@ -176,7 +176,7 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
 
   if (!debounced.trim()) {
     return (
-      <p style={{ fontSize: 12, color: 'var(--text-300, #888)', margin: '6px 2px 0' }}>
+      <p style={{ fontSize: 12, color: '#756B6B', margin: '6px 2px 0' }}>
         상품명을 입력하면 검색 노출 진단이 시작돼요.
       </p>
     );
@@ -186,24 +186,24 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
   const failCount = diag.checks.filter(c => c.status === 'fail').length;
 
   return (
-    <div style={{ marginTop: 8, border: '1px solid var(--border-neutral)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+    <div style={{ marginTop: 8, border: '1px solid var(--gd-ink)', borderRadius: 0, overflow: 'hidden', background: '#FFFFFF' }}>
       {/* Header: score + grade + 꼬띠 comment */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: '1px solid var(--border-neutral)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: '1px solid var(--gd-ink)' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 56 }}>
           <span style={{ fontSize: 24, fontWeight: 800, lineHeight: 1, color: tone.color, fontVariantNumeric: 'tabular-nums' }}>
             {diag.score}
           </span>
-          <span style={{ fontSize: 10, color: 'var(--text-300, #888)', marginTop: 2 }}>/ 100</span>
+          <span style={{ fontSize: 10, color: '#756B6B', marginTop: 2 }}>/ 100</span>
         </div>
         <div style={{
           fontSize: 13, fontWeight: 800, color: tone.color, background: tone.bg,
-          borderRadius: 8, padding: '4px 10px', flexShrink: 0,
+          borderRadius: 0, padding: '4px 10px', flexShrink: 0,
         }}>
           {diag.grade}등급
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
-          <Sparkles size={14} style={{ color: '#F63B28', flexShrink: 0, marginTop: 2 }} />
-          <p style={{ fontSize: 12, color: 'var(--text-700, #3A3A3A)', margin: 0, lineHeight: 1.4 }}>
+          <Sparkles size={14} style={{ color: '#E62310', flexShrink: 0, marginTop: 2 }} />
+          <p style={{ fontSize: 12, color: '#201010', margin: 0, lineHeight: 1.4 }}>
             {kkottiComment(diag)}
           </p>
         </div>
@@ -211,14 +211,14 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
 
       {/* B7: AI 상품명 다듬기 — 여러 체크의 fixedName을 합성한 완성형 후보를
           한 번에 제시. 개별 "이렇게 고치기"와 달리 전체를 한 번에 다듬는다.
-          제시만 하고 적용은 클릭해야만(#353 패턴). */}
+          제시만 하고 적용은 클릭해야만(#201010 패턴). */}
       {polished !== debounced && (
-        <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border-neutral)', background: '#FEF7ED' }}>
+        <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gd-ink)', background: '#FFF3F9' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Wand2 size={13} style={{ color: '#C2410C', flexShrink: 0 }} />
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#1F2937' }}>AI 다듬은 이름 후보</span>
+            <Wand2 size={13} style={{ color: '#E62310', flexShrink: 0 }} />
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#201010' }}>AI 다듬은 이름 후보</span>
           </div>
-          <p style={{ fontSize: 12.5, color: 'var(--text-900, #111)', margin: '5px 0 8px', lineHeight: 1.5, wordBreak: 'break-word' }}>
+          <p style={{ fontSize: 12.5, color: '#201010', margin: '5px 0 8px', lineHeight: 1.5, wordBreak: 'break-word' }}>
             {polished}
           </p>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -227,8 +227,8 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
               onClick={() => onApplyFix(polished)}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 5,
-                padding: '5px 11px', borderRadius: 8, border: '1px solid #C2410C33',
-                background: '#fff', color: '#C2410C', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                padding: '5px 11px', borderRadius: 0, border: '1px solid #C2410C33',
+                background: '#FFFFFF', color: '#E62310', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
               }}
             >
               <Wand2 size={12} /> 이 이름으로 다듬기
@@ -249,8 +249,8 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
               }}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 5,
-                padding: '5px 11px', borderRadius: 8, border: '1px solid var(--gp-pink-300, #FFB3CE)',
-                background: '#fff', color: '#F63B28', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                padding: '5px 11px', borderRadius: 0, border: '1px solid #201010',
+                background: '#FFFFFF', color: '#E62310', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
               }}
             >
               <Copy size={12} /> 복사
@@ -265,12 +265,12 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
           const st = STATUS_STYLE[c.status];
           const Icon = st.Icon;
           return (
-            <li key={c.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 8px', borderRadius: 8, background: c.status === 'pass' ? 'transparent' : st.bg }}>
+            <li key={c.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 8px', borderRadius: 0, background: c.status === 'pass' ? 'transparent' : st.bg }}>
               <Icon size={15} style={{ color: st.color, flexShrink: 0, marginTop: 1 }} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-900, #111)' }}>{c.label}</span>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-500, #555)' }}>{c.detail}</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 700, color: '#201010' }}>{c.label}</span>
+                  <span style={{ fontSize: 11.5, color: '#756B6B' }}>{c.detail}</span>
                 </div>
                 {c.status !== 'pass' && c.suggestion && (
                   <p style={{ fontSize: 11.5, color: st.color, margin: '3px 0 0', lineHeight: 1.45 }}>{c.suggestion}</p>
@@ -281,13 +281,13 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
                     onClick={() => onApplyFix(c.fixedName!)}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 6,
-                      padding: '4px 9px', borderRadius: 7, border: `1px solid ${st.color}33`,
-                      background: '#fff', color: st.color, fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                      padding: '4px 9px', borderRadius: 0, border: `1px solid ${st.color}`,
+                      background: '#FFFFFF', color: st.color, fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
                     }}
                     title={c.fixedName}
                   >
                     <Wand2 size={12} /> 이렇게 고치기
-                    <span style={{ color: 'var(--text-500, #555)', fontWeight: 500, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ color: '#756B6B', fontWeight: 500, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {c.fixedName}
                     </span>
                   </button>
@@ -299,17 +299,17 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
       </ul>
 
       {failCount === 0 && (
-        <p style={{ fontSize: 11, color: 'var(--text-300, #888)', margin: 0, padding: '0 14px 10px' }}>
+        <p style={{ fontSize: 11, color: '#756B6B', margin: 0, padding: '0 14px 10px' }}>
           빨간불 없음 · 노란불은 선택적으로 다듬으세요.
         </p>
       )}
 
       {/* NAME-DIAG-2: 롱테일 키워드 추천 (경쟁강도 = 상품수 ÷ 검색량, 실측). */}
-      <div style={{ borderTop: '1px solid var(--border-neutral)', padding: '10px 12px' }}>
+      <div style={{ borderTop: '1px solid var(--gd-ink)', padding: '10px 12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-          <TrendingDown size={14} style={{ color: '#F63B28', flexShrink: 0 }} />
-          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-900, #111)' }}>롱테일 키워드 추천</span>
-          <span style={{ fontSize: 10.5, color: 'var(--text-300, #888)' }}>경쟁강도(상품수÷검색량) 낮은 세부 키워드</span>
+          <TrendingDown size={14} style={{ color: '#E62310', flexShrink: 0 }} />
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#201010' }}>롱테일 키워드 추천</span>
+          <span style={{ fontSize: 10.5, color: '#756B6B' }}>경쟁강도(상품수÷검색량) 낮은 세부 키워드</span>
         </div>
 
         {!comp && (
@@ -318,8 +318,8 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
             onClick={runCompetition}
             disabled={compLoading}
             style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8,
-              border: '1px solid var(--border-neutral)', background: '#fff', color: '#F63B28',
+              display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 0,
+              border: '1px solid var(--gd-ink)', background: '#FFFFFF', color: '#E62310',
               fontSize: 12, fontWeight: 700, cursor: compLoading ? 'wait' : 'pointer',
             }}
           >
@@ -329,7 +329,7 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
         )}
 
         {compError && (
-          <p style={{ fontSize: 11.5, color: '#dc2626', margin: '4px 2px 0', lineHeight: 1.45 }}>{compError}</p>
+          <p style={{ fontSize: 11.5, color: '#E62310', margin: '4px 2px 0', lineHeight: 1.45 }}>{compError}</p>
         )}
 
         {comp && (
@@ -342,29 +342,29 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
                 <div key={(isMain ? 'main-' : 'cand-') + k.keyword}>
                   <div style={{
                     display: 'grid', gridTemplateColumns: '1fr auto auto auto', alignItems: 'center', gap: 8,
-                    padding: '7px 8px', borderTop: '1px solid var(--border-neutral)',
-                    background: rec ? '#f0fdf4' : 'transparent',
+                    padding: '7px 8px', borderTop: '1px solid var(--gd-ink)',
+                    background: rec ? '#FFF7FB' : 'transparent',
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-                      <span style={{ fontSize: 12, fontWeight: isMain ? 800 : 600, color: 'var(--text-900,#111)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k.keyword}</span>
-                      {isMain && <span style={{ fontSize: 9, color: 'var(--text-300,#888)', flexShrink: 0 }}>현재</span>}
-                      {rec && <span style={{ fontSize: 9, fontWeight: 800, color: '#16a34a', background: '#dcfce7', borderRadius: 99, padding: '1px 6px', flexShrink: 0 }}>추천</span>}
+                      <span style={{ fontSize: 12, fontWeight: isMain ? 800 : 600, color: '#201010', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k.keyword}</span>
+                      {isMain && <span style={{ fontSize: 9, color: '#756B6B', flexShrink: 0 }}>현재</span>}
+                      {rec && <span style={{ fontSize: 9, fontWeight: 800, color: '#201010', background: '#FFF7FB', borderRadius: 99, padding: '1px 6px', flexShrink: 0 }}>추천</span>}
                     </div>
-                    <span style={{ fontSize: 10.5, color: 'var(--text-500,#555)', fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>검색 {fmtCount(k.searchVolume)}</span>
-                    <span style={{ fontSize: 10.5, color: 'var(--text-500,#555)', fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>상품 {fmtCount(k.productCount)}</span>
+                    <span style={{ fontSize: 10.5, color: '#756B6B', fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>검색 {fmtCount(k.searchVolume)}</span>
+                    <span style={{ fontSize: 10.5, color: '#756B6B', fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>상품 {fmtCount(k.productCount)}</span>
                     {b && k.ratio != null ? (
-                      <span style={{ fontSize: 10, fontWeight: 800, color: b.color, background: b.bg, borderRadius: 6, padding: '2px 6px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: 10, fontWeight: 800, color: b.color, background: b.bg, borderRadius: 0, padding: '2px 6px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                         {k.ratio}:1 {b.label}
                       </span>
                     ) : (
-                      <span style={{ fontSize: 10, color: 'var(--text-300,#888)' }}>데이터 없음</span>
+                      <span style={{ fontSize: 10, color: '#756B6B' }}>데이터 없음</span>
                     )}
                   </div>
                   {rec && (
                     <button type="button" onClick={() => applyLongtail(k.keyword)} style={{
                       display: 'inline-flex', alignItems: 'center', gap: 4, margin: '3px 0 5px 8px',
-                      padding: '3px 8px', borderRadius: 7, border: '1px solid #16a34a55',
-                      background: '#fff', color: '#16a34a', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                      padding: '3px 8px', borderRadius: 0, border: '1px solid #16a34a55',
+                      background: '#FFFFFF', color: '#201010', fontSize: 11, fontWeight: 700, cursor: 'pointer',
                     }}>
                       <ArrowRight size={11} /> 이 키워드로 바꾸기
                     </button>
@@ -375,13 +375,13 @@ export default function ProductNameDiagnostics({ name, ctx, onApplyFix }: Props)
             {/* When the head keyword is already low/mid competition and no longtail
                 beats it, that is good news — frame it, don't show an empty list. */}
             {comp.candidates.every(c => !c.recommended) && comp.main.band && comp.main.band !== 'high' && (
-              <p style={{ fontSize: 11, color: '#16a34a', margin: '8px 2px 0', lineHeight: 1.45 }}>
+              <p style={{ fontSize: 11, color: '#201010', margin: '8px 2px 0', lineHeight: 1.45 }}>
                 현재 핵심 키워드가 이미 경쟁이 낮아요 — 그대로 써도 좋아요.
               </p>
             )}
             <button type="button" onClick={runCompetition} disabled={compLoading} style={{
-              marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 7,
-              border: '1px solid var(--border-neutral)', background: '#fff', color: 'var(--text-500,#555)', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+              marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 0,
+              border: '1px solid var(--gd-ink)', background: '#FFFFFF', color: '#756B6B', fontSize: 11, fontWeight: 700, cursor: 'pointer',
             }}>
               {compLoading ? <Loader2 size={11} className="animate-spin" /> : <BarChart3 size={11} />} 다시 분석
             </button>

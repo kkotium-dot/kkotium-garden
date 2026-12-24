@@ -33,9 +33,9 @@ interface Props {
 }
 
 const TYPE_META: Record<ImageSlotType, { accept: string; desc: string; color: string }> = {
-  main:       { accept: 'image/jpeg,image/jpg,image/png,image/webp', desc: '대표이미지 1장', color: 'border-rose-300 hover:border-rose-400 hover:bg-rose-50' },
-  additional: { accept: 'image/jpeg,image/jpg,image/png,image/webp', desc: '추가이미지 최대 9장', color: 'border-blue-300 hover:border-blue-400 hover:bg-blue-50' },
-  detail:     { accept: 'image/jpeg,image/jpg,image/png,image/webp,image/gif', desc: '상세페이지 이미지', color: 'border-purple-300 hover:border-purple-400 hover:bg-purple-50' },
+  main:       { accept: 'image/jpeg,image/jpg,image/png,image/webp', desc: '대표이미지 1장', color: 'border-[var(--gd-ink)] hover:border-[var(--gd-red)] hover:bg-[var(--gd-blush)]' },
+  additional: { accept: 'image/jpeg,image/jpg,image/png,image/webp', desc: '추가이미지 최대 9장', color: 'border-[var(--gd-ink)] hover:border-[var(--gd-ink)] hover:bg-white' },
+  detail:     { accept: 'image/jpeg,image/jpg,image/png,image/webp,image/gif', desc: '상세페이지 이미지', color: 'border-[var(--gd-ink)] hover:border-[var(--gd-ink)] hover:bg-white' },
 };
 
 // IMAGE-UPLOAD-TYPE-FIX (원본메모: "상세페이지 이미지 업로드가 드래그·
@@ -166,11 +166,11 @@ export default function ImageUploadDropzone({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
-        <span className="text-xs font-semibold text-gray-700">{label}</span>
-        {required && <span className="text-red-500 text-xs">*</span>}
-        {hint && <span className="text-xs text-gray-400">— {hint}</span>}
+        <span className="text-xs font-semibold text-[var(--gd-ink)]">{label}</span>
+        {required && <span className="text-[var(--gd-red)] text-xs">*</span>}
+        {hint && <span className="text-xs text-[var(--gd-ink-62)]">— {hint}</span>}
         {currentUrls.length > 0 && (
-          <span className="ml-auto text-xs bg-green-100 text-green-700 font-semibold px-2 py-0.5 rounded-full">
+          <span className="ml-auto text-xs bg-white text-[var(--gd-ink)] font-semibold px-2 py-0.5 rounded-full">
             {currentUrls.length}/{max}개 등록
           </span>
         )}
@@ -183,9 +183,9 @@ export default function ImageUploadDropzone({
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onClick={() => fileRef.current?.click()}
-          className={`relative border-2 border-dashed rounded-xl p-4 cursor-pointer transition-all ${
-            dragging ? 'border-green-400 bg-green-50 scale-[1.01]' :
-            uploading ? 'border-blue-300 bg-blue-50' :
+          className={`relative border-2 border-dashed rounded-none p-4 cursor-pointer transition-all ${
+            dragging ? 'border-[var(--gd-ink)] bg-white scale-[1.01]' :
+            uploading ? 'border-[var(--gd-ink)] bg-white' :
             meta.color
           }`}
         >
@@ -200,16 +200,16 @@ export default function ImageUploadDropzone({
           <div className="flex flex-col items-center gap-1.5 py-2">
             {uploading ? (
               <>
-                <Loader size={20} className="text-blue-500 animate-spin" />
-                <p className="text-xs text-blue-600 font-semibold">Supabase 업로드 중...</p>
+                <Loader size={20} className="text-[var(--gd-ink)] animate-spin" />
+                <p className="text-xs text-[var(--gd-ink)] font-semibold">Supabase 업로드 중...</p>
               </>
             ) : (
               <>
-                <Upload size={18} className="text-gray-400" />
-                <p className="text-xs text-gray-600 font-semibold">
+                <Upload size={18} className="text-[var(--gd-ink-62)]" />
+                <p className="text-xs text-[var(--gd-ink-62)] font-semibold">
                   {isFilledSingle ? '파일을 드래그하거나 클릭해서 교체' : '파일을 드래그하거나 클릭해서 선택'}
                 </p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-[var(--gd-ink-62)]">
                   {isFilledSingle ? '기존 이미지 교체 · ' : ''}{meta.desc} · JPG, PNG, WebP · 최대 10MB
                 </p>
               </>
@@ -224,16 +224,16 @@ export default function ImageUploadDropzone({
           {currentUrls.map((url, idx) => {
             const res = results[idx];
             return (
-              <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-gray-50 rounded-xl border border-gray-200">
-                <CheckCircle size={13} className="text-green-500 shrink-0" />
+              <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-[var(--gd-win-stripe)] rounded-none border border-[var(--gd-ink)]">
+                <CheckCircle size={13} className="text-[var(--gd-ink)] shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-gray-700 font-semibold truncate">
+                  <p className="text-xs text-[var(--gd-ink)] font-semibold truncate">
                     {res?.filename ?? `이미지 ${idx + 1}`}
                   </p>
-                  <p className="text-xs text-gray-400 truncate">{url}</p>
+                  <p className="text-xs text-[var(--gd-ink-62)] truncate">{url}</p>
                 </div>
-                {res?.size && <span className="text-xs text-gray-400 shrink-0">{formatBytes(res.size)}</span>}
-                <button onClick={() => removeUrl(idx)} className="shrink-0 text-gray-300 hover:text-red-500 transition">
+                {res?.size && <span className="text-xs text-[var(--gd-ink-62)] shrink-0">{formatBytes(res.size)}</span>}
+                <button onClick={() => removeUrl(idx)} className="shrink-0 text-[var(--gd-ink-62)] hover:text-[var(--gd-red)] transition">
                   <X size={13} />
                 </button>
               </div>
@@ -246,9 +246,9 @@ export default function ImageUploadDropzone({
       {results.some(r => !r.ok) && (
         <div className="space-y-1">
           {results.filter(r => !r.ok).map((r, idx) => (
-            <div key={idx} className="flex items-center gap-2 px-3 py-1.5 bg-red-50 rounded-lg border border-red-200">
-              <AlertCircle size={12} className="text-red-500 shrink-0" />
-              <p className="text-xs text-red-600">{r.filename}: {r.error}</p>
+            <div key={idx} className="flex items-center gap-2 px-3 py-1.5 bg-[var(--gd-blush)] rounded-none border border-[var(--gd-red)]">
+              <AlertCircle size={12} className="text-[var(--gd-red)] shrink-0" />
+              <p className="text-xs text-[var(--gd-red)]">{r.filename}: {r.error}</p>
             </div>
           ))}
         </div>
@@ -256,9 +256,9 @@ export default function ImageUploadDropzone({
 
       {/* Manual URL input fallback */}
       <div className="flex items-center gap-1.5">
-        <Link size={11} className="text-gray-300 shrink-0" />
+        <Link size={11} className="text-[var(--gd-ink-62)] shrink-0" />
         <input
-          className="flex-1 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-600 placeholder-gray-300 focus:outline-none focus:ring-1 focus:ring-gray-300"
+          className="flex-1 border border-[var(--gd-ink)] rounded-none px-2.5 py-1.5 text-xs text-[var(--gd-ink-62)] placeholder-[var(--gd-ink-62)] focus:outline-none focus:ring-1 focus:ring-[var(--gd-ink)]"
           value={urlInput}
           onChange={e => setUrlInput(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && applyManualUrl()}
@@ -267,7 +267,7 @@ export default function ImageUploadDropzone({
         {urlInput && (
           <button
             onClick={applyManualUrl}
-            className="text-xs px-2 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-600 font-semibold transition"
+            className="text-xs px-2 py-1.5 bg-[var(--gd-blush)] hover:bg-[var(--gd-pink-mid)] rounded-none text-[var(--gd-ink-62)] font-semibold transition"
           >
             적용
           </button>

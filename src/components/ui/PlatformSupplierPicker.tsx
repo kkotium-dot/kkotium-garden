@@ -33,12 +33,12 @@ export interface SupplierItem {
 
 // ─── shared styles ────────────────────────────────────────────────────────────
 const baseInput =
-  'w-full flex items-center justify-between gap-2 px-3 py-2.5 border rounded-xl text-sm bg-white transition-all focus:outline-none cursor-pointer select-none';
+  'w-full flex items-center justify-between gap-2 px-3 py-2.5 border rounded-none text-sm bg-white transition-all focus:outline-none cursor-pointer select-none';
 
 // Visual shell only — positioning/elevation is handled by ElevatedDropdown
 // (portal + fixed + rect-sync), so this no longer needs absolute/z/offset.
 const dropdownCls =
-  'bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden';
+  'bg-white border border-[var(--gd-ink)] rounded-none shadow-none overflow-hidden';
 
 // ─── PlatformPicker ───────────────────────────────────────────────────────────
 interface PlatformPickerProps {
@@ -98,26 +98,26 @@ export function PlatformPicker({
         onClick={handleOpen}
         className={`${baseInput} ${
           open
-            ? 'border-rose-400 ring-2 ring-rose-200'
+            ? 'border-[var(--gd-red)] ring-2 ring-[var(--gd-ink)]'
             : selected
-            ? 'border-rose-300 bg-rose-50'
-            : 'border-stone-200 hover:border-rose-300'
+            ? 'border-[var(--gd-ink)] bg-[var(--gd-blush)]'
+            : 'border-[var(--gd-ink)] hover:border-[var(--gd-ink)]'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
         <span className="flex items-center gap-2 min-w-0 flex-1">
           <Building2
             size={14}
-            className={selected ? 'text-rose-500 shrink-0' : 'text-gray-300 shrink-0'}
+            className={selected ? 'text-[var(--gd-red)] shrink-0' : 'text-[var(--gd-ink-62)] shrink-0'}
           />
           {selected ? (
             <span className="flex items-center gap-1.5 min-w-0">
-              <span className="text-gray-800 font-medium truncate">{selected.name}</span>
-              <span className="text-[11px] font-mono font-bold text-rose-500 bg-rose-100 px-1.5 py-0.5 rounded shrink-0">
+              <span className="text-[var(--gd-ink)] font-medium truncate">{selected.name}</span>
+              <span className="text-[11px] font-mono font-bold text-[var(--gd-red)] bg-[var(--gd-blush)] px-1.5 py-0.5 rounded-none shrink-0">
                 {selected.code}
               </span>
             </span>
           ) : (
-            <span className="text-gray-400">{placeholder}</span>
+            <span className="text-[var(--gd-ink-62)]">{placeholder}</span>
           )}
         </span>
         <span className="flex items-center gap-1 shrink-0">
@@ -127,20 +127,20 @@ export function PlatformPicker({
               tabIndex={0}
               onClick={e => { e.stopPropagation(); commit(''); }}
               onKeyDown={e => e.key === 'Enter' && (e.stopPropagation(), commit(''))}
-              className="text-gray-300 hover:text-red-400 transition-colors p-0.5 rounded"
+              className="text-[var(--gd-ink-62)] hover:text-[var(--gd-red)] transition-colors p-0.5 rounded-none"
             >
               <X size={13} />
             </span>
           )}
           <ChevronDown
             size={14}
-            className={`text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`text-[var(--gd-ink-62)] transition-transform ${open ? 'rotate-180' : ''}`}
           />
         </span>
       </button>
 
       {/* Dropdown — portaled + elevated so it is never clipped by the
-          USection card's overflow:hidden (#149). */}
+          USection card's overflow:hidden (var(--gd-ink)). */}
       <ElevatedDropdown
         anchorRef={wrapRef}
         open={open}
@@ -148,10 +148,10 @@ export function PlatformPicker({
       >
         <div className={dropdownCls}>
           {/* Search */}
-          <div className="px-3 py-2 border-b border-gray-100">
+          <div className="px-3 py-2 border-b border-[var(--gd-win-rule)]">
             <input
               ref={inputRef}
-              className="w-full text-sm bg-transparent focus:outline-none placeholder-gray-400"
+              className="w-full text-sm bg-transparent focus:outline-none placeholder-[var(--gd-ink-62)]"
               placeholder="플랫폼 검색..."
               value={query}
               onChange={e => { setQuery(e.target.value); setActiveIdx(0); }}
@@ -169,7 +169,7 @@ export function PlatformPicker({
             <button
               type="button"
               onClick={() => commit('')}
-              className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-gray-400 hover:bg-gray-50 border-b border-gray-50 transition-colors"
+              className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[var(--gd-ink-62)] hover:bg-[var(--gd-win-stripe)] border-b border-[var(--gd-win-rule)] transition-colors"
             >
               <X size={12} /> 선택 해제
             </button>
@@ -178,7 +178,7 @@ export function PlatformPicker({
           {/* List */}
           <div className="max-h-52 overflow-y-auto">
             {filtered.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-gray-400">일치하는 플랫폼이 없습니다</div>
+              <div className="px-4 py-3 text-sm text-[var(--gd-ink-62)]">일치하는 플랫폼이 없습니다</div>
             ) : (
               filtered.map((p, idx) => {
                 const isActive = p.id === selectedId;
@@ -190,19 +190,19 @@ export function PlatformPicker({
                     onClick={() => commit(p.id)}
                     onMouseEnter={() => setActiveIdx(idx)}
                     className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors ${
-                      isHovered ? 'bg-rose-50' : 'hover:bg-gray-50'
+                      isHovered ? 'bg-[var(--gd-blush)]' : 'hover:bg-[var(--gd-win-stripe)]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Building2 size={13} className={isActive ? 'text-rose-500' : 'text-gray-300'} />
-                      <span className={`truncate ${isActive ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
+                      <Building2 size={13} className={isActive ? 'text-[var(--gd-red)]' : 'text-[var(--gd-ink-62)]'} />
+                      <span className={`truncate ${isActive ? 'font-semibold text-[var(--gd-ink)]' : 'text-[var(--gd-ink)]'}`}>
                         {p.name}
                       </span>
-                      <span className="text-[11px] font-mono text-rose-500 bg-rose-50 border border-rose-100 px-1.5 py-0.5 rounded shrink-0">
+                      <span className="text-[11px] font-mono text-[var(--gd-red)] bg-[var(--gd-blush)] border border-[var(--gd-ink)] px-1.5 py-0.5 rounded-none shrink-0">
                         {p.code}
                       </span>
                     </span>
-                    {isActive && <Check size={13} className="text-rose-500 shrink-0" />}
+                    {isActive && <Check size={13} className="text-[var(--gd-red)] shrink-0" />}
                   </button>
                 );
               })
@@ -292,33 +292,33 @@ export function SupplierPicker({
         onClick={handleOpen}
         className={`${baseInput} ${
           open
-            ? 'border-purple-400 ring-2 ring-purple-200'
+            ? 'border-[var(--gd-ink)] ring-2 ring-[var(--gd-ink)]'
             : selected
-            ? 'border-purple-300 bg-purple-50'
-            : 'border-stone-200 hover:border-purple-300'
+            ? 'border-[var(--gd-ink)] bg-white'
+            : 'border-[var(--gd-ink)] hover:border-[var(--gd-ink)]'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
         <span className="flex items-center gap-2 min-w-0 flex-1">
           <Store
             size={14}
-            className={selected ? 'text-purple-500 shrink-0' : 'text-gray-300 shrink-0'}
+            className={selected ? 'text-[var(--gd-ink)] shrink-0' : 'text-[var(--gd-ink-62)] shrink-0'}
           />
           {selected ? (
             <span className="flex items-center gap-1.5 min-w-0">
               {selectedPlatform && (
-                <span className="text-[10px] font-mono text-rose-400 bg-rose-50 border border-rose-100 px-1 py-0.5 rounded shrink-0">
+                <span className="text-[10px] font-mono text-[var(--gd-red)] bg-[var(--gd-blush)] border border-[var(--gd-ink)] px-1 py-0.5 rounded-none shrink-0">
                   {selectedPlatform.code}
                 </span>
               )}
-              <span className="text-gray-800 font-medium truncate">{selected.name}</span>
+              <span className="text-[var(--gd-ink)] font-medium truncate">{selected.name}</span>
               {selected.abbr && (
-                <span className="text-[11px] font-mono font-bold text-purple-600 bg-purple-100 px-1.5 py-0.5 rounded shrink-0">
+                <span className="text-[11px] font-mono font-bold text-[var(--gd-ink)] bg-white px-1.5 py-0.5 rounded-none shrink-0">
                   {selected.abbr}
                 </span>
               )}
             </span>
           ) : (
-            <span className="text-gray-400 text-xs">
+            <span className="text-[var(--gd-ink-62)] text-xs">
               {selectedPlatform
                 ? `${selectedPlatform.code} 공급사 선택`
                 : placeholder}
@@ -332,14 +332,14 @@ export function SupplierPicker({
               tabIndex={0}
               onClick={e => { e.stopPropagation(); commit(''); }}
               onKeyDown={e => e.key === 'Enter' && (e.stopPropagation(), commit(''))}
-              className="text-gray-300 hover:text-red-400 transition-colors p-0.5 rounded"
+              className="text-[var(--gd-ink-62)] hover:text-[var(--gd-red)] transition-colors p-0.5 rounded-none"
             >
               <X size={13} />
             </span>
           )}
           <ChevronDown
             size={14}
-            className={`text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`text-[var(--gd-ink-62)] transition-transform ${open ? 'rotate-180' : ''}`}
           />
         </span>
       </button>
@@ -352,10 +352,10 @@ export function SupplierPicker({
       >
         <div className={dropdownCls}>
           {/* Search */}
-          <div className="px-3 py-2 border-b border-gray-100">
+          <div className="px-3 py-2 border-b border-[var(--gd-win-rule)]">
             <input
               ref={inputRef}
-              className="w-full text-sm bg-transparent focus:outline-none placeholder-gray-400"
+              className="w-full text-sm bg-transparent focus:outline-none placeholder-[var(--gd-ink-62)]"
               placeholder="공급사 검색..."
               value={query}
               onChange={e => { setQuery(e.target.value); setActiveIdx(0); }}
@@ -373,7 +373,7 @@ export function SupplierPicker({
             <button
               type="button"
               onClick={() => commit('')}
-              className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-gray-400 hover:bg-gray-50 border-b border-gray-50 transition-colors"
+              className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[var(--gd-ink-62)] hover:bg-[var(--gd-win-stripe)] border-b border-[var(--gd-win-rule)] transition-colors"
             >
               <X size={12} /> 선택 해제
             </button>
@@ -381,9 +381,9 @@ export function SupplierPicker({
 
           {/* Platform header if filtered */}
           {selectedPlatform && (
-            <div className="px-4 py-1.5 bg-rose-50 border-b border-rose-100 flex items-center gap-2">
-              <Building2 size={11} className="text-rose-400" />
-              <span className="text-[11px] text-rose-600 font-medium">
+            <div className="px-4 py-1.5 bg-[var(--gd-blush)] border-b border-[var(--gd-ink)] flex items-center gap-2">
+              <Building2 size={11} className="text-[var(--gd-red)]" />
+              <span className="text-[11px] text-[var(--gd-red)] font-medium">
                 {selectedPlatform.name} ({selectedPlatform.code}) 소속
               </span>
             </div>
@@ -392,7 +392,7 @@ export function SupplierPicker({
           {/* List */}
           <div className="max-h-52 overflow-y-auto">
             {filtered.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-gray-400">
+              <div className="px-4 py-3 text-sm text-[var(--gd-ink-62)]">
                 {selectedPlatform
                   ? `${selectedPlatform.name}에 등록된 공급사가 없습니다`
                   : '일치하는 공급사가 없습니다'}
@@ -408,27 +408,27 @@ export function SupplierPicker({
                     onClick={() => commit(s.id)}
                     onMouseEnter={() => setActiveIdx(idx)}
                     className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors ${
-                      isHovered ? 'bg-purple-50' : 'hover:bg-gray-50'
+                      isHovered ? 'bg-white' : 'hover:bg-[var(--gd-win-stripe)]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Store size={13} className={isActive ? 'text-purple-500' : 'text-gray-300'} />
-                      <span className={`truncate ${isActive ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
+                      <Store size={13} className={isActive ? 'text-[var(--gd-ink)]' : 'text-[var(--gd-ink-62)]'} />
+                      <span className={`truncate ${isActive ? 'font-semibold text-[var(--gd-ink)]' : 'text-[var(--gd-ink)]'}`}>
                         {s.name}
                       </span>
                       {s.abbr && (
-                        <span className="text-[11px] font-mono text-purple-600 bg-purple-50 border border-purple-100 px-1.5 py-0.5 rounded shrink-0">
+                        <span className="text-[11px] font-mono text-[var(--gd-ink)] bg-white border border-[var(--gd-ink)] px-1.5 py-0.5 rounded-none shrink-0">
                           {s.abbr}
                         </span>
                       )}
                       {/* Show platform code only when not filtered by platform */}
                       {!selectedPlatform && s.platformCode && (
-                        <span className="text-[10px] font-mono text-rose-400 bg-rose-50 px-1 py-0.5 rounded shrink-0">
+                        <span className="text-[10px] font-mono text-[var(--gd-red)] bg-[var(--gd-blush)] px-1 py-0.5 rounded-none shrink-0">
                           {s.platformCode}
                         </span>
                       )}
                     </span>
-                    {isActive && <Check size={13} className="text-purple-500 shrink-0" />}
+                    {isActive && <Check size={13} className="text-[var(--gd-ink)] shrink-0" />}
                   </button>
                 );
               })

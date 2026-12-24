@@ -25,7 +25,7 @@ const PATCH_KEY: Record<Kind, string> = { notice: 'noticeTemplates', as: 'asTemp
 const KIND_LABEL: Record<Kind, string> = { notice: '제공고시', as: 'A/S' };
 
 const inp =
-  'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#F63B28]';
+  'w-full rounded-none border border-[var(--gd-ink)] px-3 py-2 text-sm outline-none focus:border-[var(--gd-red)]';
 
 export default function TemplateCodePicker({
   kind,
@@ -141,9 +141,9 @@ export default function TemplateCodePicker({
           title={`${KIND_LABEL[kind]} 템플릿 목록 관리`}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0,
-            fontSize: 12, fontWeight: 700, color: managing ? '#fff' : '#6b7280',
-            background: managing ? '#F63B28' : '#f3f4f6', border: 'none',
-            borderRadius: 8, padding: '8px 12px', cursor: 'pointer',
+            fontSize: 12, fontWeight: 700, color: managing ? '#FFFFFF' : 'var(--gd-ink-62)',
+            background: managing ? 'var(--gd-red)' : 'var(--gd-win-stripe)', border: 'none',
+            borderRadius: 0, padding: '8px 12px', cursor: 'pointer',
           }}
         >
           {managing ? <List size={13} /> : <Settings2 size={13} />}
@@ -153,26 +153,26 @@ export default function TemplateCodePicker({
 
       {/* manage panel */}
       {managing && (
-        <div style={{ border: '1px solid #F8DCE5', borderRadius: 12, padding: 12, background: '#fff8fa' }}>
-          <p style={{ margin: '0 0 8px', fontSize: 11, color: '#888' }}>
+        <div style={{ border: '1px solid var(--gd-ink)', borderRadius: 0, padding: 12, background: '#FFFFFF' }}>
+          <p style={{ margin: '0 0 8px', fontSize: 11, color: 'var(--gd-ink-62)' }}>
             네이버에서 만든 {KIND_LABEL[kind]} 템플릿의 코드(숫자)와 이름을 등록해 두면, 상품마다 골라 쓸 수 있어요.
           </p>
 
           {/* existing rows */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
             {list.length === 0 && (
-              <p style={{ margin: 0, fontSize: 12, color: '#b0a0a8' }}>아직 등록된 템플릿이 없어요.</p>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--gd-ink-62)' }}>아직 등록된 템플릿이 없어요.</p>
             )}
             {list.map((t) => (
-              <div key={t.code} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 8, background: '#fff', border: '1px solid #f1f1f1' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: '#111827', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {t.name || '이름 없음'} <span style={{ color: '#9ca3af', fontWeight: 500, fontFamily: 'monospace' }}>({t.code})</span>
+              <div key={t.code} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 0, background: '#FFFFFF', border: '1px solid var(--gd-ink)' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gd-ink)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {t.name || '이름 없음'} <span style={{ color: 'var(--gd-ink-62)', fontWeight: 500, fontFamily: 'monospace' }}>({t.code})</span>
                 </span>
                 <button type="button" onClick={() => startEdit(t)} title="수정" style={iconBtn}>
-                  <Pencil size={13} style={{ color: '#6b7280' }} />
+                  <Pencil size={13} style={{ color: 'var(--gd-ink-62)' }} />
                 </button>
                 <button type="button" onClick={() => void remove(t.code)} title="삭제" style={iconBtn}>
-                  <Trash2 size={13} style={{ color: '#dc2626' }} />
+                  <Trash2 size={13} style={{ color: 'var(--gd-red)' }} />
                 </button>
               </div>
             ))}
@@ -202,9 +202,9 @@ export default function TemplateCodePicker({
               disabled={!draftCode.trim() || busy}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0,
-                fontSize: 12, fontWeight: 800, color: '#fff',
-                background: !draftCode.trim() ? '#f3b8c6' : '#F63B28',
-                border: 'none', borderRadius: 8, padding: '8px 12px',
+                fontSize: 12, fontWeight: 800, color: '#FFFFFF',
+                background: !draftCode.trim() ? 'var(--gd-pink-mid)' : 'var(--gd-red)',
+                border: 'none', borderRadius: 0, padding: '8px 12px',
                 cursor: !draftCode.trim() || busy ? 'not-allowed' : 'pointer',
               }}
             >
@@ -213,7 +213,7 @@ export default function TemplateCodePicker({
             </button>
             {editingCode && (
               <button type="button" onClick={resetDraft} title="취소" style={iconBtn}>
-                <X size={14} style={{ color: '#6b7280' }} />
+                <X size={14} style={{ color: 'var(--gd-ink-62)' }} />
               </button>
             )}
           </div>
@@ -225,6 +225,6 @@ export default function TemplateCodePicker({
 
 const iconBtn: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-  width: 28, height: 28, borderRadius: 7, background: '#f9fafb',
-  border: '1px solid #f1f1f1', cursor: 'pointer', flexShrink: 0,
+  width: 28, height: 28, borderRadius: 0, background: 'var(--gd-win-stripe)',
+  border: '1px solid var(--gd-ink)', cursor: 'pointer', flexShrink: 0,
 };

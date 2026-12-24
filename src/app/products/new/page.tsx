@@ -112,7 +112,7 @@ import ImageUploadDropzone from '@/components/products/ImageUploadDropzone';
 import { productFormSerialize, productFormHydrate, type ProductFormValues } from '@/lib/products/product-form-mapping';
 import { PlatformPicker, SupplierPicker } from '@/components/ui/PlatformSupplierPicker';
 import MarginAdvisorPanel from '@/components/products/MarginAdvisorPanel';
-import { calcUploadReadiness, getReadinessColor, READINESS_GRADE_STYLE } from '@/lib/upload-readiness';
+import { calcUploadReadiness } from '@/lib/upload-readiness';
 import { resolveConfidentCategory } from '@/lib/naver/category-id-resolver';
 import { matchDeterministicCategories } from '@/lib/naver/category-deterministic-matcher';
 import { getReturnCareFee, RETURN_CARE_STATS } from '@/lib/return-care-fees';
@@ -192,7 +192,7 @@ interface OptionRow { id: string; value: string; price: string; stock: string; s
 // A (#74): combination axes that are saved (Naver register payload: optionName1/2).
 const MULTI_AXIS_MAX = 2;
 
-const inp = 'w-full border border-stone-200 rounded-xl px-4 py-2.5 text-sm text-stone-800 placeholder-stone-300 focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent bg-white transition';
+const inp = 'w-full border border-[var(--gd-ink)] rounded-none px-4 py-2.5 text-sm text-[var(--gd-ink)] placeholder-[var(--gd-ink-62)] focus:outline focus:outline-2 focus:outline-[var(--gd-red)] bg-white transition';
 const sel = inp + ' appearance-none cursor-pointer';
 
 function Field({ label, required, hint, children }: {
@@ -201,11 +201,11 @@ function Field({ label, required, hint, children }: {
   return (
     <div>
       <div className="flex items-center gap-1 mb-1.5">
-        <label className="text-sm font-semibold" style={{ color: '#2A2A2A' }}>{label}</label>
-        {required && <span className="text-xs" style={{ color: '#F63B28' }}>*</span>}
+        <label className="text-sm font-semibold" style={{ color: 'var(--gd-ink)' }}>{label}</label>
+        {required && <span className="text-xs" style={{ color: 'var(--gd-red)' }}>*</span>}
       </div>
       {children}
-      {hint && <p className="mt-1 text-xs" style={{ color: '#666' }}>{hint}</p>}
+      {hint && <p className="mt-1 text-xs" style={{ color: 'var(--gd-ink-62)' }}>{hint}</p>}
     </div>
   );
 }
@@ -216,7 +216,7 @@ function Field({ label, required, hint, children }: {
 //   - NO number badge, NO forced accordion (body always visible by default).
 //   - optional subtle right-aligned meta (count / StatusBadge / chip).
 //   border = --border-neutral (#E4DFD4) 1px; white card; tabular-nums on meta.
-//   brand pink (#F63B28) is reserved for ACTIVE / PRIMARY CTA / required-* —
+//   brand pink (#E62310) is reserved for ACTIVE / PRIMARY CTA / required-* —
 //   NEVER card chrome or headers.
 // Replaces the legacy RSection (numbered-pink) + DSection (icon-accordion);
 // both now delegate here. Skin/structure only — children, handlers, validation
@@ -225,19 +225,28 @@ function USection({ icon, title, meta, children }: {
   icon?: React.ReactNode; title: string; meta?: React.ReactNode; children: React.ReactNode;
 }) {
   return (
-    <div style={{ background: '#fff', border: '1px solid var(--border-neutral)', borderRadius: 16, overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '13px 18px 11px' }}>
+    <section className="gd-seed-sec">
+      <div className="gd-seed-sec__h">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          {icon && <span style={{ display: 'flex', alignItems: 'center', color: '#9A8C84', flexShrink: 0 }}>{icon}</span>}
-          {/* #132 follow-up: card titles intentionally stay Pretendard — route
-              heroes alone carry the brand display font (tasteful accent, #147). */}
-          <span style={{ fontSize: 14, fontWeight: 600, color: '#1A1A1A' }}>{title}</span>
+          {icon && <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>{icon}</span>}
+          <h2>{title}</h2>
         </div>
         {meta && <div style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{meta}</div>}
       </div>
-      <div className="space-y-4" style={{ padding: '4px 18px 18px', borderTop: '1px solid var(--border-neutral)' }}>
-        {children}
+      <div className="space-y-4">{children}</div>
+    </section>
+  );
+}
+
+// Mac window: the only rounded box on this screen.
+function SeedWin({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="gd-win gd-seed-win">
+      <div className="gd-win__bar">
+        <span className="gd-win__lights" aria-hidden="true"><i /><i /><i /></span>
+        <span className="gd-win__title">{title}</span>
       </div>
+      {children}
     </div>
   );
 }
@@ -253,7 +262,7 @@ function RSection({ icon, title, badge, children }: {
       icon={icon}
       title={title}
       meta={badge ? (
-        <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 99, background: '#F1EEE7', color: '#8A8275' }}>{badge}</span>
+        <span className="gd-tag">{badge}</span>
       ) : undefined}
     >
       {children}
@@ -309,9 +318,9 @@ function MinQuantityWarningBanner({ minQuantity }: { minQuantity: number }) {
         marginBottom: 16,
         padding: '12px 14px',
         background: palette.bg,
-        border: `1.5px solid ${palette.border}`,
+        border: `1px solid ${palette.border}`,
         borderLeft: `4px solid ${palette.stripe}`,
-        borderRadius: 12,
+        borderRadius: 0,
         display: 'flex',
         alignItems: 'flex-start',
         gap: 10,
@@ -428,16 +437,16 @@ function SequenceStatusBanner({
     publish: studioStrings.plantTab.autorunStagePublish,
   };
   const tone = error
-    ? { bg: '#FEF2F2', border: '#FCA5A5', text: '#991B1B' }
+    ? { bg: 'var(--gd-blush)', border: 'var(--gd-red)', text: 'var(--gd-red)' }
     : busy
-      ? { bg: '#EFF6FF', border: '#BFDBFE', text: '#1D4ED8' }
-      : { bg: '#F0FDF4', border: '#BBF7D0', text: '#15803D' };
+      ? { bg: 'var(--gd-win-stripe)', border: 'var(--gd-ink)', text: 'var(--gd-ink)' }
+      : { bg: 'var(--gd-win-stripe)', border: 'var(--gd-ink)', text: 'var(--gd-ink)' };
   return (
     <div style={{
       padding: '10px 14px',
       background: tone.bg,
       border: `1px solid ${tone.border}`,
-      borderRadius: 12,
+      borderRadius: 0,
       fontSize: 12,
       color: tone.text,
       display: 'flex',
@@ -1773,7 +1782,7 @@ function NewProductPageInner() {
             price: Number(price) || undefined,
             supplierPrice: Number(supplierPrice) || undefined,
             keywords: aiKeywords.length > 0 ? aiKeywords : undefined,
-            allowPaidFallback: false, // #155 — free providers only, never Anthropic
+            allowPaidFallback: false, // var(--gd-ink) — free providers only, never Anthropic
             // AI-PRIORITY-1 (#162): page-open auto-fire is high-frequency →
             // 'speed' (Groq-first). Kept explicit so a future quality flip is a
             // one-line, intentional change (activation is a separate commit).
@@ -1998,10 +2007,7 @@ function NewProductPageInner() {
   const progressDone = progressItems.filter(p => p.done).length;
   const requiredDone = progressDone >= 4;
 
-  const seoColor = seoResult.score >= 80 ? 'text-green-600' : seoResult.score >= 60 ? 'text-yellow-600' : 'text-red-500';
-  const seoBg = seoResult.score >= 80 ? 'from-green-50 to-emerald-50 border-green-200'
-    : seoResult.score >= 60 ? 'from-yellow-50 to-amber-50 border-yellow-200'
-    : 'from-red-50 to-pink-50 border-red-200';
+  const seoColor = seoResult.score >= 80 ? 'text-[var(--gd-ink)]' : seoResult.score >= 60 ? 'text-[var(--gd-red)]' : 'text-[var(--gd-red)]';
 
   // Build a single-axis option payload for POST /api/products. The server reuses
   // crawl-option-mapper to persist BOTH option stores (Product columns +
@@ -2855,46 +2861,24 @@ const handleGenerate = async () => {
   };
 
   return (
-    <div style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
+    <div className="gd-seed" style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))' }}>
       {/* Sticky header — kkotium design system */}
-      <div style={{ background: '#fff', borderBottom: '2.5px solid #FFB3CE', position: 'sticky', top: 0, zIndex: 30 }}>
+      <div className="gd-seed-bar">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {/* Flower icon — matches all other pages */}
             <div className="gd-dup-title" style={{ position: 'relative', width: 44, height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="44" height="44" viewBox="0 0 44 44" fill="none" style={{ position: 'absolute', top: 0, left: 0 }}>
-                {([0,60,120,180,240,300] as number[]).map((deg, i) => { const r=deg*Math.PI/180; const cx=Math.round((22+Math.cos(r)*9.7)*100)/100; const cy=Math.round((22+Math.sin(r)*9.7)*100)/100; return <ellipse key={i} cx={cx} cy={cy} rx={11.9} ry={8.8} transform={`rotate(${deg} ${cx} ${cy})`} fill="#F63B28" />; })}
-                <circle cx="22" cy="22" r="12.3" fill="#F63B28" />
+                {([0,60,120,180,240,300] as number[]).map((deg, i) => { const r=deg*Math.PI/180; const cx=Math.round((22+Math.cos(r)*9.7)*100)/100; const cy=Math.round((22+Math.sin(r)*9.7)*100)/100; return <ellipse key={i} cx={cx} cy={cy} rx={11.9} ry={8.8} transform={`rotate(${deg} ${cx} ${cy})`} fill="#E62310" />; })}
+                <circle cx="22" cy="22" r="12.3" fill="#E62310" />
               </svg>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'relative', zIndex: 1 }}>
                 <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
               </svg>
             </div>
-            <h1 className="font-display gd-dup-title" style={{ fontSize: 16, fontWeight: 900, color: '#1A1A1A', margin: 0 }}>씨앗 심기</h1>
-            <span className="gd-dup-title" style={{ color: '#F8DCE5', fontSize: 16, margin: '0 2px' }}>|</span>
-            <a href="/products" style={{ fontSize: 12, color: '#888', textDecoration: 'none' }}>← 목록으로</a>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1">
-                {progressItems.map((item, i) => (
-                  <div
-                    key={i}
-                    title={item.label}
-                    className={`h-1.5 w-6 rounded-full transition-colors ${
-                      item.done ? 'bg-green-500' : 'bg-gray-200'
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${
-                progressDone >= 5 ? 'bg-green-100 text-green-700' :
-                progressDone >= 3 ? 'bg-yellow-100 text-yellow-700' :
-                'bg-gray-100 text-gray-500'
-              }`}>
-                {progressDone}/{progressItems.length} 완료
-              </span>
-            </div>
+            <h1 className="font-display gd-dup-title" style={{ fontSize: 16, fontWeight: 900, color: 'var(--gd-ink)', margin: 0 }}>씨앗 심기</h1>
+            <span className="gd-dup-title" style={{ color: 'var(--gd-blush)', fontSize: 16, margin: '0 2px' }}>|</span>
+            <a href="/products" style={{ fontSize: 12, color: 'var(--gd-ink-62)', textDecoration: 'none' }}>← 목록으로</a>
           </div>
         </div>
         {/* SEED-SAVE C-1 — single save model. Autosave persists DRAFT silently
@@ -2905,23 +2889,23 @@ const handleGenerate = async () => {
           {/* Autosave status chip (Notion/Linear pattern) */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, marginRight: 'auto' }}>
             {readinessStatus === 'READY' && saveState !== 'saving' ? (
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#15803D', background: '#dcfce7', border: '1px solid #86efac', padding: '3px 9px', borderRadius: 999, fontWeight: 800 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--gd-ink)', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', padding: '3px 9px', borderRadius: 999, fontWeight: 800 }}>
                 <CheckCircle size={12} /> 발행 준비완료
               </span>
             ) : saveState === 'saving' ? (
-              <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#6b7280' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--gd-ink-62)' }}>
                 <Loader size={12} className="animate-spin" /> 저장 중…
               </span>
             ) : saveState === 'error' ? (
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#dc2626' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--gd-red)' }}>
                 <AlertCircle size={12} /> 저장 실패 — 변경 시 자동 재시도
               </span>
             ) : draftSavedAt ? (
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#15803D' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--gd-ink)' }}>
                 <CheckCircle size={12} /> 모든 변경사항 저장됨 · {new Date(draftSavedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
               </span>
             ) : (
-              <span style={{ color: '#9ca3af' }}>입력하면 자동 저장됩니다</span>
+              <span style={{ color: 'var(--gd-ink-62)' }}>입력하면 자동 저장됩니다</span>
             )}
           </div>
           {/* B10 (OPERATOR_FEEDBACK_TRIAGE) — autosave is silent; operators asked for
@@ -2931,7 +2915,7 @@ const handleGenerate = async () => {
             type="button"
             onClick={() => saveDraft({ validate: false })}
             disabled={draftBusy}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', background: '#fff', color: '#1A1A1A', border: '1.5px solid #E5E7EB', borderRadius: 10, fontSize: 12.5, fontWeight: 800, cursor: draftBusy ? 'not-allowed' : 'pointer' }}
+            className="gd-btn"
           >
             <Save size={14} /> 현재 상태 저장
           </button>
@@ -2939,7 +2923,7 @@ const handleGenerate = async () => {
             type="button"
             onClick={() => saveDraft({ validate: true, promote: true })}
             disabled={draftBusy}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', background: '#1A1A1A', color: '#fff', border: 'none', borderRadius: 10, fontSize: 12.5, fontWeight: 800, cursor: draftBusy ? 'not-allowed' : 'pointer' }}
+            className={savedNaverProductId ? 'gd-btn' : 'gd-btn gd-btn--red'}
           >
             <CheckCircle size={14} /> 발행 준비완료 검사
           </button>
@@ -2951,14 +2935,7 @@ const handleGenerate = async () => {
               onClick={() => void openNaverSyncModal()}
               disabled={naverDirtyFields.length === 0}
               title={naverDirtyFields.length === 0 ? '변경된 내용이 없어요' : `${naverDirtyFields.length}개 필드가 바뀌었어요`}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px',
-                background: naverDirtyFields.length === 0 ? '#F3F4F6' : '#FFF0EF',
-                color: naverDirtyFields.length === 0 ? '#9CA3AF' : '#F63B28',
-                border: `1.5px solid ${naverDirtyFields.length === 0 ? '#E5E7EB' : '#F63B28'}`,
-                borderRadius: 10, fontSize: 12.5, fontWeight: 800,
-                cursor: naverDirtyFields.length === 0 ? 'not-allowed' : 'pointer',
-              }}
+            className="gd-btn gd-btn--red"
             >
               <RefreshCw size={14} /> 네이버에도 반영{naverDirtyFields.length > 0 ? ` (${naverDirtyFields.length})` : ''}
             </button>
@@ -2989,13 +2966,13 @@ const handleGenerate = async () => {
       <div className="max-w-7xl mx-auto px-4 py-6">
         {/* Edit mode banner */}
         {searchParams?.get('edit') && (
-          <div style={{ marginBottom: 16, padding: '12px 16px', background: '#FFF0EF', border: '1.5px solid #F63B28', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 28, height: 28, background: '#F63B28', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ width: 28, height: 28, background: 'var(--gd-red)', borderRadius: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             </div>
             <div>
-              <p style={{ fontSize: 13, fontWeight: 700, color: '#F63B28', margin: 0 }}>상품 수정 모드</p>
-              <p style={{ fontSize: 12, color: '#888', margin: 0 }}>기존 데이터가 입력됐습니다 — 수정 후 엑셀을 다운로드하세요</p>
+              <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--gd-red)', margin: 0 }}>상품 수정 모드</p>
+              <p style={{ fontSize: 12, color: 'var(--gd-ink-62)', margin: 0 }}>기존 데이터가 입력됐습니다 — 수정 후 엑셀을 다운로드하세요</p>
             </div>
           </div>
         )}
@@ -3005,8 +2982,8 @@ const handleGenerate = async () => {
         {(crawlInventory != null || crawlNaverFeeRate != null) && (
           <div style={{
             display: 'flex', flexWrap: 'wrap', gap: 10, padding: '8px 14px',
-            borderRadius: 10, marginBottom: 12, background: '#F7F7F8',
-            border: '1.5px solid var(--border-neutral)', fontSize: 11.5, color: '#555',
+            borderRadius: 0, marginBottom: 12, background: 'var(--gd-win-stripe)',
+            border: '1px solid var(--gd-ink)', fontSize: 11.5, color: 'var(--gd-ink-62)',
           }}>
             {crawlInventory != null && (
               <span>크롤 시점 재고 <strong>{crawlInventory.toLocaleString()}개</strong> 참고</span>
@@ -3021,19 +2998,19 @@ const handleGenerate = async () => {
         {crawlMapBanner && (
           <div style={{
             display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 14px',
-            borderRadius: 12, marginBottom: 12,
+            borderRadius: 0, marginBottom: 12,
             background: crawlMapBanner.type === 'matched'
-              ? 'linear-gradient(135deg,#f0fdf4,#dcfce7)'
-              : 'linear-gradient(135deg,#ffe4ed,#ffd0e0)',
-            border: `1.5px solid ${crawlMapBanner.type === 'matched' ? '#86efac' : '#FFB3CE'}`,
+              ? 'linear-gradient(135deg,var(--gd-win-stripe),var(--gd-win-stripe))'
+              : 'linear-gradient(135deg,var(--gd-blush),var(--gd-blush))',
+            border: `1px solid ${crawlMapBanner.type === 'matched' ? 'var(--gd-ink)' : 'var(--gd-ink)'}`,
           }}>
             <div style={{
               width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-              background: '#fff',
-              border: `1.5px solid ${crawlMapBanner.type === 'matched' ? '#86efac' : '#FFB3CE'}`,
+              background: '#FFFFFF',
+              border: `1px solid ${crawlMapBanner.type === 'matched' ? 'var(--gd-ink)' : 'var(--gd-ink)'}`,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 11, fontWeight: 800,
-              color: crawlMapBanner.type === 'matched' ? '#16a34a' : '#F63B28',
+              color: crawlMapBanner.type === 'matched' ? 'var(--gd-ink)' : 'var(--gd-red)',
               letterSpacing: '-1px',
             }}>
               {crawlMapBanner.type === 'matched' ? '^w^' : ';ㅅ;'}
@@ -3041,10 +3018,10 @@ const handleGenerate = async () => {
             <div style={{ flex: 1, minWidth: 0 }}>
               {crawlMapBanner.type === 'matched' ? (
                 <>
-                  <p style={{ fontSize: 11, fontWeight: 800, color: '#15803d', margin: '0 0 2px' }}>
+                  <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--gd-ink)', margin: '0 0 2px' }}>
                     공급사 자동 매핑 완료!
                   </p>
-                  <p style={{ fontSize: 11, color: '#166534', margin: 0, lineHeight: 1.5 }}>
+                  <p style={{ fontSize: 11, color: 'var(--gd-ink)', margin: 0, lineHeight: 1.5 }}>
                     판매자 ID <strong>{crawlMapBanner.sellerId}</strong>
                     {crawlMapBanner.sellerNick && ` (${crawlMapBanner.sellerNick})`} →{' '}
                     <strong>{crawlMapBanner.supplierName}</strong> 자동 선택됨.
@@ -3055,10 +3032,10 @@ const handleGenerate = async () => {
                 </>
               ) : (
                 <>
-                  <p style={{ fontSize: 11, fontWeight: 800, color: '#F63B28', margin: '0 0 2px' }}>
+                  <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--gd-red)', margin: '0 0 2px' }}>
                     공급사를 찾을 수 없어요
                   </p>
-                  <p style={{ fontSize: 11, color: '#7f1d1d', margin: '0 0 6px', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: 11, color: 'var(--gd-red)', margin: '0 0 6px', lineHeight: 1.5 }}>
                     판매자 ID <strong>{crawlMapBanner.sellerId}</strong>
                     {crawlMapBanner.sellerNick && ` (${crawlMapBanner.sellerNick})`}가 등록된 공급사에 없어요.
                     거래처 명단에서 도매꾹 판매자 ID를 입력하거나 새 공급사로 등록해주세요.
@@ -3067,8 +3044,8 @@ const handleGenerate = async () => {
                     href="/settings/suppliers"
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: 4,
-                      fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 8,
-                      background: '#F63B28', color: '#fff', textDecoration: 'none',
+                      fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 0,
+                      background: 'var(--gd-red)', color: '#FFFFFF', textDecoration: 'none',
                     }}
                   >
                     거래처 명단에서 등록
@@ -3078,7 +3055,7 @@ const handleGenerate = async () => {
             </div>
             <button
               onClick={() => setCrawlMapBanner(null)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#B0A0A8', flexShrink: 0, padding: 4 }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gd-ink-62)', flexShrink: 0, padding: 4 }}
             >
               ×
             </button>
@@ -3086,11 +3063,11 @@ const handleGenerate = async () => {
         )}
 
         {searchParams?.get('prefill') && (
-          <div style={{ marginBottom: 16, padding: '12px 16px', background: '#FFF0F5', border: '1.5px solid #FFB3CE', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gd-blush)', border: '1px solid var(--gd-ink)', borderRadius: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 18 }}>&#x2728;</span>
             <div>
-              <p style={{ fontSize: 13, fontWeight: 700, color: '#F63B28', margin: 0 }}>크롤러에서 데이터가 자동 입력됐습니다</p>
-              <p style={{ fontSize: 12, color: '#888', margin: 0 }}>카테고리 선택 후 나머지 항목을 확인하고 엑셀을 다운로드하세요</p>
+              <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--gd-red)', margin: 0 }}>크롤러에서 데이터가 자동 입력됐습니다</p>
+              <p style={{ fontSize: 12, color: 'var(--gd-ink-62)', margin: 0 }}>카테고리 선택 후 나머지 항목을 확인하고 엑셀을 다운로드하세요</p>
             </div>
           </div>
         )}
@@ -3099,21 +3076,21 @@ const handleGenerate = async () => {
             ran; matched + idle states stay silent to keep the page calm. */}
         {(crawlCatStatus.kind === 'mismatch' || crawlCatStatus.kind === 'autofilling' || crawlCatStatus.kind === 'autofilled' || crawlCatStatus.kind === 'unconfirmed' || crawlCatStatus.kind === 'partial' || crawlCatStatus.kind === 'failed') && (
           <div style={{
-            marginBottom: 16, padding: '10px 14px', borderRadius: 12,
+            marginBottom: 16, padding: '10px 14px', borderRadius: 0,
             display: 'flex', alignItems: 'center', gap: 10,
-            background: crawlCatStatus.kind === 'autofilled' ? '#F0FDF4' : (crawlCatStatus.kind === 'failed' || crawlCatStatus.kind === 'unconfirmed') ? '#FEF2F2' : '#FEF7ED',
-            border: `1.5px solid ${crawlCatStatus.kind === 'autofilled' ? '#86EFAC' : (crawlCatStatus.kind === 'failed' || crawlCatStatus.kind === 'unconfirmed') ? '#FCA5A5' : '#FDBA74'}`,
+            background: crawlCatStatus.kind === 'autofilled' ? 'var(--gd-win-stripe)' : (crawlCatStatus.kind === 'failed' || crawlCatStatus.kind === 'unconfirmed') ? 'var(--gd-blush)' : 'var(--gd-blush)',
+            border: `1px solid ${crawlCatStatus.kind === 'autofilled' ? 'var(--gd-ink)' : (crawlCatStatus.kind === 'failed' || crawlCatStatus.kind === 'unconfirmed') ? 'var(--gd-red)' : 'var(--gd-red)'}`,
           }}>
             {crawlCatStatus.kind === 'autofilling' ? (
-              <Info size={14} style={{ color: '#C2410C', flexShrink: 0 }} />
+              <Info size={14} style={{ color: 'var(--gd-red)', flexShrink: 0 }} />
             ) : crawlCatStatus.kind === 'autofilled' ? (
-              <CheckCircle size={14} style={{ color: '#16A34A', flexShrink: 0 }} />
+              <CheckCircle size={14} style={{ color: 'var(--gd-ink)', flexShrink: 0 }} />
             ) : (crawlCatStatus.kind === 'failed' || crawlCatStatus.kind === 'unconfirmed') ? (
-              <AlertTriangle size={14} style={{ color: '#B91C1C', flexShrink: 0 }} />
+              <AlertTriangle size={14} style={{ color: 'var(--gd-red)', flexShrink: 0 }} />
             ) : (
-              <Info size={14} style={{ color: '#C2410C', flexShrink: 0 }} />
+              <Info size={14} style={{ color: 'var(--gd-red)', flexShrink: 0 }} />
             )}
-            <div style={{ fontSize: 12, lineHeight: 1.4, color: '#1F2937' }}>
+            <div style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--gd-ink)' }}>
               {crawlCatStatus.kind === 'mismatch' && (
                 <>
                   <strong>도매꾹 카테고리({crawlCatStatus.rawD1} &gt; {crawlCatStatus.rawD2} &gt; {crawlCatStatus.rawD3})가 네이버 카테고리와 일치하지 않습니다.</strong>
@@ -3151,7 +3128,7 @@ const handleGenerate = async () => {
             </div>
             <button
               onClick={() => setCrawlCatStatus({ kind: 'idle' })}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', marginLeft: 'auto', padding: 4, flexShrink: 0 }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gd-ink-62)', marginLeft: 'auto', padding: 4, flexShrink: 0 }}
               aria-label="닫기"
             >
               ×
@@ -3161,10 +3138,10 @@ const handleGenerate = async () => {
         {/* B6 (트리아지 2군): /api/category/suggest already returns multiple
             candidates — surface the 1st/2nd choice as selectable chips instead
             of silently applying only suggestions[0]. Selecting a chip re-applies
-            D1-D4 and updates the banner text above; never auto-confirms (#353). */}
+            D1-D4 and updates the banner text above; never auto-confirms (var(--gd-ink)). */}
         {crawlCatStatus.kind === 'autofilled' && categoryCandidates.length > 1 && (
           <div style={{ marginTop: -10, marginBottom: 16, padding: '8px 14px 10px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 11, color: '#888', flexShrink: 0 }}>다른 후보:</span>
+            <span style={{ fontSize: 11, color: 'var(--gd-ink-62)', flexShrink: 0 }}>다른 후보:</span>
             {categoryCandidates.map((cand, idx) => {
               const active = crawlCatStatus.kind === 'autofilled'
                 && crawlCatStatus.d1 === cand.d1 && crawlCatStatus.d2 === cand.d2 && crawlCatStatus.d3 === cand.d3;
@@ -3179,9 +3156,9 @@ const handleGenerate = async () => {
                   }}
                   style={{
                     fontSize: 11, fontWeight: 700, padding: '5px 10px', borderRadius: 999,
-                    border: `1.5px solid ${active ? '#F63B28' : '#E5E5E5'}`,
-                    background: active ? '#FFF0EF' : '#fff',
-                    color: active ? '#F63B28' : '#555555',
+                    border: `1px solid ${active ? 'var(--gd-red)' : 'var(--gd-ink)'}`,
+                    background: active ? 'var(--gd-blush)' : '#FFFFFF',
+                    color: active ? 'var(--gd-red)' : 'var(--gd-ink-62)',
                     cursor: active ? 'default' : 'pointer',
                   }}
                 >
@@ -3196,15 +3173,15 @@ const handleGenerate = async () => {
         {crawlMinQuantity >= 2 && (
           <MinQuantityWarningBanner minQuantity={crawlMinQuantity} />
         )}
-        {error && <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm">{error}</div>}
-        {success && !naverResult && <div className="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl text-sm">엑셀 파일 생성 완료! 다운로드 폴더를 확인하세요.</div>}
+        {error && <div className="mb-4 bg-[var(--gd-blush)] border border-[var(--gd-red)] text-[var(--gd-red)] px-4 py-3 rounded-none text-sm">{error}</div>}
+        {success && !naverResult && <div className="mb-4 bg-white border border-[var(--gd-ink)] text-[var(--gd-ink)] px-4 py-3 rounded-none text-sm">엑셀 파일 생성 완료! 다운로드 폴더를 확인하세요.</div>}
         {naverResult && (
-          <div className={`mb-4 px-4 py-3 rounded-xl text-sm border flex items-start gap-2 ${
+          <div className={`mb-4 px-4 py-3 rounded-none text-sm border flex items-start gap-2 ${
             naverResult.ok
-              ? 'bg-green-50 border-green-200 text-green-800'
-              : 'bg-red-50 border-red-200 text-red-700'
+              ? 'bg-white border-[var(--gd-ink)] text-[var(--gd-ink)]'
+              : 'bg-[var(--gd-blush)] border-[var(--gd-red)] text-[var(--gd-red)]'
           }`}>
-            <span className="text-base shrink-0">{naverResult.ok ? <CheckCircle size={14} style={{color:'#16a34a'}}/> : <XCircle size={14} style={{color:'#F63B28'}}/>}</span>
+            <span className="text-base shrink-0">{naverResult.ok ? <CheckCircle size={14} style={{color:'var(--gd-ink)'}}/> : <XCircle size={14} style={{color:'var(--gd-red)'}}/>}</span>
             <div>
               <p className="font-bold">{naverResult.ok ? '네이버 직접 등록 성공!' : '네이버 등록 실패'}</p>
               <p className="mt-0.5 text-xs opacity-80">{naverResult.message}</p>
@@ -3213,14 +3190,9 @@ const handleGenerate = async () => {
           </div>
         )}
 
-        {/* Below 1024px (the mobile shell) the two columns stack; side by side they clip. */}
-        <div className="flex flex-col items-stretch gap-6 lg:flex-row lg:items-start">
-
-          {/* C-11: Left input panel 60% with tab navigation */}
-          <div className="min-w-0 lg:flex-[0_0_60%]">
-            {/* Tab navigation bar */}
-            <div style={{ display: 'flex', gap: 4, padding: '4px', background: '#FFF0F5', borderRadius: 16, marginBottom: 16, border: '1.5px solid #F8DCE5', flexWrap: 'wrap' }}>
-              {([
+        {/* Tab navigation — drawn as the step bar; still switches tabs */}
+        <nav className="gd-seed-steps" aria-label="등록 단계">
+          {([
                 { key: 'seo', label: '검색최적화', Icon: Search },
                 { key: 'basic', label: '기본 정보', Icon: Package },
                 { key: 'image', label: '이미지', Icon: ImageIcon },
@@ -3236,41 +3208,30 @@ const handleGenerate = async () => {
                 };
                 const done = tabDone[tab.key] ?? false;
                 const isActive = activeTab === tab.key;
-                // D-5 improved: All incomplete tabs show red dot for consistency
-                const isMissing = !done;
                 return (
                 <button
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key as typeof activeTab)}
-                  style={{
-                    flex: '1 1 auto',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
-                    padding: '10px 12px',
-                    borderRadius: 12,
-                    fontSize: 13, fontWeight: isActive ? 800 : 500,
-                    background: isActive ? '#fff' : isMissing ? '#FFF5F5' : 'transparent',
-                    color: isActive ? '#F63B28' : isMissing ? '#dc2626' : '#888',
-                    border: isActive ? '1.5px solid #FFB3CE' : isMissing ? '1.5px solid #fecaca' : '1.5px solid transparent',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s',
-                    boxShadow: isActive ? '0 2px 8px rgba(230,35,16,0.08)' : 'none',
-                    whiteSpace: 'nowrap',
-                    position: 'relative',
-                  }}
+                  aria-current={isActive ? 'step' : undefined}
+                  className={`gd-seed-stp${isActive ? ' is-now' : done ? ' is-done' : ''}`}
                 >
+                  <i aria-hidden="true" />
                   <tab.Icon size={15} />
                   {tab.label}
-                  {done && !isActive && (
-                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', flexShrink: 0 }} />
-                  )}
-                  {isMissing && !isActive && (
-                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#dc2626', flexShrink: 0 }} />
-                  )}
                 </button>
                 );
               })}
-            </div>
+          <span className="gd-seed-prog" title={progressItems.filter(p => !p.done).map(p => p.label).join(', ')}>
+            {progressDone} / {progressItems.length} 완료
+          </span>
+        </nav>
+
+        {/* Below 1024px (the mobile shell) the two columns stack; side by side they clip. */}
+        <div className="flex flex-col items-stretch gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-[28px]">
+
+          {/* C-11: Left input panel 60% with tab navigation */}
+          <div className="gd-seed-sheet min-w-0 lg:col-span-8">
             <div className="space-y-4">
 
             {/* C-PLANT-4TAB — SEO tab now leads: 카테고리 + (editable) 상품명 +
@@ -3279,14 +3240,14 @@ const handleGenerate = async () => {
             {activeTab === 'seo' && (<>
             {/* ① Category — search tab + drill-down tab */}
             <RSection icon={<FolderTree size={15}/>} title="카테고리" badge={catTab === 'search' ? '검색' : '4단계선택'}>
-              <div className="flex gap-1 p-1 bg-gray-100 rounded-xl">
+              <div className="flex gap-1 p-1 bg-[var(--gd-blush)] rounded-none">
                 {(['drill','search'] as const).map(tab => (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setCatTab(tab)}
-                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-                      catTab === tab ? 'bg-white shadow-sm text-gray-800' : 'text-gray-400 hover:text-gray-600'
+                    className={`flex-1 py-2 rounded-none text-sm font-medium transition-all ${
+                      catTab === tab ? 'bg-white shadow-sm text-[var(--gd-ink)]' : 'text-[var(--gd-ink-62)] hover:text-[var(--gd-ink-62)]'
                     }`}
                   >
                     {tab === 'search' ? '검색으로 선택' : '4단계 선택'}
@@ -3318,7 +3279,7 @@ const handleGenerate = async () => {
                       <button
                         type="button"
                         onClick={() => { setCatQuery(''); setCatResults([]); catInputRef.current?.focus(); }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-lg leading-none"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--gd-ink-62)] hover:text-[var(--gd-ink-62)] text-lg leading-none"
                       >
                         x
                       </button>
@@ -3326,7 +3287,7 @@ const handleGenerate = async () => {
 
                     <ElevatedDropdown anchorRef={catInputRef} open={catOpen && catResults.length > 0}>
                       <div
-                        className="bg-white border border-gray-200 rounded-xl shadow-lg max-h-64 overflow-y-auto"
+                        className="bg-white border border-[var(--gd-ink)] rounded-none shadow-none max-h-64 overflow-y-auto"
                         onMouseDown={e => e.preventDefault()}
                       >
                         {catResults.map((r, idx) => {
@@ -3340,20 +3301,20 @@ const handleGenerate = async () => {
                               type="button"
                               onClick={() => commitCategory(r)}
                               onMouseEnter={() => setCatActiveIdx(idx)}
-                              className={`w-full text-left px-4 py-2.5 transition-colors border-b border-gray-50 last:border-0 ${
-                                idx === catActiveIdx ? 'bg-rose-50' : 'hover:bg-gray-50'
+                              className={`w-full text-left px-4 py-2.5 transition-colors border-b border-[var(--gd-win-rule)] last:border-0 ${
+                                idx === catActiveIdx ? 'bg-[var(--gd-blush)]' : 'hover:bg-[var(--gd-win-stripe)]'
                               }`}
                             >
-                              <div className="text-sm font-medium text-gray-800">
+                              <div className="text-sm font-medium text-[var(--gd-ink)]">
                                 {hi >= 0 ? (
                                   <>
                                     {leaf.slice(0, hi)}
-                                    <mark className="bg-yellow-200 text-yellow-900 rounded px-0.5">{leaf.slice(hi, hi + q.length)}</mark>
+                                    <mark className="bg-[var(--gd-pink-mid)] text-[var(--gd-red)] rounded-none px-0.5">{leaf.slice(hi, hi + q.length)}</mark>
                                     {leaf.slice(hi + q.length)}
                                   </>
                                 ) : leaf}
                               </div>
-                              <div className="text-xs text-gray-400 mt-0.5">{r.depth1} &gt; {r.depth2}{r.depth3 ? ` > ${r.depth3}` : ''}</div>
+                              <div className="text-xs text-[var(--gd-ink-62)] mt-0.5">{r.depth1} &gt; {r.depth2}{r.depth3 ? ` > ${r.depth3}` : ''}</div>
                             </button>
                           );
                         })}
@@ -3362,7 +3323,7 @@ const handleGenerate = async () => {
 
                     <ElevatedDropdown anchorRef={catInputRef} open={catOpen && !!catQuery && catResults.length === 0 && deferredCatQuery === catQuery}>
                       <div
-                        className="bg-white border border-gray-200 rounded-xl shadow px-4 py-3 text-sm text-gray-400"
+                        className="bg-white border border-[var(--gd-ink)] rounded-none shadow-none px-4 py-3 text-sm text-[var(--gd-ink-62)]"
                         onMouseDown={e => e.preventDefault()}
                       >
                         일치하는 카테고리가 없습니다. 4단계 선택으로 직접 찾아보세요.
@@ -3373,7 +3334,7 @@ const handleGenerate = async () => {
               )}
 
               {catTab === 'drill' && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                   <Field label="대분류" required>
                     <select className={sel} value={d1} onChange={e => handleD1(e.target.value)}>
                       <option value="">선택</option>
@@ -3404,7 +3365,7 @@ const handleGenerate = async () => {
               )}
 
               {categoryId && (
-                <p className="text-xs text-green-600 font-medium bg-green-50 px-3 py-2 rounded-lg">
+                <p className="text-xs text-[var(--gd-ink)] font-medium bg-white px-3 py-2 rounded-none">
                   ✓ 카테고리코드: <strong>{categoryId}</strong>
                 </p>
               )}
@@ -3464,12 +3425,12 @@ const handleGenerate = async () => {
                       }}
                       style={{
                         display: 'flex', alignItems: 'center', gap: 4,
-                        padding: '0 12px', background: '#FFF0F5', color: '#F63B28',
-                        border: '1.5px solid #FFB3CE', borderRadius: 12,
+                        padding: '0 12px', background: 'var(--gd-blush)', color: 'var(--gd-red)',
+                        border: '1px solid var(--gd-ink)', borderRadius: 0,
                         fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
                       }}
                     >
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#F63B28" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#E62310" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
                       </svg>
                       카테고리 자동 추천
@@ -3483,10 +3444,10 @@ const handleGenerate = async () => {
                 {productName.length > 0 && (() => {
                   const len = productName.length;
                   const tone = (len >= 25 && len <= 50)
-                    ? { color: '#16a34a', bg: '#f0fdf4', label: '권장 길이예요' }
+                    ? { color: 'var(--gd-ink)', bg: 'var(--gd-win-stripe)', label: '권장 길이예요' }
                     : ((len >= 15 && len < 25) || (len > 50 && len <= 65))
-                      ? { color: '#d97706', bg: '#fffbeb', label: len < 25 ? '조금 더 써도 좋아요' : '조금 줄이면 좋아요' }
-                      : { color: '#dc2626', bg: '#fef2f2', label: len < 15 ? '너무 짧아요' : '너무 길어요' };
+                      ? { color: 'var(--gd-red)', bg: 'var(--gd-blush)', label: len < 25 ? '조금 더 써도 좋아요' : '조금 줄이면 좋아요' }
+                      : { color: 'var(--gd-red)', bg: 'var(--gd-blush)', label: len < 15 ? '너무 짧아요' : '너무 길어요' };
                   return (
                     <div style={{
                       display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6,
@@ -3524,10 +3485,10 @@ const handleGenerate = async () => {
             {/* P1-a.2 reorder — identity-first: 가격 → 플랫폼·공급사 → 상품코드 →
                 브랜드·원산지·수입사 → 대체상품 → 옵션 (OptionManager LAST). The
                 bundled 기본 정보 card was split into focused USection blocks;
-                fields/handlers/bindings are unchanged (#132). */}
+                fields/handlers/bindings are unchanged (var(--gd-ink)). */}
             <USection icon={<Coins size={15}/>} title="가격">
               {/* Price block — sale price + instant discount inline (Naver order) */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                 <Field label="판매가" required>
                   <NumberInput className={inp} value={Number(price) || 0} onChange={v => setPrice(String(v))} placeholder="0" min={0} />
                   {/* G5: kkotti recommended sale price hint (net-margin transparency). */}
@@ -3535,13 +3496,13 @@ const handleGenerate = async () => {
                     const recommended = calcPrefillSalePrice(Number(supplierPrice), crawlShipFee, sellerGrade);
                     return (
                       <div className="mt-1.5 space-y-0.5">
-                        <p className="text-xs font-semibold text-rose-600">
+                        <p className="text-xs font-semibold text-[var(--gd-red)]">
                           {productsNewStrings.priceHint.recommendedLabel.replace(
                             '{price}',
                             recommended.toLocaleString(),
                           )}
                         </p>
-                        <p className="text-[11px] leading-snug text-stone-400">
+                        <p className="text-[11px] leading-snug text-[var(--gd-ink-62)]">
                           {productsNewStrings.priceHint.recommendedNote}
                         </p>
                       </div>
@@ -3566,19 +3527,19 @@ const handleGenerate = async () => {
                     </div>
                   </div>
                   {discountValue && Number(discountValue) > 0 && Number(price) > 0 && (
-                    <div className="px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-lg text-xs flex items-center gap-1.5">
-                      <span className="text-rose-400">할인후</span>
-                      <span className="text-rose-700 font-bold">
+                    <div className="px-2.5 py-1.5 bg-[var(--gd-blush)] border border-[var(--gd-ink)] rounded-none text-xs flex items-center gap-1.5">
+                      <span className="text-[var(--gd-red)]">할인후</span>
+                      <span className="text-[var(--gd-red)] font-bold">
                         {discountUnit === '%'
                           ? `${Math.round(Number(price) * (1 - Number(discountValue) / 100)).toLocaleString()}원`
                           : `${Math.max(Number(price) - Number(discountValue), 0).toLocaleString()}원`}
                       </span>
-                      <span className="text-gray-400 ml-auto">{discountValue}{discountUnit} DC</span>
+                      <span className="text-[var(--gd-ink-62)] ml-auto">{discountValue}{discountUnit} DC</span>
                     </div>
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                 <Field label="공급가 (도매가)" hint="마진 계산에 사용">
                   <NumberInput className={inp} value={Number(supplierPrice) || 0} onChange={v => setSupplierPrice(String(v))} placeholder="0" min={0} />
                 </Field>
@@ -3595,14 +3556,14 @@ const handleGenerate = async () => {
 
             <USection icon={<Store size={15}/>} title="플랫폼 · 공급사">
               {/* Platform + Supplier — side by side grid */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
 
                 {/* Platform */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-sm font-medium text-gray-700">플랫폼</label>
+                    <label className="text-sm font-medium text-[var(--gd-ink)]">플랫폼</label>
                     <button type="button" onClick={openPlatformAdd}
-                      className="flex items-center gap-0.5 text-xs text-pink-500 hover:text-pink-700 font-medium transition">
+                      className="flex items-center gap-0.5 text-xs text-[var(--gd-red)] hover:text-[var(--gd-red)] font-medium transition">
                       <span className="text-base leading-none">+</span> 추가
                     </button>
                   </div>
@@ -3633,7 +3594,7 @@ const handleGenerate = async () => {
                     if (!plat) return null;
                     return (
                       <div className="flex items-center gap-1 mt-1.5">
-                        <span className="text-xs text-gray-400 flex-1 truncate">{plat.name}</span>
+                        <span className="text-xs text-[var(--gd-ink-62)] flex-1 truncate">{plat.name}</span>
                         {/* #137 — secondary actions collapsed into the shared portal kebab */}
                         <OverflowMenu
                           ariaLabel="플랫폼 관리"
@@ -3651,9 +3612,9 @@ const handleGenerate = async () => {
                 {/* Supplier */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-sm font-medium text-gray-700">공급사</label>
+                    <label className="text-sm font-medium text-[var(--gd-ink)]">공급사</label>
                     <button type="button" onClick={openSupplierAdd}
-                      className="flex items-center gap-0.5 text-xs text-pink-500 hover:text-pink-700 font-medium transition">
+                      className="flex items-center gap-0.5 text-xs text-[var(--gd-red)] hover:text-[var(--gd-red)] font-medium transition">
                       <span className="text-base leading-none">+</span> 추가
                     </button>
                   </div>
@@ -3669,7 +3630,7 @@ const handleGenerate = async () => {
                     if (!sup) return null;
                     return (
                       <div className="flex items-center gap-1 mt-1.5">
-                        <span className="text-xs text-gray-400 flex-1 truncate">{sup.name}{sup.abbr ? ` (${sup.abbr})` : ''}</span>
+                        <span className="text-xs text-[var(--gd-ink-62)] flex-1 truncate">{sup.name}{sup.abbr ? ` (${sup.abbr})` : ''}</span>
                         {/* #137 — secondary actions collapsed into the shared portal kebab */}
                         <OverflowMenu
                           ariaLabel="공급사 관리"
@@ -3682,14 +3643,14 @@ const handleGenerate = async () => {
                       </div>
                     );
                   })()}
-                  {!selectedSupplierId && <p className="mt-1 text-xs text-gray-400">선택 시 배송 자동 적용</p>}
+                  {!selectedSupplierId && <p className="mt-1 text-xs text-[var(--gd-ink-62)]">선택 시 배송 자동 적용</p>}
                 </div>
 
               </div>
             </USection>
 
             <USection icon={<Hash size={15}/>} title="상품코드">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                 <Field label="공급사 상품코드" hint="입력 시 SKU 자동 생성">
                   <input className={inp} value={supplierProductCode}
                     onChange={e => handleSupplierProductCode(e.target.value)}
@@ -3698,16 +3659,16 @@ const handleGenerate = async () => {
                 <Field label="판매자 상품코드 (SKU)" hint="자동생성 · 직접 수정 가능">
                   <div className="relative">
                     <input
-                      className={inp + ' bg-gray-50 pr-24'}
+                      className={inp + ' bg-[var(--gd-win-stripe)] pr-24'}
                       value={sellerCode}
                       onChange={e => { setSellerCode(e.target.value); checkSkuAvailability(e.target.value); }}
                       placeholder="KKT-20260304-A3F7"
                     />
                     {skuStatus !== 'idle' && (
                       <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold px-2 py-0.5 rounded-full pointer-events-none ${
-                        skuStatus === 'checking' ? 'bg-gray-100 text-gray-400' :
-                        skuStatus === 'available' ? 'bg-green-100 text-green-700' :
-                        'bg-red-100 text-red-600'
+                        skuStatus === 'checking' ? 'bg-[var(--gd-blush)] text-[var(--gd-ink-62)]' :
+                        skuStatus === 'available' ? 'bg-white text-[var(--gd-ink)]' :
+                        'bg-[var(--gd-blush)] text-[var(--gd-red)]'
                       }`}>
                         {skuStatus === 'checking' ? '확인 중' :
                          skuStatus === 'available' ? '사용 가능' :
@@ -3716,7 +3677,7 @@ const handleGenerate = async () => {
                     )}
                   </div>
                   {skuStatus === 'taken' && (
-                    <p className="mt-1 text-xs text-red-500 font-medium">이미 등록된 상품코드 (SKU)입니다. 다른 코드를 사용해주세요.</p>
+                    <p className="mt-1 text-xs text-[var(--gd-red)] font-medium">이미 등록된 상품코드 (SKU)입니다. 다른 코드를 사용해주세요.</p>
                   )}
                 </Field>
               </div>
@@ -3728,7 +3689,7 @@ const handleGenerate = async () => {
                 <Field label="브랜드">
                   <input className={inp} value={brand} onChange={e => setBrand(e.target.value)} />
                 </Field>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                   {/* Origin combobox: display/query separated, keyboard nav, no blur-race */}
                   <Field label="원산지 검색" hint="국가명·지역명 입력 또는 방향키 선택">
                     <div className="relative">
@@ -3752,7 +3713,7 @@ const handleGenerate = async () => {
                       <ElevatedDropdown anchorRef={originInputRef} open={originOpen && originCandidates.length > 0}>
                         <div
                           ref={originListRef}
-                          className="bg-white border border-gray-200 rounded-xl shadow-lg max-h-56 overflow-y-auto"
+                          className="bg-white border border-[var(--gd-ink)] rounded-none shadow-none max-h-56 overflow-y-auto"
                           onMouseDown={e => e.preventDefault()}
                         >
                           {originCandidates.map((o, idx) => {
@@ -3768,19 +3729,19 @@ const handleGenerate = async () => {
                                 onClick={() => commitOrigin(o.code)}
                                 onMouseEnter={() => setOriginActiveIdx(idx)}
                                 className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between transition-colors ${
-                                  isActive ? 'bg-rose-50' : 'hover:bg-gray-50'
+                                  isActive ? 'bg-[var(--gd-blush)]' : 'hover:bg-[var(--gd-win-stripe)]'
                                 }`}
                               >
-                                <span className={isSelected ? 'text-rose-700 font-semibold' : 'text-gray-700'}>
+                                <span className={isSelected ? 'text-[var(--gd-red)] font-semibold' : 'text-[var(--gd-ink)]'}>
                                   {hi >= 0 ? (
                                     <>
                                       {label.slice(0, hi)}
-                                      <mark className="bg-yellow-200 text-yellow-900 rounded">{label.slice(hi, hi + q.length)}</mark>
+                                      <mark className="bg-[var(--gd-pink-mid)] text-[var(--gd-red)] rounded-none">{label.slice(hi, hi + q.length)}</mark>
                                       {label.slice(hi + q.length)}
                                     </>
                                   ) : label}
                                 </span>
-                                <span className={`text-xs ml-2 shrink-0 px-1.5 py-0.5 rounded ${Number(o.code) >= 200000 ? 'bg-orange-50 text-orange-500' : Number(o.code) <= 17 ? 'bg-green-50 text-green-600' : 'bg-gray-50 text-gray-400'}`}>
+                                <span className={`text-xs ml-2 shrink-0 px-1.5 py-0.5 rounded-none ${Number(o.code) >= 200000 ? 'bg-[var(--gd-blush)] text-[var(--gd-red)]' : Number(o.code) <= 17 ? 'bg-white text-[var(--gd-ink)]' : 'bg-[var(--gd-win-stripe)] text-[var(--gd-ink-62)]'}`}>
                                   {Number(o.code) >= 200000 ? '\uc218\uc785\uc0b0' : ['0','3','4','5'].includes(o.code) ? '\ud2b9\uc218' : '\uad6d\ub0b4\uc0b0'}
                                 </span>
                               </button>
@@ -3790,10 +3751,10 @@ const handleGenerate = async () => {
                       </ElevatedDropdown>
                     </div>
                     {selectedOrigin && (
-                      <p className="mt-1 text-xs text-gray-500">
-                        <span className="font-medium text-gray-700">{selectedOrigin.label}</span>
-                        <span className="text-gray-400 ml-1">({selectedOrigin.code})</span>
-                        {isImporter && <span className="ml-1.5 text-amber-600 font-medium">수입산</span>}
+                      <p className="mt-1 text-xs text-[var(--gd-ink-62)]">
+                        <span className="font-medium text-[var(--gd-ink)]">{selectedOrigin.label}</span>
+                        <span className="text-[var(--gd-ink-62)] ml-1">({selectedOrigin.code})</span>
+                        {isImporter && <span className="ml-1.5 text-[var(--gd-red)] font-medium">수입산</span>}
                       </p>
                     )}
                   </Field>
@@ -3802,17 +3763,17 @@ const handleGenerate = async () => {
                     hint={isImporter ? '수입산 선택 시 필수 입력' : '국내산은 입력 불필요'}
                   >
                     <input
-                      className={`${inp} ${isImporter ? 'border-rose-400 ring-1 ring-rose-300' : 'opacity-40 cursor-not-allowed'}`}
+                      className={`${inp} ${isImporter ? 'border-[var(--gd-red)] ring-1 ring-[var(--gd-ink)]' : 'opacity-40 cursor-not-allowed'}`}
                       value={importerName}
                       onChange={e => setImporterName(e.target.value)}
                       placeholder={isImporter ? '수입사명 입력 (필수)' : '해당없음'}
                       disabled={!isImporter}
                     />
                     {isImporter && !importerName.trim() && (
-                      <p className="mt-1 text-xs text-red-500 font-medium">수입산 상품은 수입사 입력 필수</p>
+                      <p className="mt-1 text-xs text-[var(--gd-red)] font-medium">수입산 상품은 수입사 입력 필수</p>
                     )}
                     {isImporter && importerName.trim() && (
-                      <p className="mt-1 text-xs text-green-600">입력 완료</p>
+                      <p className="mt-1 text-xs text-[var(--gd-ink)]">입력 완료</p>
                     )}
                   </Field>
                 </div>
@@ -3832,10 +3793,10 @@ const handleGenerate = async () => {
                   icon={<Coins size={15}/>}
                   title="단위가격"
                   meta={isMandatory
-                    ? <span className="text-[11px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200">필수</span>
-                    : <span className="text-[11px] text-stone-400">{isOptional ? '권장' : '카테고리 미지정'}</span>}
+                    ? <span className="text-[11px] px-1.5 py-0.5 rounded-none bg-[var(--gd-blush)] text-[var(--gd-red)] border border-[var(--gd-ink)]">필수</span>
+                    : <span className="text-[11px] text-[var(--gd-ink-62)]">{isOptional ? '권장' : '카테고리 미지정'}</span>}
                 >
-                  <div className="text-[11px] leading-relaxed text-stone-500">
+                  <div className="text-[11px] leading-relaxed text-[var(--gd-ink-62)]">
                     {isMandatory
                       ? `${policy.d1}${policy.d2 ? ' > ' + policy.d2 : ''} 카테고리는 단위가격 표시가 필수입니다 — 4필드를 채우지 않으면 등록·수정이 거부됩니다.`
                       : isOptional
@@ -3856,14 +3817,14 @@ const handleGenerate = async () => {
                       <button
                         type="button"
                         onClick={() => setUnitPriceYn(true)}
-                        className="text-xs text-rose-600 hover:text-rose-700 underline"
+                        className="text-xs text-[var(--gd-red)] hover:text-[var(--gd-red)] underline"
                       >
                         자동 활성화
                       </button>
                     )}
                   </div>
                   {showFields && (
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                       <Field label="총량" hint="예: 500 (g/ml)" required={isMandatory}>
                         <input className={inp} type="number" min={0} step="any"
                           value={unitTotalCapacity}
@@ -3904,10 +3865,10 @@ const handleGenerate = async () => {
                       key={t}
                       type="button"
                       onClick={() => setOptionType(t)}
-                      className={`flex-1 min-w-[100px] px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                      className={`flex-1 min-w-[100px] px-3 py-2.5 rounded-none border text-sm font-medium transition-all ${
                         optionType === t
-                          ? 'border-green-500 bg-green-50 text-green-700 shadow-sm'
-                          : 'border-gray-200 text-gray-500 hover:border-gray-300'
+                          ? 'border-[var(--gd-ink)] bg-white text-[var(--gd-ink)] shadow-sm'
+                          : 'border-[var(--gd-ink)] text-[var(--gd-ink-62)] hover:border-[var(--gd-ink)]'
                       }`}
                     >
                       <div>{labels[t]}</div>
@@ -3918,7 +3879,7 @@ const handleGenerate = async () => {
               </div>
 
               {optionType === 'NONE' && (
-                <p className="text-xs text-gray-400 py-2">옵션 없이 단일 상품으로 등록됩니다.</p>
+                <p className="text-xs text-[var(--gd-ink-62)] py-2">옵션 없이 단일 상품으로 등록됩니다.</p>
               )}
 
               {(optionType === 'COMBINATION' || optionType === 'SINGLE') && (
@@ -3926,9 +3887,9 @@ const handleGenerate = async () => {
                   {/* Option name + values + per-value price (Naver spec) */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">옵션명 + 값 + 옵션가 입력</label>
+                      <label className="text-xs font-semibold text-[var(--gd-ink-62)] uppercase tracking-wide">옵션명 + 값 + 옵션가 입력</label>
                       {optionType === 'COMBINATION' && (
-                        <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+                        <span className="text-xs text-[var(--gd-ink-62)] bg-[var(--gd-blush)] px-2 py-0.5 rounded-full">
                           조합형: 옵션가는 각 옵션명별 값에 추가금 입력
                         </span>
                       )}
@@ -3936,10 +3897,10 @@ const handleGenerate = async () => {
                     {optionNames.map((name, ni) => {
                       const vals = (optionValueInputs[ni] || '').split(',').map(v => v.trim()).filter(Boolean);
                       return (
-                        <div key={ni} className="border border-gray-200 rounded-xl p-3 space-y-2 bg-gray-50">
+                        <div key={ni} className="border border-[var(--gd-ink)] rounded-none p-3 space-y-2 bg-[var(--gd-win-stripe)]">
                           {/* Row: option name label + add/remove */}
                           <div className="flex gap-2 items-center">
-                            <span className="text-xs font-semibold text-gray-500 w-16 shrink-0">옵션명 {ni + 1}</span>
+                            <span className="text-xs font-semibold text-[var(--gd-ink-62)] w-16 shrink-0">옵션명 {ni + 1}</span>
                             <input
                               className={`${inp} flex-1`}
                               value={name}
@@ -3948,14 +3909,14 @@ const handleGenerate = async () => {
                             />
                             {optionNames.length > 1 && (
                               <button type="button" onClick={() => { setOptionNames(p => p.filter((_,i)=>i!==ni)); setOptionValueInputs(p => p.filter((_,i)=>i!==ni)); }}
-                                className="shrink-0 px-2 py-1 text-red-400 hover:text-red-600 text-sm">
+                                className="shrink-0 px-2 py-1 text-[var(--gd-red)] hover:text-[var(--gd-red)] text-sm">
                                 x
                               </button>
                             )}
                           </div>
                           {/* Values input: comma-separated */}
                           <div className="flex gap-2 items-center">
-                            <span className="text-xs text-gray-400 w-16 shrink-0">값 (콤마)</span>
+                            <span className="text-xs text-[var(--gd-ink-62)] w-16 shrink-0">값 (콤마)</span>
                             <input
                               className={`${inp} flex-1 text-sm`}
                               value={optionValueInputs[ni]}
@@ -3965,12 +3926,12 @@ const handleGenerate = async () => {
                           </div>
                           {/* COMBINATION only: price/stock entered in the table rows below */}
                           {vals.length > 0 && optionType === 'COMBINATION' && ni === 0 && (
-                            <p className="text-xs text-gray-400 mt-1">
+                            <p className="text-xs text-[var(--gd-ink-62)] mt-1">
                               입력 후 ‘옵션목록으로 적용’ 실행 후 아래 목록에서 조합별 추가금 · 재고를 입력하세요.
                             </p>
                           )}
                           {vals.length > 0 && optionType === 'SINGLE' && (
-                            <p className="text-xs text-gray-400 mt-0.5">단독형: 옵션가/재고 없음 (네이버 스펙)</p>
+                            <p className="text-xs text-[var(--gd-ink-62)] mt-0.5">단독형: 옵션가/재고 없음 (네이버 스펙)</p>
                           )}
                         </div>
                       );
@@ -3978,13 +3939,13 @@ const handleGenerate = async () => {
                     {optionNames.length < 3 && (
                       <button type="button"
                         onClick={() => { setOptionNames(p => [...p, '']); setOptionValueInputs(p => [...p, '']); }}
-                        className="w-full py-2 border-2 border-dashed border-gray-200 rounded-xl text-xs text-gray-400 hover:border-green-300 hover:text-green-500 transition">
+                        className="w-full py-2 border-2 border-dashed border-[var(--gd-ink)] rounded-none text-xs text-[var(--gd-ink-62)] hover:border-[var(--gd-ink)] hover:text-[var(--gd-ink)] transition">
                         + 옵션명 추가 (옵션군 {optionNames.length + 1})
                       </button>
                     )}
                     {/* A (#74): only two combination axes are saved / registered. */}
                     {optionType === 'COMBINATION' && optionNames.filter(n => n.trim()).length > MULTI_AXIS_MAX && (
-                      <p className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      <p className="flex items-start gap-1.5 text-[11px] font-semibold text-[var(--gd-red)] bg-[var(--gd-blush)] border border-[var(--gd-red)] rounded-none px-2.5 py-1.5">
                         <AlertTriangle size={12} className="shrink-0 mt-0.5" />
                         조합형 옵션은 옵션명 {MULTI_AXIS_MAX}개까지 저장·등록돼요. 3번째 옵션명이 있으면 옵션이 저장되지 않으니 {MULTI_AXIS_MAX}개로 줄여 주세요.
                       </p>
@@ -4032,7 +3993,7 @@ const handleGenerate = async () => {
                       }
                       setSelectedOptionIds([]);
                     }}
-                    className="w-full py-2.5 bg-green-500 hover:bg-green-600 text-white rounded-xl text-sm font-bold transition shadow-sm"
+                    className="w-full py-2.5 bg-[var(--gd-ink)] hover:bg-[var(--gd-ink)] text-white rounded-none text-sm font-bold transition shadow-none"
                   >
                     옵션목록으로 적용
                   </button>
@@ -4041,12 +4002,12 @@ const handleGenerate = async () => {
                   {optionRows.length > 0 && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <p className="text-sm text-gray-600">총 {optionRows.length}개 옵션 {selectedOptionIds.length > 0 && `(${selectedOptionIds.length}개 선택됨)`}</p>
+                        <p className="text-sm text-[var(--gd-ink-62)]">총 {optionRows.length}개 옵션 {selectedOptionIds.length > 0 && `(${selectedOptionIds.length}개 선택됨)`}</p>
                         {selectedOptionIds.length > 0 && (
                           <button
                             type="button"
                             onClick={() => setBulkEditModalOpen(true)}
-                            className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium rounded-lg transition-colors"
+                            className="px-3 py-1.5 bg-[var(--gd-ink)] hover:bg-[var(--gd-ink)] text-white text-xs font-medium rounded-none transition-colors"
                           >
                             선택목록 일괄수정
                           </button>
@@ -4054,7 +4015,7 @@ const handleGenerate = async () => {
                       </div>
                       {/* PC-B-1 P14: cap visible height at ~10 rows; rows beyond
                           scroll inside the table instead of pushing the page. */}
-                      <div className="border border-gray-200 rounded-xl overflow-y-auto" style={{ maxHeight: optionRows.length > 10 ? 480 : 'none' }}>
+                      <div className="border border-[var(--gd-ink)] rounded-none overflow-y-auto" style={{ maxHeight: optionRows.length > 10 ? 480 : 'none' }}>
                         {optionType === 'COMBINATION' ? (() => {
                           // COMBINATION table: each optionName gets its own column
                           // row.value format: 'val1/val2/val3' -> split by '/'
@@ -4065,16 +4026,16 @@ const handleGenerate = async () => {
                           return (
                             <>
                               {/* COMBINATION header */}
-                              <div className="grid bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-500 gap-2 border-b border-gray-200"
+                              <div className="grid bg-[var(--gd-win-stripe)] px-3 py-2 text-xs font-semibold text-[var(--gd-ink-62)] gap-2 border-b border-[var(--gd-ink)]"
                                    style={{ gridTemplateColumns: gridCols }}>
                                 <div className="flex items-center justify-center">
                                   <input type="checkbox"
                                     checked={selectedOptionIds.length === optionRows.length && optionRows.length > 0}
                                     onChange={toggleSelectAll}
-                                    className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500" />
+                                    className="w-4 h-4 rounded-none border-[var(--gd-ink)] text-[var(--gd-ink)] focus:ring-[var(--gd-ink)]" />
                                 </div>
                                 {validNames.map((n, ni) => (
-                                  <span key={ni} className="flex items-center font-semibold" style={{ color: '#555' }}>{n}</span>
+                                  <span key={ni} className="flex items-center font-semibold" style={{ color: 'var(--gd-ink-62)' }}>{n}</span>
                                 ))}
                                 <span className="flex items-center justify-center">옵션가(+원)</span>
                                 <span className="flex items-center justify-center">재고</span>
@@ -4087,17 +4048,17 @@ const handleGenerate = async () => {
                                 const parts = comboTupleOf(row.value) ?? row.value.split('/');
                                 return (
                                   <div key={row.id}
-                                       className="grid gap-2 px-3 py-2 border-t border-gray-100 items-center"
+                                       className="grid gap-2 px-3 py-2 border-t border-[var(--gd-win-rule)] items-center"
                                        style={{ gridTemplateColumns: gridCols }}>
                                     <div className="flex items-center justify-center">
                                       <input type="checkbox"
                                         checked={selectedOptionIds.includes(row.id)}
                                         onChange={() => toggleSelectOption(row.id)}
-                                        className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500" />
+                                        className="w-4 h-4 rounded-none border-[var(--gd-ink)] text-[var(--gd-ink)] focus:ring-[var(--gd-ink)]" />
                                     </div>
                                     {/* Each option group value in its own cell */}
                                     {validNames.map((_, ni) => (
-                                      <div key={ni} className="text-sm text-gray-800 truncate px-1">
+                                      <div key={ni} className="text-sm text-[var(--gd-ink)] truncate px-1">
                                         {parts[ni] ?? ''}
                                       </div>
                                     ))}
@@ -4114,7 +4075,7 @@ const handleGenerate = async () => {
                                       <option value="OUT">품절</option>
                                       <option value="OFF">숨김</option>
                                     </select>
-                                    <button onClick={() => removeOptionRow(i)} className="flex items-center justify-center text-red-400 hover:text-red-600 text-sm font-bold">x</button>
+                                    <button onClick={() => removeOptionRow(i)} className="flex items-center justify-center text-[var(--gd-red)] hover:text-[var(--gd-red)] text-sm font-bold">x</button>
                                   </div>
                                 );
                               })}
@@ -4138,13 +4099,13 @@ const handleGenerate = async () => {
                           return (
                             <>
                               {/* SINGLE header: 체크 | 옵션명 | 옵션값 | 사용여부 | 삭제 */}
-                              <div className="grid bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-500 gap-2 border-b border-gray-200"
+                              <div className="grid bg-[var(--gd-win-stripe)] px-3 py-2 text-xs font-semibold text-[var(--gd-ink-62)] gap-2 border-b border-[var(--gd-ink)]"
                                    style={{ gridTemplateColumns: '28px minmax(0,1fr) minmax(0,1fr) 96px 32px' }}>
                                 <div className="flex items-center justify-center">
                                   <input type="checkbox"
                                     checked={selectedOptionIds.length === optionRows.length && optionRows.length > 0}
                                     onChange={toggleSelectAll}
-                                    className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500" />
+                                    className="w-4 h-4 rounded-none border-[var(--gd-ink)] text-[var(--gd-ink)] focus:ring-[var(--gd-ink)]" />
                                 </div>
                                 <span className="flex items-center">옵션명</span>
                                 <span className="flex items-center">옵션값</span>
@@ -4154,16 +4115,16 @@ const handleGenerate = async () => {
                               {/* SINGLE rows: each row shows optionName (from group) + optionValue */}
                               {optionRows.map((row, i) => (
                                 <div key={row.id}
-                                     className="grid gap-2 px-3 py-2 border-t border-gray-100 items-center"
+                                     className="grid gap-2 px-3 py-2 border-t border-[var(--gd-win-rule)] items-center"
                                      style={{ gridTemplateColumns: '28px minmax(0,1fr) minmax(0,1fr) 96px 32px' }}>
                                   <div className="flex items-center justify-center">
                                     <input type="checkbox"
                                       checked={selectedOptionIds.includes(row.id)}
                                       onChange={() => toggleSelectOption(row.id)}
-                                      className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500" />
+                                      className="w-4 h-4 rounded-none border-[var(--gd-ink)] text-[var(--gd-ink)] focus:ring-[var(--gd-ink)]" />
                                   </div>
                                   {/* optionName: read-only, derived from group membership */}
-                                  <div className="text-sm text-gray-700 font-medium px-1 truncate">{getGroupName(row.value)}</div>
+                                  <div className="text-sm text-[var(--gd-ink)] font-medium px-1 truncate">{getGroupName(row.value)}</div>
                                   {/* optionValue: editable */}
                                   <input className={`${inp} py-1.5 text-sm`} value={row.value}
                                     onChange={e => updateOptionRow(i, 'value', e.target.value)} />
@@ -4174,7 +4135,7 @@ const handleGenerate = async () => {
                                     <option value="OUT">N (품절)</option>
                                     <option value="OFF">N (숨김)</option>
                                   </select>
-                                  <button onClick={() => removeOptionRow(i)} className="flex items-center justify-center text-red-400 hover:text-red-600 text-sm font-bold">x</button>
+                                  <button onClick={() => removeOptionRow(i)} className="flex items-center justify-center text-[var(--gd-red)] hover:text-[var(--gd-red)] text-sm font-bold">x</button>
                                 </div>
                               ))}
                             </>
@@ -4191,11 +4152,11 @@ const handleGenerate = async () => {
                     onApply={handleBulkEdit}
                   />
                   <div className="flex gap-2">
-                    <button onClick={addOptionRow} className="flex-1 py-2 border-2 border-dashed border-gray-200 rounded-xl text-sm text-gray-400 hover:border-green-300 hover:text-green-600 transition">
+                    <button onClick={addOptionRow} className="flex-1 py-2 border-2 border-dashed border-[var(--gd-ink)] rounded-none text-sm text-[var(--gd-ink-62)] hover:border-[var(--gd-ink)] hover:text-[var(--gd-ink)] transition">
                       + 행 추가
                     </button>
                     {optionRows.length > 0 && (
-                      <button onClick={() => setOptionRows([])} className="px-4 py-2 border border-red-200 rounded-xl text-xs text-red-400 hover:bg-red-50 transition">
+                      <button onClick={() => setOptionRows([])} className="px-4 py-2 border border-[var(--gd-red)] rounded-none text-xs text-[var(--gd-red)] hover:bg-[var(--gd-blush)] transition">
                         전체삭제
                       </button>
                     )}
@@ -4205,7 +4166,7 @@ const handleGenerate = async () => {
 
               {optionType === 'DIRECT' && (
                 <div className="space-y-3">
-                  <p className="text-xs text-gray-500">구매자가 텍스트를 직접 입력하는 방식입니다. (각인, 커스터마이징 등)</p>
+                  <p className="text-xs text-[var(--gd-ink-62)]">구매자가 텍스트를 직접 입력하는 방식입니다. (각인, 커스터마이징 등)</p>
                   {directOptionNames.map((name, i) => (
                     <div key={i} className="flex gap-2 items-center">
                       <input className={`${inp} flex-1`} value={name}
@@ -4213,13 +4174,13 @@ const handleGenerate = async () => {
                         placeholder={`직접입력 옵션명 ${i + 1}`} />
                       {directOptionNames.length > 1 && (
                         <button type="button" onClick={() => setDirectOptionNames(p => p.filter((_,idx) => idx !== i))}
-                          className="text-red-400 hover:text-red-600 text-sm px-2">x</button>
+                          className="text-[var(--gd-red)] hover:text-[var(--gd-red)] text-sm px-2">x</button>
                       )}
                     </div>
                   ))}
                   {directOptionNames.length < 5 && (
                     <button type="button" onClick={() => setDirectOptionNames(p => [...p, ''])}
-                      className="w-full py-2 border-2 border-dashed border-gray-200 rounded-xl text-sm text-gray-400 hover:border-green-300 hover:text-green-600 transition">
+                      className="w-full py-2 border-2 border-dashed border-[var(--gd-ink)] rounded-none text-sm text-[var(--gd-ink-62)] hover:border-[var(--gd-ink)] hover:text-[var(--gd-ink)] transition">
                       + 직접입력 옵션명 추가 (최대 5개)
                     </button>
                   )}
@@ -4261,7 +4222,7 @@ const handleGenerate = async () => {
                   일괄등록 양식 has THREE distinct image columns (대표 / 추가 / 상품상세
                   정보), which are semantically different: 대표·추가 are search-gallery
                   thumbnails, 상세페이지 is the detail HTML body content. The previous
-                  #131 single-zone consolidation (detail moved to Studio) broke that
+                  var(--gd-ink) single-zone consolidation (detail moved to Studio) broke that
                   1:1 mapping; this zone restores it. Multi-file (세로 긴 콘텐츠), stored
                   in detailImages -> Product.detail_images, mapped to the Excel 상세설명
                   column and the Naver detailContent HTML on publish. */}
@@ -4273,14 +4234,14 @@ const handleGenerate = async () => {
                 onChange={setDetailImages}
                 maxFiles={20}
               />
-              <p style={{ margin: '2px 2px 0', fontSize: 11, color: '#999', lineHeight: 1.5 }}>
+              <p style={{ margin: '2px 2px 0', fontSize: 11, color: 'var(--gd-ink-62)', lineHeight: 1.5 }}>
                 썸네일(대표·추가)은 검색 결과 갤러리, 상세페이지 이미지는 상품 상세설명 본문에 들어갑니다.
               </p>
             </RSection>
 
             {/* GEMINI-OCR (docs/design/GEMINI_OCR_INTERVENTION_2026-09-03.md) —
                 도매 상세이미지에서 재질/크기/용량/원산지/키워드 후보를 Gemini
-                멀티모달 OCR로 추출. 절대 자동확정하지 않는다(#353) — "적용"을
+                멀티모달 OCR로 추출. 절대 자동확정하지 않는다(var(--gd-ink)) — "적용"을
                 눌러야만 aiKeywords/originCode에 반영된다. */}
             {ocrSourceImage && (
               <RSection icon={<Search size={15}/>} title="이미지에서 정보 읽기 (Gemini OCR)">
@@ -4288,17 +4249,17 @@ const handleGenerate = async () => {
                   type="button"
                   onClick={runImageOcr}
                   disabled={ocrBusy}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: '10px 14px', background: ocrBusy ? '#eee' : '#EEF6FF', color: ocrBusy ? '#999' : '#1D5FB0', border: '1px solid #CFE3FA', borderRadius: 12, fontSize: 13, fontWeight: 800, cursor: ocrBusy ? 'not-allowed' : 'pointer' }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: '10px 14px', background: ocrBusy ? 'var(--gd-win-stripe)' : 'var(--gd-win-stripe)', color: ocrBusy ? 'var(--gd-ink-62)' : 'var(--gd-ink)', border: '1px solid var(--gd-ink)', borderRadius: 0, fontSize: 13, fontWeight: 800, cursor: ocrBusy ? 'not-allowed' : 'pointer' }}
                 >
                   {ocrBusy ? <Loader size={14} className="animate-spin" /> : <Search size={14} />}
                   {ocrBusy ? '이미지 읽는 중…' : '이미지에서 정보 읽기'}
                 </button>
-                <p style={{ margin: '6px 2px 0', fontSize: 11, color: '#999' }}>
+                <p style={{ margin: '6px 2px 0', fontSize: 11, color: 'var(--gd-ink-62)' }}>
                   상세이미지 속 텍스트를 AI가 읽어 후보를 보여줍니다. 자동으로 반영되지 않으며, &quot;적용&quot;을 눌러야 폼에 반영됩니다.
                 </p>
 
                 {ocrError && (
-                  <p style={{ marginTop: 8, fontSize: 12, color: '#B45309', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 10px' }}>
+                  <p style={{ marginTop: 8, fontSize: 12, color: 'var(--gd-red)', background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 0, padding: '8px 10px' }}>
                     {ocrError}
                   </p>
                 )}
@@ -4311,22 +4272,22 @@ const handleGenerate = async () => {
                     {ocrScanSignal && (
                       <div style={{
                         display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px',
-                        borderRadius: 10, fontSize: 12, fontWeight: 700,
-                        background: ocrScanSignal.level === 'good' ? '#F0FDF4' : ocrScanSignal.level === 'partial' ? '#FEFCE8' : '#FEF2F2',
-                        color: ocrScanSignal.level === 'good' ? '#15803D' : ocrScanSignal.level === 'partial' ? '#854D0E' : '#991B1B',
+                        borderRadius: 0, fontSize: 12, fontWeight: 700,
+                        background: ocrScanSignal.level === 'good' ? 'var(--gd-win-stripe)' : ocrScanSignal.level === 'partial' ? 'var(--gd-blush)' : 'var(--gd-blush)',
+                        color: ocrScanSignal.level === 'good' ? 'var(--gd-ink)' : ocrScanSignal.level === 'partial' ? 'var(--gd-red)' : 'var(--gd-red)',
                       }}>
-                        <span style={{ width: 8, height: 8, borderRadius: 99, display: 'inline-block', background: ocrScanSignal.level === 'good' ? '#16A34A' : ocrScanSignal.level === 'partial' ? '#CA8A04' : '#DC2626' }} />
+                        <span style={{ width: 8, height: 8, borderRadius: 99, display: 'inline-block', background: ocrScanSignal.level === 'good' ? 'var(--gd-ink)' : ocrScanSignal.level === 'partial' ? 'var(--gd-red)' : 'var(--gd-red)' }} />
                         <span>{ocrScanSignal.label} — {ocrScanSignal.detail}</span>
                       </div>
                     )}
                     {(ocrResult.material || ocrResult.size || ocrResult.capacity || ocrResult.texture) && (
-                      <div style={{ fontSize: 12, color: '#444', background: '#F8FAFC', border: '1px solid #E5E9F0', borderRadius: 10, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ fontSize: 12, color: 'var(--gd-ink)', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
                         {ocrResult.material && <span>재질: <b>{ocrResult.material}</b></span>}
                         {ocrResult.size && <span>크기: <b>{ocrResult.size}</b></span>}
                         {ocrResult.capacity && <span>용량: <b>{ocrResult.capacity}</b></span>}
                         {/* #46 근본수정 — texture(질감/결) 필드를 나머지 실측
                             정보와 같은 박스에 노출. 별도 개념 아님, 동일한
-                            "이미지에서 읽은 스펙"의 한 종류일 뿐(#295). */}
+                            "이미지에서 읽은 스펙"의 한 종류일 뿐(var(--gd-ink)). */}
                         {ocrResult.texture && <span>질감: <b>{ocrResult.texture}</b></span>}
                       </div>
                     )}
@@ -4336,7 +4297,7 @@ const handleGenerate = async () => {
                         복사 대신 바로 "적용"으로 업그레이드(#46 당시엔 저장할
                         곳이 없어 복사만 제공했었음). */}
                     {ocrResult.certification && (
-                      <div style={{ fontSize: 12, color: '#444', background: '#F8FAFC', border: '1px solid #E5E9F0', borderRadius: 10, padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{ fontSize: 12, color: 'var(--gd-ink)', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                         <span>인증·신고번호: <b>{ocrResult.certification}</b></span>
                         <button
                           type="button"
@@ -4344,7 +4305,7 @@ const handleGenerate = async () => {
                             setNaverCertification(ocrResult.certification!);
                             toast.success('인증번호를 적용했어요');
                           }}
-                          style={{ fontSize: 11, fontWeight: 700, color: '#F63B28', background: '#fff', border: '1px solid var(--gp-pink-300, #FFB3CE)', borderRadius: 8, padding: '3px 9px', cursor: 'pointer', flexShrink: 0 }}
+                          style={{ fontSize: 11, fontWeight: 700, color: 'var(--gd-red)', background: '#FFFFFF', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '3px 9px', cursor: 'pointer', flexShrink: 0 }}
                         >
                           적용
                         </button>
@@ -4353,19 +4314,19 @@ const handleGenerate = async () => {
 
                     {ocrResult.origin && (
                       <div>
-                        <p style={{ fontSize: 11, color: '#888', margin: '0 0 4px' }}>원산지 후보 (이미지 판독: &quot;{ocrResult.origin}&quot;)</p>
+                        <p style={{ fontSize: 11, color: 'var(--gd-ink-62)', margin: '0 0 4px' }}>원산지 후보 (이미지 판독: &quot;{ocrResult.origin}&quot;)</p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                           {ocrOriginCandidates.length > 0 ? ocrOriginCandidates.map(o => (
                             <button
                               key={o.code}
                               type="button"
                               onClick={() => commitOrigin(o.code)}
-                              style={{ fontSize: 10, color: '#8a6d3b', background: '#FFF6E5', border: '1px solid #F3D9A4', borderRadius: 99, padding: '2px 8px', cursor: 'pointer' }}
+                              style={{ fontSize: 10, color: 'var(--gd-red)', background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 99, padding: '2px 8px', cursor: 'pointer' }}
                             >
                               {o.label} 적용
                             </button>
                           )) : (
-                            <span style={{ fontSize: 11, color: '#999' }}>일치하는 원산지 코드를 못 찾았어요 — 원산지 필드에서 직접 선택해주세요.</span>
+                            <span style={{ fontSize: 11, color: 'var(--gd-ink-62)' }}>일치하는 원산지 코드를 못 찾았어요 — 원산지 필드에서 직접 선택해주세요.</span>
                           )}
                         </div>
                       </div>
@@ -4375,13 +4336,13 @@ const handleGenerate = async () => {
                       <div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
                           {[...ocrResult.features, ...ocrResult.keywords].map((kw, i) => (
-                            <span key={i} style={{ fontSize: 11, color: '#555', background: '#F1F5F9', borderRadius: 99, padding: '2px 8px' }}>{kw}</span>
+                            <span key={i} style={{ fontSize: 11, color: 'var(--gd-ink-62)', background: 'var(--gd-win-stripe)', borderRadius: 99, padding: '2px 8px' }}>{kw}</span>
                           ))}
                         </div>
                         <button
                           type="button"
                           onClick={() => applyOcrKeywords([...ocrResult.features, ...ocrResult.keywords])}
-                          style={{ fontSize: 12, fontWeight: 700, color: '#15803d', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '6px 12px', cursor: 'pointer' }}
+                          style={{ fontSize: 12, fontWeight: 700, color: 'var(--gd-ink)', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '6px 12px', cursor: 'pointer' }}
                         >
                           황금키워드에 적용
                         </button>
@@ -4389,7 +4350,7 @@ const handleGenerate = async () => {
                     )}
 
                     {!ocrResult.material && !ocrResult.size && !ocrResult.capacity && !ocrResult.origin && !ocrResult.texture && !ocrResult.certification && ocrResult.features.length === 0 && ocrResult.keywords.length === 0 && (
-                      <p style={{ fontSize: 12, color: '#888' }}>이미지에서 정보를 못 읽었어요. 직접 입력해주세요.</p>
+                      <p style={{ fontSize: 12, color: 'var(--gd-ink-62)' }}>이미지에서 정보를 못 읽었어요. 직접 입력해주세요.</p>
                     )}
                   </div>
                 )}
@@ -4403,11 +4364,11 @@ const handleGenerate = async () => {
               type="button"
               onClick={() => saveDraft({ validate: true, thenStudio: true })}
               disabled={draftBusy}
-              style={{ marginTop: 16, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '14px 16px', background: draftBusy ? '#aaa' : '#F63B28', color: '#fff', border: 'none', borderRadius: 14, fontSize: 14, fontWeight: 900, cursor: draftBusy ? 'not-allowed' : 'pointer' }}
+              style={{ marginTop: 16, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '14px 16px', background: draftBusy ? 'var(--gd-ink-62)' : 'var(--gd-red)', color: '#FFFFFF', border: 'none', borderRadius: 0, fontSize: 14, fontWeight: 900, cursor: draftBusy ? 'not-allowed' : 'pointer' }}
             >
               <Sprout size={16} /> 저장 후 꽃단장 작업실
             </button>
-            <p style={{ margin: '8px 2px 0', fontSize: 11.5, color: '#888', textAlign: 'center' }}>
+            <p style={{ margin: '8px 2px 0', fontSize: 11.5, color: 'var(--gd-ink-62)', textAlign: 'center' }}>
               대표·추가 이미지를 저장하고 꽃단장 작업실에서 상세페이지를 이어서 제작합니다
             </p>
             </>)}
@@ -4415,23 +4376,23 @@ const handleGenerate = async () => {
             {activeTab === 'seo' && (<>
             {/* C-PLANT-4TAB — 검색최적화 tab continues: 황금키워드 · 셀러 태그 · SEO 훅문구.
                 The editable 상품명 lives in the SEO fragment above (single source);
-                the redundant read-only mirror was removed. #132: pure relocation. */}
+                the redundant read-only mirror was removed. var(--gd-ink): pure relocation. */}
             <div className="space-y-3">
               {/* Golden keywords display — populated by NaverSEOWorkflow in right panel */}
               {aiKeywords.length > 0 && (
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                    <p className="text-xs text-gray-400" style={{ margin: 0 }}>황금키워드 (AI SEO 워크플로우에서 생성)</p>
+                    <p className="text-xs text-[var(--gd-ink-62)]" style={{ margin: 0 }}>황금키워드 (AI SEO 워크플로우에서 생성)</p>
                     {/* #41 — LLM이 추정 생성한 키워드를 실제 네이버 검색량과
                         교차검증(aiKeywordTrust, /api/tags/verify 재사용).
-                        데이터 근거 없이 "황금키워드"라 부르면 환각(원칙#357)이므로
+                        데이터 근거 없이 "황금키워드"라 부르면 환각(원칙var(--gd-ink))이므로
                         검증 중/실검색량 함께 노출. */}
-                    {aiKeywordTrustBusy && <span style={{ fontSize: 10, color: '#aaa' }}>검증 중…</span>}
+                    {aiKeywordTrustBusy && <span style={{ fontSize: 10, color: 'var(--gd-ink-62)' }}>검증 중…</span>}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {aiKeywords.map((kw, i) => {
                       const trust = aiKeywordTrust.get(kw);
-                      const dotColor = !trust ? null : trust.status === 'verified' ? '#16A34A' : trust.status === 'weak' ? '#CA8A04' : '#DC2626';
+                      const dotColor = !trust ? null : trust.status === 'verified' ? 'var(--gd-ink)' : trust.status === 'weak' ? 'var(--gd-red)' : 'var(--gd-red)';
                       // Naver_Smart_Store_Product_Identity_Keyword_Extraction 리서치
                       // (SOURCE_DOCS_INDEX 카테고리2) 권고: "검색량 0/극저 후보는
                       // SearchAd 검증 게이트에서 즉시 폐기" — 완전 삭제(hide)까지는
@@ -4449,7 +4410,7 @@ const handleGenerate = async () => {
                         <span
                           key={i}
                           title={title}
-                          className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 rounded-full text-xs font-medium"
+                          className="px-2.5 py-1 bg-white text-[var(--gd-ink)] border border-[var(--gd-ink)] rounded-full text-xs font-medium"
                           style={isMissing ? { opacity: 0.55 } : undefined}
                         >
                           {dotColor && <span style={{ width: 7, height: 7, borderRadius: 99, display: 'inline-block', background: dotColor, marginRight: 4, verticalAlign: 'middle' }} />}{kw}{isMissing ? ' (검색량 없음)' : ''}
@@ -4463,7 +4424,7 @@ const handleGenerate = async () => {
               {/* SEO tags — direct inline input, max 10, synced to seoTags state */}
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <p className="text-xs text-gray-400">셀러 태그 (SEO) — 네이버 태그 최대 10개</p>
+                  <p className="text-xs text-[var(--gd-ink-62)]">셀러 태그 (SEO) — 네이버 태그 최대 10개</p>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {seoTags.length > 0 && (
                       <button
@@ -4478,15 +4439,15 @@ const handleGenerate = async () => {
                         }}
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 4,
-                          padding: '2px 8px', borderRadius: 7,
-                          border: '1px solid var(--gp-pink-300, #FFB3CE)', background: '#fff',
-                          fontSize: 10.5, fontWeight: 700, color: '#F63B28', cursor: 'pointer',
+                          padding: '2px 8px', borderRadius: 0,
+                          border: '1px solid var(--gd-ink)', background: '#FFFFFF',
+                          fontSize: 10.5, fontWeight: 700, color: 'var(--gd-red)', cursor: 'pointer',
                         }}
                       >
                         <Clipboard size={11} /> 복사
                       </button>
                     )}
-                    <span style={{ fontSize: 11, fontWeight: 700, color: seoTags.length >= 10 ? '#16a34a' : seoTags.length >= 5 ? '#d97706' : '#888' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: seoTags.length >= 10 ? 'var(--gd-ink)' : seoTags.length >= 5 ? 'var(--gd-red)' : 'var(--gd-ink-62)' }}>
                       {seoTags.length}/10
                     </span>
                   </div>
@@ -4495,12 +4456,12 @@ const handleGenerate = async () => {
                 {seoTags.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
                     {seoTags.map(tag => (
-                      <span key={tag} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 99, background: '#FFF0F5', color: '#F63B28', border: '1px solid #FFB3CE' }}>
+                      <span key={tag} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 99, background: 'var(--gd-blush)', color: 'var(--gd-red)', border: '1px solid var(--gd-ink)' }}>
                         #{tag}
                         <button
                           type="button"
                           onClick={() => setSeoTags(prev => prev.filter(t => t !== tag))}
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#FFB3CE', padding: 0, lineHeight: 1, fontSize: 14, marginLeft: 1 }}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gd-blush)', padding: 0, lineHeight: 1, fontSize: 14, marginLeft: 1 }}
                         >
                           ×
                         </button>
@@ -4550,7 +4511,7 @@ const handleGenerate = async () => {
                         <button
                           type="button"
                           onClick={() => commitTags(tagInputVal)}
-                          style={{ padding: '0 14px', background: '#FFF0F5', color: '#F63B28', border: '1.5px solid #FFB3CE', borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}
+                          style={{ padding: '0 14px', background: 'var(--gd-blush)', color: 'var(--gd-red)', border: '1px solid var(--gd-ink)', borderRadius: 0, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}
                         >
                           + 추가
                         </button>
@@ -4561,19 +4522,19 @@ const handleGenerate = async () => {
                       {(tagStatsBusy || tagLivePreview) && tagInputVal.trim().length >= 2 && (
                         <div style={{
                           display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px',
-                          borderRadius: 8, fontSize: 11, fontWeight: 600,
-                          background: tagStatsBusy ? '#F5F5F5'
-                            : tagLivePreview?.status === 'verified' ? '#F0FDF4'
-                            : tagLivePreview?.status === 'weak' ? '#FEFCE8'
-                            : tagLivePreview?.status === 'missing' ? '#FEF2F2' : '#F5F5F5',
-                          color: tagStatsBusy ? '#737373'
-                            : tagLivePreview?.status === 'verified' ? '#15803D'
-                            : tagLivePreview?.status === 'weak' ? '#854D0E'
-                            : tagLivePreview?.status === 'missing' ? '#991B1B' : '#737373',
+                          borderRadius: 0, fontSize: 11, fontWeight: 600,
+                          background: tagStatsBusy ? 'var(--gd-win-stripe)'
+                            : tagLivePreview?.status === 'verified' ? 'var(--gd-win-stripe)'
+                            : tagLivePreview?.status === 'weak' ? 'var(--gd-blush)'
+                            : tagLivePreview?.status === 'missing' ? 'var(--gd-blush)' : 'var(--gd-win-stripe)',
+                          color: tagStatsBusy ? 'var(--gd-ink-62)'
+                            : tagLivePreview?.status === 'verified' ? 'var(--gd-ink)'
+                            : tagLivePreview?.status === 'weak' ? 'var(--gd-red)'
+                            : tagLivePreview?.status === 'missing' ? 'var(--gd-red)' : 'var(--gd-ink-62)',
                         }}>
                           {tagStatsBusy ? '확인 중…' : (
                             <>
-                              <span style={{ width: 8, height: 8, borderRadius: 99, display: 'inline-block', verticalAlign: 'middle', background: tagLivePreview?.status === 'verified' ? '#16A34A' : tagLivePreview?.status === 'weak' ? '#CA8A04' : '#DC2626' }} />
+                              <span style={{ width: 8, height: 8, borderRadius: 99, display: 'inline-block', verticalAlign: 'middle', background: tagLivePreview?.status === 'verified' ? 'var(--gd-ink)' : tagLivePreview?.status === 'weak' ? 'var(--gd-red)' : 'var(--gd-red)' }} />
                               {' '}#{tagLivePreview?.tag} — {tagLivePreview?.hint}
                               {typeof tagLivePreview?.monthlyVolume === 'number' && ` · 월 검색 ${tagLivePreview.monthlyVolume.toLocaleString('ko-KR')}회`}
                             </>
@@ -4584,7 +4545,7 @@ const handleGenerate = async () => {
                   );
                 })()}
                 {seoTags.length === 0 && (
-                  <p style={{ fontSize: 11, color: '#B0A0A8', marginTop: 4 }}>태그 10개 입력 시 SEO 점수에 +8점 반영됩니다</p>
+                  <p style={{ fontSize: 11, color: 'var(--gd-ink-62)', marginTop: 4 }}>태그 10개 입력 시 SEO 점수에 +8점 반영됩니다</p>
                 )}
                 {/* Sprint 7 P1-C: Naver tag-dictionary verification (일괄 재검증) */}
                 <TagVerificationPanel tags={seoTags} />
@@ -4600,13 +4561,13 @@ const handleGenerate = async () => {
                     maxLength={100}
                   />
                   <span className={`absolute bottom-2 right-3 text-xs ${
-                    seoHook.length >= 80 ? 'text-green-600 font-medium' : 'text-gray-400'
+                    seoHook.length >= 80 ? 'text-[var(--gd-ink)] font-medium' : 'text-[var(--gd-ink-62)]'
                   }`}>{seoHook.length}/100</span>
                 </div>
                 {/* HOOK_PHRASE_GUARD_2026-09-22 — 이벤트필드 검수 반려 예방
                     경고(구체적 수치 혜택 없음/추상 홍보문구/장식특수문자). */}
                 {seoHook.trim() && hookLint.status === 'warn' && (
-                  <p style={{ display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 11, color: '#b45309', marginTop: 5, lineHeight: 1.5 }}>
+                  <p style={{ display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 11, color: 'var(--gd-red)', marginTop: 5, lineHeight: 1.5 }}>
                     <AlertTriangle size={12} style={{ flexShrink: 0, marginTop: 1 }} />
                     {hookLint.hint}
                   </p>
@@ -4614,10 +4575,10 @@ const handleGenerate = async () => {
                 {/* COPY-AUTO-1: template-draft badge (cleared on edit / AI apply). */}
                 {seoHookIsDraft && seoHook.trim() && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5 }}>
-                    <span style={{ fontSize: 10, fontWeight: 800, color: '#d97706', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 99, padding: '1px 7px' }}>
+                    <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--gd-red)', background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 99, padding: '1px 7px' }}>
                       초안
                     </span>
-                    <span style={{ fontSize: 11, color: 'var(--text-300, #888)' }}>
+                    <span style={{ fontSize: 11, color: '#756B6B' }}>
                       상품 데이터로 자동 작성된 초안이에요 · 아래 꼬띠의 SEO 황금열매 수확으로 더 다듬어 보세요.
                     </span>
                   </div>
@@ -4636,9 +4597,9 @@ const handleGenerate = async () => {
                       }}
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 5,
-                        padding: '5px 10px', borderRadius: 8,
-                        border: '1px solid var(--gp-pink-300, #FFB3CE)', background: '#fff',
-                        fontSize: 11, fontWeight: 700, color: '#F63B28', cursor: 'pointer',
+                        padding: '5px 10px', borderRadius: 0,
+                        border: '1px solid var(--gd-ink)', background: '#FFFFFF',
+                        fontSize: 11, fontWeight: 700, color: 'var(--gd-red)', cursor: 'pointer',
                       }}
                     >
                       <Clipboard size={12} /> 복사
@@ -4677,27 +4638,27 @@ const handleGenerate = async () => {
                 return (
                   <div style={{
                     display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 14px',
-                    borderRadius: 12, background: 'linear-gradient(135deg,#ffe4ed,#ffd0e0)',
-                    border: '1.5px solid #FFB3CE',
+                    borderRadius: 0, background: 'linear-gradient(135deg,var(--gd-blush),var(--gd-blush))',
+                    border: '1px solid var(--gd-ink)',
                   }}>
                     <div style={{
                       width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-                      background: '#fff', border: '1.5px solid #FFB3CE',
+                      background: '#FFFFFF', border: '1px solid var(--gd-ink)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 11, fontWeight: 800, color: '#F63B28', letterSpacing: '-1px',
+                      fontSize: 11, fontWeight: 800, color: 'var(--gd-red)', letterSpacing: '-1px',
                     }}>
                       {FACE[kkottiPick]}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontSize: 11, fontWeight: 800, color: '#F63B28', margin: '0 0 3px' }}>
+                      <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--gd-red)', margin: '0 0 3px' }}>
                         꼬띠 배송 추천 — {kkottiPick}안
                       </p>
-                      <p style={{ fontSize: 11, color: '#7f1d1d', margin: '0 0 6px', lineHeight: 1.5 }}>
+                      <p style={{ fontSize: 11, color: 'var(--gd-red)', margin: '0 0 6px', lineHeight: 1.5 }}>
                         {MSG[kkottiPick]}
                       </p>
                       <button
                         type="button" onClick={doApply}
-                        style={{ padding: '4px 12px', borderRadius: 8, fontSize: 11, fontWeight: 700, background: '#F63B28', color: '#fff', border: 'none', cursor: 'pointer' }}
+                        style={{ padding: '4px 12px', borderRadius: 0, fontSize: 11, fontWeight: 700, background: 'var(--gd-red)', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}
                       >
                         바로 적용
                       </button>
@@ -4720,9 +4681,9 @@ const handleGenerate = async () => {
                       sub: '최저가 노출',
                       desc: '판매가 낮게 + 유료배송',
                       hint: '가격비교 상단 노출에 유리',
-                      color: '#1d4ed8',
-                      bg: '#eff6ff',
-                      border: '#93c5fd',
+                      color: 'var(--gd-ink)',
+                      bg: 'var(--gd-win-stripe)',
+                      border: 'var(--gd-ink)',
                       apply: () => {
                         setDeliveryFeeType('유료');
                         setBasicDeliveryFee('3000');
@@ -4736,9 +4697,9 @@ const handleGenerate = async () => {
                       sub: '무료배송',
                       desc: saleNum > 0 ? `판매가 ${(saleNum + feeNum).toLocaleString()}원 + 무료` : '배송비 포함가 + 무료',
                       hint: '무료배송 필터·모바일 전환율 유리',
-                      color: '#15803d',
-                      bg: '#f0fdf4',
-                      border: '#86efac',
+                      color: 'var(--gd-ink)',
+                      bg: 'var(--gd-win-stripe)',
+                      border: 'var(--gd-ink)',
                       apply: () => {
                         setDeliveryFeeType('무료');
                         setBasicDeliveryFee('0');
@@ -4752,9 +4713,9 @@ const handleGenerate = async () => {
                       sub: '조건부 무료',
                       desc: '3만원 이상 무료배송',
                       hint: '객단가 상승·추가구매 유도',
-                      color: '#c2410c',
-                      bg: '#fff7ed',
-                      border: '#fed7aa',
+                      color: 'var(--gd-red)',
+                      bg: 'var(--gd-blush)',
+                      border: 'var(--gd-red)',
                       apply: () => {
                         setDeliveryFeeType('조건부 무료');
                         setBasicDeliveryFee('3000');
@@ -4765,30 +4726,30 @@ const handleGenerate = async () => {
                     },
                   ];
                   return (
-                    <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
                       {strategies.map(s => (
                         <button
                           key={s.key}
                           type="button"
                           onClick={s.apply}
                           style={{
-                            flex: 1,
+                            flex: '1 1 120px',
                             padding: '10px 8px',
-                            borderRadius: 12,
-                            border: s.active ? `2px solid ${s.color}` : '1.5px solid #F8DCE5',
-                            background: s.active ? s.bg : '#fff',
+                            borderRadius: 0,
+                            border: s.active ? `1px solid ${s.color}` : '1px solid var(--gd-ink)',
+                            background: s.active ? s.bg : '#FFFFFF',
                             cursor: 'pointer',
                             textAlign: 'left',
                             transition: 'all 0.15s',
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
-                            <span style={{ fontSize: 11, fontWeight: 900, color: s.active ? s.color : '#888', fontFamily: "'Arial Black',Impact,sans-serif" }}>{s.label}</span>
-                            {s.kkottiPick && <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 5px', borderRadius: 99, background: '#F63B28', color: '#fff', marginLeft: 2 }}>꼬띠</span>}
-                            <span style={{ fontSize: 10, fontWeight: 700, color: s.active ? s.color : '#aaa', background: s.active ? s.border : '#F8DCE5', padding: '1px 6px', borderRadius: 99 }}>{s.sub}</span>
+                            <span style={{ fontSize: 11, fontWeight: 900, color: s.active ? s.color : 'var(--gd-ink-62)', fontFamily: "'Arial Black',Impact,sans-serif" }}>{s.label}</span>
+                            {s.kkottiPick && <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 5px', borderRadius: 99, background: 'var(--gd-red)', color: '#FFFFFF', marginLeft: 2 }}>꼬띠</span>}
+                            <span style={{ fontSize: 10, fontWeight: 700, color: s.active ? '#FFFFFF' : 'var(--gd-ink-62)', background: s.active ? s.border : 'var(--gd-blush)', padding: '1px 6px', borderRadius: 99 }}>{s.sub}</span>
                           </div>
-                          <p style={{ fontSize: 11, color: s.active ? s.color : '#555', fontWeight: s.active ? 700 : 400, margin: '0 0 2px' }}>{s.desc}</p>
-                          <p style={{ fontSize: 10, color: '#aaa', margin: 0, lineHeight: 1.3 }}>{s.hint}</p>
+                          <p style={{ fontSize: 11, color: s.active ? s.color : 'var(--gd-ink-62)', fontWeight: s.active ? 700 : 400, margin: '0 0 2px' }}>{s.desc}</p>
+                          <p style={{ fontSize: 10, color: 'var(--gd-ink-62)', margin: 0, lineHeight: 1.3 }}>{s.hint}</p>
                         </button>
                       ))}
                     </div>
@@ -4798,19 +4759,19 @@ const handleGenerate = async () => {
                 {/* Kkotti template picker — styled */}
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: 10,
-                  padding: '10px 12px', borderRadius: 12,
-                  background: selectedShippingTemplate ? '#f0fdf4' : '#FFF8FB',
-                  border: selectedShippingTemplate ? '1.5px solid #86efac' : '1.5px solid #F8DCE5',
+                  padding: '10px 12px', borderRadius: 0,
+                  background: selectedShippingTemplate ? 'var(--gd-win-stripe)' : '#FFFFFF',
+                  border: selectedShippingTemplate ? '1px solid var(--gd-ink)' : '1px solid var(--gd-ink)',
                   transition: 'all 0.2s',
                 }}>
                   {/* Kkotti face */}
                   <div style={{
                     width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-                    background: '#fff',
-                    border: selectedShippingTemplate ? '1.5px solid #86efac' : '1.5px solid #FFB3CE',
+                    background: '#FFFFFF',
+                    border: selectedShippingTemplate ? '1px solid var(--gd-ink)' : '1px solid var(--gd-ink)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: 11, fontWeight: 800, letterSpacing: '-1px',
-                    color: selectedShippingTemplate ? '#16a34a' : '#F63B28',
+                    color: selectedShippingTemplate ? 'var(--gd-ink)' : 'var(--gd-red)',
                   }}>
                     {selectedShippingTemplate ? '^w^' : '^_^'}
                   </div>
@@ -4819,7 +4780,7 @@ const handleGenerate = async () => {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {selectedShippingTemplate ? (
                       <div>
-                        <p style={{ fontSize: 12, fontWeight: 800, color: '#15803d', margin: '0 0 1px',
+                        <p style={{ fontSize: 12, fontWeight: 800, color: 'var(--gd-ink)', margin: '0 0 1px',
                           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {selectedShippingTemplate.name}
                         </p>
@@ -4827,19 +4788,19 @@ const handleGenerate = async () => {
                           {selectedShippingTemplate.naverTemplateNo ? (
                             <span style={{
                               fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 99,
-                              background: '#dbeafe', color: '#1d4ed8', fontFamily: 'monospace',
+                              background: 'var(--gd-win-stripe)', color: 'var(--gd-ink)', fontFamily: 'monospace',
                             }}>
                               #{selectedShippingTemplate.naverTemplateNo}
                             </span>
                           ) : (
                             <span style={{
-                              fontSize: 10, fontWeight: 600, color: '#d97706',
-                              padding: '1px 7px', borderRadius: 99, background: '#fef9c3',
+                              fontSize: 10, fontWeight: 600, color: 'var(--gd-red)',
+                              padding: '1px 7px', borderRadius: 99, background: 'var(--gd-blush)',
                             }}>
                               네이버 번호 미입력
                             </span>
                           )}
-                          <span style={{ fontSize: 10, color: '#6b7280' }}>
+                          <span style={{ fontSize: 10, color: 'var(--gd-ink-62)' }}>
                             {SHIPPING_FEE_KIND_LABEL[deriveShippingFeeKind({ shippingType: selectedShippingTemplate.shippingFeeType, shippingFee: selectedShippingTemplate.shippingFee, freeThreshold: selectedShippingTemplate.freeThreshold })]}
                             {selectedShippingTemplate.shippingFee ? ` · ${Number(selectedShippingTemplate.shippingFee).toLocaleString()}원` : ''}
                           </span>
@@ -4847,10 +4808,10 @@ const handleGenerate = async () => {
                       </div>
                     ) : (
                       <div>
-                        <p style={{ fontSize: 12, fontWeight: 700, color: '#F63B28', margin: '0 0 1px' }}>
+                        <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--gd-red)', margin: '0 0 1px' }}>
                           배송 레시피 선택
                         </p>
-                        <p style={{ fontSize: 10, color: '#B0A0A8', margin: 0 }}>
+                        <p style={{ fontSize: 10, color: 'var(--gd-ink-62)', margin: 0 }}>
                           꼬띠가 추천한 안에 맞는 템플릿을 고르거나 새로 만들어요
                         </p>
                       </div>
@@ -4863,8 +4824,8 @@ const handleGenerate = async () => {
                       type="button"
                       onClick={() => setShippingModalOpen(true)}
                       style={{
-                        padding: '6px 12px', borderRadius: 9, fontSize: 11, fontWeight: 700,
-                        background: '#F63B28', color: '#fff', border: 'none', cursor: 'pointer',
+                        padding: '6px 12px', borderRadius: 0, fontSize: 11, fontWeight: 700,
+                        background: 'var(--gd-red)', color: '#FFFFFF', border: 'none', cursor: 'pointer',
                         transition: 'all 0.15s',
                       }}
                     >
@@ -4875,8 +4836,8 @@ const handleGenerate = async () => {
                         type="button"
                         onClick={() => { setSelectedShippingTemplate(null); setSelectedTemplateId(''); }}
                         style={{
-                          padding: '6px 10px', borderRadius: 9, fontSize: 11, fontWeight: 700,
-                          background: '#fff', color: '#B0A0A8', border: '1px solid #F8DCE5',
+                          padding: '6px 10px', borderRadius: 0, fontSize: 11, fontWeight: 700,
+                          background: '#FFFFFF', color: 'var(--gd-ink-62)', border: '1px solid var(--gd-ink)',
                           cursor: 'pointer',
                         }}
                         title="선택 해제"
@@ -4886,7 +4847,7 @@ const handleGenerate = async () => {
                     )}
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                   <Field label="배송비유형">
                     <select className={sel} value={deliveryFeeType} onChange={e => setDeliveryFeeType(e.target.value)}>
                       {SHIPPING_FEE_TYPES.map(t => <option key={t.code} value={t.code}>{t.label}</option>)}
@@ -4908,7 +4869,7 @@ const handleGenerate = async () => {
                         setSupplierShipFee(e.target.value);
                       }}
                     />
-                    <p className={`mt-1 text-[11px] ${supplierShipFeeKnown ? 'text-gray-400' : 'text-orange-600'}`}>
+                    <p className={`mt-1 text-[11px] ${supplierShipFeeKnown ? 'text-[var(--gd-ink-62)]' : 'text-[var(--gd-red)]'}`}>
                       {supplierShipSrc === 'manual' ? '직접 입력' : supplierShipSrc === 'crawl' ? '공급사 상품 정보에서 가져옴' : supplierShipSrc === 'recipe' ? '배송 레시피 배송비로 채움' : supplierShipSrc === 'saved' ? '저장된 값 · 근거 확인 필요' : '공급사 배송비 확인 필요'}
                     </p>
                   </Field>
@@ -4946,7 +4907,7 @@ const handleGenerate = async () => {
                     value={naverCertification}
                     onChange={(e) => setNaverCertification(e.target.value)}
                     placeholder="예: 제2024-000123호"
-                    style={{ width: '100%', padding: '8px 10px', border: '1px solid var(--gp-pink-300, #FFD5E5)', borderRadius: 8, fontSize: 13 }}
+                    style={{ width: '100%', padding: '8px 10px', border: '1px solid var(--gd-ink)', borderRadius: 0, fontSize: 13 }}
                   />
                 </Field>
               </DSection>
@@ -4968,34 +4929,34 @@ const handleGenerate = async () => {
               <DSection icon={<ShieldAlert size={14}/>} title="반품안심케어" summary={returnCareEnabled ? `가입 · ${getReturnCareFee(d1).label}` : '미가입'}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0' }}>
                   <div>
-                    <p style={{ fontSize: 13, fontWeight: 700, color: '#1A1A1A', margin: '0 0 2px' }}>반품안심케어 가입</p>
-                    <p style={{ fontSize: 11, color: '#888', margin: 0 }}>구매자 무료 교환/반품 — 신뢰도 상승, 전환율 향상</p>
+                    <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--gd-ink)', margin: '0 0 2px' }}>반품안심케어 가입</p>
+                    <p style={{ fontSize: 11, color: 'var(--gd-ink-62)', margin: 0 }}>구매자 무료 교환/반품 — 신뢰도 상승, 전환율 향상</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setReturnCareEnabled(v => !v)}
                     style={{
-                      width: 48, height: 26, borderRadius: 13, padding: 2,
-                      background: returnCareEnabled ? '#16a34a' : '#d1d5db',
+                      width: 48, height: 26, borderRadius: 0, padding: 2,
+                      background: returnCareEnabled ? 'var(--gd-ink)' : 'var(--gd-ink-62)',
                       border: 'none', cursor: 'pointer', transition: 'background 0.2s',
                       display: 'flex', alignItems: 'center',
                     }}
                   >
                     <div style={{
-                      width: 22, height: 22, borderRadius: '50%', background: '#fff',
-                      transition: 'transform 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                      width: 22, height: 22, borderRadius: '50%', background: '#FFFFFF',
+                      transition: 'transform 0.2s', boxShadow: 'none',
                       transform: returnCareEnabled ? 'translateX(22px)' : 'translateX(0)',
                     }} />
                   </button>
                 </div>
                 {returnCareEnabled && (
-                  <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 12, padding: '10px 14px', marginTop: 4 }}>
+                  <div style={{ background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '10px 14px', marginTop: 4 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: '#dcfce7', color: '#15803d' }}>건당 {getReturnCareFee(d1).feePerOrder.toLocaleString()}원</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: '#dbeafe', color: '#1d4ed8' }}>매출 평균 +{RETURN_CARE_STATS.avgRevenueIncrease}%</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: '#fef9c3', color: '#a16207' }}>보상금 상한 8,000원</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: 'var(--gd-win-stripe)', color: 'var(--gd-ink)' }}>건당 {getReturnCareFee(d1).feePerOrder.toLocaleString()}원</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: 'var(--gd-win-stripe)', color: 'var(--gd-ink)' }}>매출 평균 +{RETURN_CARE_STATS.avgRevenueIncrease}%</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: 'var(--gd-blush)', color: 'var(--gd-red)' }}>보상금 상한 8,000원</span>
                     </div>
-                    <p style={{ fontSize: 11, color: '#166534', margin: 0, lineHeight: 1.6 }}>
+                    <p style={{ fontSize: 11, color: 'var(--gd-ink)', margin: 0, lineHeight: 1.6 }}>
                       {getReturnCareFee(d1).label} 기준 (2025.08.01 개편). {RETURN_CARE_STATS.nDeliveryFreeNote}.
                     </p>
                   </div>
@@ -5014,7 +4975,7 @@ const handleGenerate = async () => {
             <div className="space-y-2">
               {/* D5 리뷰 포인트 */}
               <DSection icon={<Star size={14}/>} title="리뷰 포인트" summary={`텍스트 ${textReviewPoint}P · 포토 ${photoReviewPoint}P`}>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                   <Field label="텍스트리뷰 (P)">
                     <input className={inp} type="number" value={textReviewPoint} onChange={e => setTextReviewPoint(e.target.value)} />
                   </Field>
@@ -5030,7 +4991,7 @@ const handleGenerate = async () => {
                     등)로 "판매자부담 무이자할부는 상품등록/수정 화면에서
                     설정 가능"함은 교차검증됐으나, "단가별 몇 개월이 최적"이라는
                     네이버의 공식 기준은 존재하지 않는다(검색 교차검증 결과
-                    확인 불가) — #357 데이터 근거 없는 확정 문구 금지 원칙에
+                    확인 불가) — var(--gd-ink) 데이터 근거 없는 확정 문구 금지 원칙에
                     따라 "이렇게 하세요"가 아니라 "일반적으로 이렇게들 합니다"
                     수준의 참고 안내로만 프레이밍한다. 확정 조언 아님을 명시. */}
                 {(() => {
@@ -5047,17 +5008,17 @@ const handleGenerate = async () => {
                   }
                   return (
                     <div style={{
-                      marginTop: 8, padding: '10px 14px', borderRadius: 12,
-                      background: '#eff6ff', border: '1px solid #bfdbfe',
+                      marginTop: 8, padding: '10px 14px', borderRadius: 0,
+                      background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)',
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                        <CreditCard size={13} style={{ color: '#1d4ed8' }} />
-                        <span style={{ fontSize: 12, fontWeight: 700, color: '#1e40af' }}>
+                        <CreditCard size={13} style={{ color: 'var(--gd-ink)' }} />
+                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gd-ink)' }}>
                           {guide.label} 상품 · 참고 안내 {months > 0 ? `(현재 ${months}개월 설정)` : ''}
                         </span>
                       </div>
-                      <p style={{ margin: 0, fontSize: 11, color: '#3b5a99', lineHeight: 1.6 }}>{guide.note}</p>
-                      <p style={{ margin: '4px 0 0', fontSize: 10, color: '#93a5c9' }}>
+                      <p style={{ margin: 0, fontSize: 11, color: 'var(--gd-ink)', lineHeight: 1.6 }}>{guide.note}</p>
+                      <p style={{ margin: '4px 0 0', fontSize: 10, color: 'var(--gd-ink)' }}>
                         참고용 일반 관행이며 네이버 공식 권장 개월수가 아니에요 — 정확한 설정은 스마트스토어센터에서 진행하세요.
                       </p>
                     </div>
@@ -5070,21 +5031,21 @@ const handleGenerate = async () => {
                   const isOptimal = txtP >= 500 && phoP >= 1000;
                   return (
                     <div style={{
-                      marginTop: 8, padding: '10px 14px', borderRadius: 12,
-                      background: isOptimal ? '#f0fdf4' : '#fffbeb',
-                      border: `1px solid ${isOptimal ? '#bbf7d0' : '#fde68a'}`,
+                      marginTop: 8, padding: '10px 14px', borderRadius: 0,
+                      background: isOptimal ? 'var(--gd-win-stripe)' : 'var(--gd-blush)',
+                      border: `1px solid ${isOptimal ? 'var(--gd-ink)' : 'var(--gd-red)'}`,
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                        <Star size={13} style={{ color: isOptimal ? '#16a34a' : '#d97706' }} />
-                        <span style={{ fontSize: 12, fontWeight: 700, color: isOptimal ? '#15803d' : '#92400e' }}>
+                        <Star size={13} style={{ color: isOptimal ? 'var(--gd-ink)' : 'var(--gd-red)' }} />
+                        <span style={{ fontSize: 12, fontWeight: 700, color: isOptimal ? 'var(--gd-ink)' : 'var(--gd-red)' }}>
                           {isOptimal ? '적립금 최적 설정 완료' : '적립금 권장값 안내'}
                         </span>
                       </div>
-                      <div style={{ fontSize: 11, color: '#555', lineHeight: 1.7 }}>
+                      <div style={{ fontSize: 11, color: 'var(--gd-ink-62)', lineHeight: 1.7 }}>
                         <p style={{ margin: '0 0 2px' }}>텍스트 리뷰: <strong>500~1,000원</strong> 권장 (현재 {txtP.toLocaleString()}원)</p>
                         <p style={{ margin: '0 0 2px' }}>포토/동영상 리뷰: <strong>1,000~2,000원</strong> 권장 (현재 {phoP.toLocaleString()}원)</p>
-                        <p style={{ margin: '0 0 2px', color: '#888' }}>베스트 리뷰: 3,000~5,000원 (수동 지급)</p>
-                        <p style={{ margin: '4px 0 0', fontSize: 10, color: '#aaa' }}>목표 리뷰 작성률: 20~25% (구매확정 대비)</p>
+                        <p style={{ margin: '0 0 2px', color: 'var(--gd-ink-62)' }}>베스트 리뷰: 3,000~5,000원 (수동 지급)</p>
+                        <p style={{ margin: '4px 0 0', fontSize: 10, color: 'var(--gd-ink-62)' }}>목표 리뷰 작성률: 20~25% (구매확정 대비)</p>
                       </div>
                     </div>
                   );
@@ -5093,7 +5054,7 @@ const handleGenerate = async () => {
 
               {/* D6 구매평/알림 */}
               <DSection icon={<Bell size={14}/>} title="구매평·알림" summary={`구매평 ${reviewVisible}`}>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-[22px] gap-y-[18px]">
                   <Field label="구매평 노출">
                     <select className={sel} value={reviewVisible} onChange={e => setReviewVisible(e.target.value)}>
                       <option value="Y">Y (노출)</option>
@@ -5132,37 +5093,37 @@ const handleGenerate = async () => {
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
           }}>
             <div style={{
-              background: '#fff', borderRadius: 20, width: '100%', maxWidth: 480,
+              background: '#FFFFFF', borderRadius: 0, width: '100%', maxWidth: 480,
               maxHeight: 'calc(85vh / var(--ui-scale, 1))', overflowY: 'auto',
-              boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
-              border: '2px solid #FFB3CE',
+              boxShadow: 'none',
+              border: '1px solid var(--gd-ink)',
             }}>
-              <div style={{ padding: '18px 20px', borderBottom: '1px solid #F3F4F6', display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 32, height: 32, background: '#F63B28', borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <RefreshCw size={16} color="#fff" />
+              <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--gd-ink)', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ width: 32, height: 32, background: 'var(--gd-red)', borderRadius: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <RefreshCw size={16} color="#FFFFFF" />
                 </div>
                 <div>
-                  <p style={{ fontSize: 14, fontWeight: 800, color: '#1A1A1A', margin: 0 }}>네이버에 반영될 변경사항</p>
-                  <p style={{ fontSize: 11.5, color: '#9CA3AF', margin: 0 }}>바뀐 필드만 새 값으로, 그 외 필드는 기존 값 그대로 전송돼요</p>
+                  <p style={{ fontSize: 14, fontWeight: 800, color: 'var(--gd-ink)', margin: 0 }}>네이버에 반영될 변경사항</p>
+                  <p style={{ fontSize: 11.5, color: 'var(--gd-ink-62)', margin: 0 }}>바뀐 필드만 새 값으로, 그 외 필드는 기존 값 그대로 전송돼요</p>
                 </div>
               </div>
 
               <div style={{ padding: 20 }}>
                 {naverSyncLoading && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#6B7280', fontSize: 13, padding: '20px 0', justifyContent: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--gd-ink-62)', fontSize: 13, padding: '20px 0', justifyContent: 'center' }}>
                     <Loader size={16} className="animate-spin" /> 네이버 상품 정보를 비교하는 중…
                   </div>
                 )}
 
                 {!naverSyncLoading && naverSyncError && (
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: 12, background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, color: '#B91C1C', fontSize: 12.5 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: 12, background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 0, color: 'var(--gd-red)', fontSize: 12.5 }}>
                     <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
                     <span>{naverSyncError}</span>
                   </div>
                 )}
 
                 {!naverSyncLoading && !naverSyncError && naverSyncApplied && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 14, background: '#F0FDF4', border: '1px solid #86EFAC', borderRadius: 10, color: '#15803D', fontSize: 13, fontWeight: 700 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 14, background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, color: 'var(--gd-ink)', fontSize: 13, fontWeight: 700 }}>
                     <CheckCircle size={16} /> 네이버에 반영했어요
                   </div>
                 )}
@@ -5171,60 +5132,60 @@ const handleGenerate = async () => {
                   <>
                     {naverDirtyFields.length > 0 ? (
                       <div style={{ marginBottom: 14 }}>
-                        <p style={{ fontSize: 11.5, fontWeight: 700, color: '#F63B28', marginBottom: 8 }}>
+                        <p style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gd-red)', marginBottom: 8 }}>
                           이 필드가 바뀝니다 ({naverDirtyFields.length}개)
                         </p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                           {naverDirtyFields.map((f) => (
-                            <span key={f} style={{ fontSize: 12, fontWeight: 700, color: '#F63B28', background: '#FFF0EF', border: '1px solid #FFB3CE', borderRadius: 999, padding: '4px 10px' }}>
+                            <span key={f} style={{ fontSize: 12, fontWeight: 700, color: 'var(--gd-red)', background: 'var(--gd-blush)', border: '1px solid var(--gd-ink)', borderRadius: 999, padding: '4px 10px' }}>
                               {NAVER_FIELD_LABELS[f] ?? f}
                             </span>
                           ))}
                         </div>
                       </div>
                     ) : (
-                      <div style={{ marginBottom: 14, fontSize: 12.5, color: '#9CA3AF' }}>변경된 내용이 없어요.</div>
+                      <div style={{ marginBottom: 14, fontSize: 12.5, color: 'var(--gd-ink-62)' }}>변경된 내용이 없어요.</div>
                     )}
 
-                    <p style={{ fontSize: 11.5, color: '#9CA3AF', marginBottom: 4 }}>
+                    <p style={{ fontSize: 11.5, color: 'var(--gd-ink-62)', marginBottom: 4 }}>
                       그 외 {Math.max(Object.keys(NAVER_FIELD_LABELS).length - naverDirtyFields.length, 0)}개 필드는 기존 값 그대로 유지됩니다.
                     </p>
 
                     {/* dryRun payloadPreview — sanity-check the rebuilt full payload */}
                     {naverSyncPreview.payloadPreview && (
-                      <div style={{ marginTop: 14, padding: 12, background: '#FAFBFC', border: '1px solid #F3F4F6', borderRadius: 10, fontSize: 12 }}>
+                      <div style={{ marginTop: 14, padding: 12, background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, fontSize: 12 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                          <span style={{ color: '#9CA3AF' }}>상품명</span>
-                          <span style={{ color: '#374151', fontWeight: 600, maxWidth: 260, textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{naverSyncPreview.payloadPreview.name}</span>
+                          <span style={{ color: 'var(--gd-ink-62)' }}>상품명</span>
+                          <span style={{ color: 'var(--gd-ink)', fontWeight: 600, maxWidth: 260, textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{naverSyncPreview.payloadPreview.name}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                          <span style={{ color: '#9CA3AF' }}>판매가</span>
-                          <span style={{ color: '#374151', fontWeight: 600 }}>{Number(naverSyncPreview.payloadPreview.salePrice ?? 0).toLocaleString()}원</span>
+                          <span style={{ color: 'var(--gd-ink-62)' }}>판매가</span>
+                          <span style={{ color: 'var(--gd-ink)', fontWeight: 600 }}>{Number(naverSyncPreview.payloadPreview.salePrice ?? 0).toLocaleString()}원</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                          <span style={{ color: '#9CA3AF' }}>카테고리코드</span>
-                          <span style={{ color: '#374151', fontWeight: 600 }}>{naverSyncPreview.payloadPreview.leafCategoryId || '-'}</span>
+                          <span style={{ color: 'var(--gd-ink-62)' }}>카테고리코드</span>
+                          <span style={{ color: 'var(--gd-ink)', fontWeight: 600 }}>{naverSyncPreview.payloadPreview.leafCategoryId || '-'}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                          <span style={{ color: '#9CA3AF' }}>원산지코드</span>
-                          <span style={{ color: '#374151', fontWeight: 600 }}>{naverSyncPreview.payloadPreview.originAreaInfo?.originAreaCode ?? '-'}</span>
+                          <span style={{ color: 'var(--gd-ink-62)' }}>원산지코드</span>
+                          <span style={{ color: 'var(--gd-ink)', fontWeight: 600 }}>{naverSyncPreview.payloadPreview.originAreaInfo?.originAreaCode ?? '-'}</span>
                         </div>
                       </div>
                     )}
 
-                    <p style={{ marginTop: 14, fontSize: 11, color: '#B91C1C', lineHeight: 1.6 }}>
+                    <p style={{ marginTop: 14, fontSize: 11, color: 'var(--gd-red)', lineHeight: 1.6 }}>
                       이 작업은 네이버 상품 정보를 전체 재전송해요(비가역) — 실행 전 위 내용을 확인하세요.
                     </p>
                   </>
                 )}
               </div>
 
-              <div style={{ padding: '14px 20px', borderTop: '1px solid #F3F4F6', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <div style={{ padding: '14px 20px', borderTop: '1px solid var(--gd-ink)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button
                   type="button"
                   onClick={closeNaverSyncModal}
                   disabled={naverSyncConfirming}
-                  style={{ padding: '8px 16px', background: '#F3F4F6', color: '#374151', border: 'none', borderRadius: 10, fontSize: 12.5, fontWeight: 700, cursor: naverSyncConfirming ? 'not-allowed' : 'pointer' }}
+                  style={{ padding: '8px 16px', background: 'var(--gd-win-stripe)', color: 'var(--gd-ink)', border: 'none', borderRadius: 0, fontSize: 12.5, fontWeight: 700, cursor: naverSyncConfirming ? 'not-allowed' : 'pointer' }}
                 >
                   {naverSyncApplied ? '닫기' : '취소'}
                 </button>
@@ -5235,7 +5196,7 @@ const handleGenerate = async () => {
                     disabled={naverSyncLoading || naverSyncConfirming || naverDirtyFields.length === 0 || !!naverSyncError}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px',
-                      background: '#F63B28', color: '#fff', border: 'none', borderRadius: 10,
+                      background: 'var(--gd-red)', color: '#FFFFFF', border: 'none', borderRadius: 0,
                       fontSize: 12.5, fontWeight: 800,
                       cursor: (naverSyncLoading || naverSyncConfirming || naverDirtyFields.length === 0) ? 'not-allowed' : 'pointer',
                       opacity: (naverSyncLoading || naverSyncConfirming || naverDirtyFields.length === 0) ? 0.5 : 1,
@@ -5258,28 +5219,28 @@ const handleGenerate = async () => {
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
           }}>
             <div style={{
-              background: '#fff', borderRadius: 20, width: '100%', maxWidth: 420,
-              boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
-              border: '2px solid #FFB3CE', overflow: 'hidden',
+              background: '#FFFFFF', borderRadius: 0, width: '100%', maxWidth: 420,
+              boxShadow: 'none',
+              border: '1px solid var(--gd-ink)', overflow: 'hidden',
             }}>
               {/* Modal header */}
               <div style={{
                 padding: '16px 20px 14px',
-                background: 'linear-gradient(135deg,#ffe4ed,#ffd0e0)',
-                borderBottom: '1px solid #FFB3CE',
+                background: 'linear-gradient(135deg,var(--gd-blush),var(--gd-blush))',
+                borderBottom: '1px solid var(--gd-ink)',
                 display: 'flex', alignItems: 'center', gap: 10,
               }}>
                 <div style={{
                   width: 38, height: 38, borderRadius: '50%',
-                  background: '#fff', border: '2px solid #FFB3CE',
+                  background: '#FFFFFF', border: '1px solid var(--gd-ink)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 13, fontWeight: 800, color: '#F63B28', letterSpacing: '-1px', flexShrink: 0,
+                  fontSize: 13, fontWeight: 800, color: 'var(--gd-red)', letterSpacing: '-1px', flexShrink: 0,
                 }}>^ㅅ^</div>
                 <div>
-                  <p style={{ fontSize: 14, fontWeight: 800, color: '#F63B28', margin: 0 }}>
+                  <p style={{ fontSize: 14, fontWeight: 800, color: 'var(--gd-red)', margin: 0 }}>
                     배송 레시피가 없어요!
                   </p>
-                  <p style={{ fontSize: 11, color: '#7f1d1d', margin: 0 }}>
+                  <p style={{ fontSize: 11, color: 'var(--gd-red)', margin: 0 }}>
                     꼬띠가 자동으로 만들어드릴게요
                   </p>
                 </div>
@@ -5288,10 +5249,10 @@ const handleGenerate = async () => {
               {/* Template preview */}
               <div style={{ padding: '18px 20px' }}>
                 <div style={{
-                  background: '#FFF8FB', border: '1.5px solid #F8DCE5',
-                  borderRadius: 12, padding: '14px 16px', marginBottom: 14,
+                  background: '#FFFFFF', border: '1px solid var(--gd-ink)',
+                  borderRadius: 0, padding: '14px 16px', marginBottom: 14,
                 }}>
-                  <p style={{ fontSize: 13, fontWeight: 800, color: '#1A1A1A', margin: '0 0 8px' }}>
+                  <p style={{ fontSize: 13, fontWeight: 800, color: 'var(--gd-ink)', margin: '0 0 8px' }}>
                     {pendingTemplateData.name}
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -5303,13 +5264,13 @@ const handleGenerate = async () => {
                       ['택배사', 'CJ대한통운'],
                     ].map(([label, value]) => (
                       <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                        <span style={{ color: '#B0A0A8', fontWeight: 600 }}>{label}</span>
-                        <span style={{ color: '#1A1A1A', fontWeight: 700 }}>{value}</span>
+                        <span style={{ color: 'var(--gd-ink-62)', fontWeight: 600 }}>{label}</span>
+                        <span style={{ color: 'var(--gd-ink)', fontWeight: 700 }}>{value}</span>
                       </div>
                     ))}
                   </div>
                 </div>
-                <p style={{ fontSize: 11, color: '#B0A0A8', margin: '0 0 14px', lineHeight: 1.5 }}>
+                <p style={{ fontSize: 11, color: 'var(--gd-ink-62)', margin: '0 0 14px', lineHeight: 1.5 }}>
                   저장 후 네이버 스마트스토어센터에서 배송 템플릿 등록 후
                   번호를 배송 레시피 페이지에서 입력하시면 엑셀에 자동 반영됩니다.
                 </p>
@@ -5362,8 +5323,8 @@ const handleGenerate = async () => {
                       }
                     }}
                     style={{
-                      flex: 1, padding: '10px 0', borderRadius: 12, fontSize: 13,
-                      fontWeight: 800, background: '#F63B28', color: '#fff',
+                      flex: 1, padding: '10px 0', borderRadius: 0, fontSize: 13,
+                      fontWeight: 800, background: 'var(--gd-red)', color: '#FFFFFF',
                       border: 'none', cursor: 'pointer',
                     }}
                   >
@@ -5373,9 +5334,9 @@ const handleGenerate = async () => {
                     type="button"
                     onClick={() => { setShowTemplateCreateModal(false); setPendingTemplateData(null); }}
                     style={{
-                      padding: '10px 16px', borderRadius: 12, fontSize: 13,
-                      fontWeight: 700, background: '#fff', color: '#B0A0A8',
-                      border: '1.5px solid #F8DCE5', cursor: 'pointer',
+                      padding: '10px 16px', borderRadius: 0, fontSize: 13,
+                      fontWeight: 700, background: '#FFFFFF', color: 'var(--gd-ink-62)',
+                      border: '1px solid var(--gd-ink)', cursor: 'pointer',
                     }}
                   >
                     나중에
@@ -5392,17 +5353,18 @@ const handleGenerate = async () => {
               their focus-rings/active borders side-clipped. Pin overflow-x to
               hidden (no horizontal scrollbar) and add small horizontal padding
               so ring-2/shadow has breathing room. Vertical scroll preserved. */}
-          <div className="min-w-0 space-y-4 px-1.5 lg:sticky lg:top-[80px] lg:max-h-[calc(100vh/var(--ui-scale,1)-100px)] lg:flex-[0_0_38%] lg:self-start lg:overflow-y-auto lg:overflow-x-hidden">
+          <div className="min-w-0 space-y-[20px] lg:sticky lg:top-[80px] lg:max-h-[calc(100vh/var(--ui-scale,1)-100px)] lg:col-span-4 lg:self-start lg:overflow-y-auto lg:overflow-x-hidden">
 
             {/* PLANT Tower (P1-e) — flat panels, native structure. The P1-b hero
                 metrics, SEO signal chips, and TowerSection collapse-wrapper were
-                removed (#147 anti-over-build): every panel keeps its own card +
+                removed (var(--gd-ink) anti-over-build): every panel keeps its own card +
                 title, so there is no duplicate-title double-collapse. Order:
                 꿀통지수 → SEO 검색최적화 점수 as the top at-a-glance scores, then
                 준비도 / 마진 / AI SEO / 엑셀 매핑. Bindings stay live: 판매가 →
                 실마진·꿀통지수, 검색최적화 입력 → SEO 점수. */}
 
             {/* 꿀통지수 — top at-a-glance score (native card + title) */}
+            <SeedWin title="꿀통지수 — Honey Index">
             <HoneyScorePanel
               salePrice={Number(price) || 0}
               supplierPrice={Number(supplierPrice) || 0}
@@ -5416,33 +5378,34 @@ const handleGenerate = async () => {
               shipping={{ shippingFeeType: deliveryFeeType, shippingFee: Number(basicDeliveryFee) || 3000 }}
               instantDiscount={{ unit: discountUnit === '%' ? 'PERCENT' : 'WON', value: Number(discountValue) || 0 }}
             />
+            </SeedWin>
 
             {/* SEO 검색최적화 점수 — directly below 꿀통지수 (E4), the second
                 at-a-glance score. Replaces the removed 5 signal chips (E3): its
                 체크 항목 checklist already covers 상품명 길이/브랜드/키워드/카테고리. */}
-            <div className={`bg-gradient-to-r ${seoBg} rounded-2xl border p-4 space-y-3`} style={{ fontVariantNumeric: 'tabular-nums' }}>
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-gray-900 text-sm">SEO 검색최적화 점수</h3>
+            <SeedWin title="검색 최적화 점수">
+            <div className="p-4 space-y-3" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <div className="flex items-center justify-end">
                 <span className={`text-3xl font-extrabold ${seoColor}`}>{seoResult.score}점</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className={`text-lg font-bold px-3 py-1 rounded-full ${
-                  seoResult.grade === 'S' ? 'bg-green-100 text-green-700' :
-                  seoResult.grade === 'A' ? 'bg-blue-100 text-blue-700' :
-                  seoResult.grade === 'B' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'
+                  seoResult.grade === 'S' ? 'bg-white text-[var(--gd-ink)]' :
+                  seoResult.grade === 'A' ? 'bg-white text-[var(--gd-ink)]' :
+                  seoResult.grade === 'B' ? 'bg-[var(--gd-blush)] text-[var(--gd-red)]' : 'bg-[var(--gd-blush)] text-[var(--gd-red)]'
                 }`}>등급 {seoResult.grade}</span>
                 <div className="flex-1 bg-white/60 rounded-full h-2.5">
                   <div className={`h-2.5 rounded-full transition-all duration-500 ${
-                    seoResult.score >= 80 ? 'bg-green-500' : seoResult.score >= 60 ? 'bg-yellow-500' : 'bg-red-400'
+                    seoResult.score >= 80 ? 'bg-[var(--gd-ink)]' : seoResult.score >= 60 ? 'bg-[var(--gd-red)]' : 'bg-[var(--gd-red)]'
                   }`} style={{ width: `${seoResult.score}%` }} />
                 </div>
               </div>
               {/* 체크 항목 */}
               <div className="space-y-1">
                 {seoResult.checks.slice(0, 5).map((c, i) => (
-                  <div key={i} className="flex items-center justify-between bg-white/70 rounded-lg px-2.5 py-1.5 text-xs">
-                    <span className="text-gray-600">{c.label}</span>
-                    <span className={c.ok ? 'text-green-600 font-bold' : 'text-red-400'}>{c.ok ? `+${c.point}` : '0'}</span>
+                  <div key={i} className="flex items-center justify-between bg-white/70 rounded-none px-2.5 py-1.5 text-xs">
+                    <span className="text-[var(--gd-ink-62)]">{c.label}</span>
+                    <span className={c.ok ? 'text-[var(--gd-ink)] font-bold' : 'text-[var(--gd-red)]'}>{c.ok ? `+${c.point}` : '0'}</span>
                   </div>
                 ))}
               </div>
@@ -5450,11 +5413,12 @@ const handleGenerate = async () => {
               {seoResult.suggestions.length > 0 && (
                 <div className="space-y-1">
                   {seoResult.suggestions.slice(0, 2).map((s, i) => (
-                    <p key={i} className="text-xs text-gray-600 bg-white/60 rounded-lg px-2.5 py-1.5">{s}</p>
+                    <p key={i} className="text-xs text-[var(--gd-ink-62)] bg-white/60 rounded-none px-2.5 py-1.5">{s}</p>
                   ))}
                 </div>
               )}
             </div>
+            </SeedWin>
 
             {/* 업로드 / 수정 준비도 -- shown in edit mode or when key fields are filled */}
             {(() => {
@@ -5488,14 +5452,15 @@ const handleGenerate = async () => {
                 freeShippingThreshold: deliveryFeeType === '조건부 무료' ? Number(conditionalFreeAmount) || undefined : undefined,
                 customer_benefit: { discountValue: Number(discountValue) || 0, discountUnit: discountUnit === '%' ? 'PERCENT' : 'WON' },
               });
-              const gs = READINESS_GRADE_STYLE[rd.grade];
-              const col = getReadinessColor(rd.score);
+              // D2-PLAN: this screen shows state in red and ink only.
+              const col = rd.score >= 80 ? '#201010' : '#E62310';
+              const gs = { border: '#201010', bg: '#FFFFFF', color: col };
               return (
-                <div style={{ background: '#fff', border: `1.5px solid ${gs.border}`, borderRadius: 16, overflow: 'hidden' }}>
+                <div style={{ background: '#FFFFFF', border: `1px solid ${gs.border}`, borderRadius: 0, overflow: 'hidden' }}>
                   <div style={{ padding: '12px 16px 10px', borderBottom: `1px solid ${gs.border}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={{ width: 10, height: 10, borderRadius: '50%', background: col, flexShrink: 0 }} />
-                      <p style={{ fontSize: 13, fontWeight: 800, color: '#1A1A1A', margin: 0 }}>
+                      <p style={{ fontSize: 13, fontWeight: 800, color: 'var(--gd-ink)', margin: 0 }}>
                         {isEditMode ? '수정 준비도' : '업로드 준비도'}
                       </p>
                     </div>
@@ -5508,12 +5473,12 @@ const handleGenerate = async () => {
                   </div>
                   <div style={{ padding: '10px 16px' }}>
                     {/* Score bar */}
-                    <div style={{ height: 6, background: '#F8DCE5', borderRadius: 99, overflow: 'hidden', marginBottom: 10 }}>
+                    <div style={{ height: 6, background: 'var(--gd-blush)', borderRadius: 99, overflow: 'hidden', marginBottom: 10 }}>
                       <div style={{ width: `${rd.score}%`, height: '100%', background: col, borderRadius: 99, transition: 'width 0.5s ease' }} />
                     </div>
                     {/* Failed items list */}
                     {rd.failed.length === 0 ? (
-                      <p style={{ fontSize: 12, color: '#15803d', fontWeight: 700, textAlign: 'center', padding: '4px 0' }}>
+                      <p style={{ fontSize: 12, color: 'var(--gd-ink)', fontWeight: 700, textAlign: 'center', padding: '4px 0' }}>
                         모든 항목 통과 — 업로드 준비 완료!
                       </p>
                     ) : (
@@ -5522,7 +5487,7 @@ const handleGenerate = async () => {
                           <div key={item.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                               <div style={{ width: 4, height: 4, borderRadius: '50%', background: col, flexShrink: 0, marginTop: 5 }} />
-                              <p style={{ fontSize: 11, color: '#555', margin: 0, lineHeight: 1.4 }}>{item.message}</p>
+                              <p style={{ fontSize: 11, color: 'var(--gd-ink-62)', margin: 0, lineHeight: 1.4 }}>{item.message}</p>
                             </div>
                             {item.id === 'category_db_ref' && categoryDbConfirmNeeded && categoryCandidates.length > 0 && (
                               <div style={{ marginLeft: 10, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -5536,7 +5501,7 @@ const handleGenerate = async () => {
                                       if (c.d4) setD4(c.d4);
                                       setCatTab('drill');
                                     }}
-                                    style={{ fontSize: 10, color: '#8a6d3b', background: '#FFF6E5', border: '1px solid #F3D9A4', borderRadius: 99, padding: '2px 8px', cursor: 'pointer' }}
+                                    style={{ fontSize: 10, color: 'var(--gd-red)', background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 99, padding: '2px 8px', cursor: 'pointer' }}
                                   >
                                     {[c.d1, c.d2, c.d3, c.d4].filter(Boolean).join(' > ')}
                                   </button>
@@ -5569,6 +5534,8 @@ const handleGenerate = async () => {
             )}
 
             {/* 실전 마진 계산 */}
+            <SeedWin title="실전 마진 계산기">
+            <div style={{ padding: 16 }}>
             <MarginCalculator
               supplierPrice={Number(supplierPrice) || 0}
               salePrice={Number(price) || 0}
@@ -5596,6 +5563,8 @@ const handleGenerate = async () => {
                 }
               }}
             />
+            </div>
+            </SeedWin>
 
             {/* AI SEO 분석 */}
             <NaverSEOWorkflow
@@ -5618,8 +5587,8 @@ const handleGenerate = async () => {
             />
 
             {/* 엑셀 매핑 미리보기 */}
-            <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              <h3 className="font-bold text-gray-900 text-sm mb-3">엑셀 매핑 미리보기</h3>
+            <div className="bg-white border border-[var(--gd-ink)] rounded-none p-4 shadow-none" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <h3 className="font-bold text-[var(--gd-ink)] text-sm mb-3">엑셀 매핑 미리보기</h3>
               <div className="space-y-1.5 text-xs">
                 {[
                   // IMAGE-SPLIT (#163) — three image columns mirror the Naver 일괄등록
@@ -5639,9 +5608,9 @@ const handleGenerate = async () => {
                   { label: '리뷰포인트', value: `텍스트 ${textReviewPoint}P · 포토 ${photoReviewPoint}P` },
                   { label: '상품정보고시', value: noticeTemplateCode || '미입력' },
                 ].map(row => (
-                  <div key={row.label} className="flex justify-between items-center py-1 border-b border-gray-50">
-                    <span className="text-gray-500">{row.label}</span>
-                    <span className={`font-medium ${row.value === '-' || row.value === '미입력' ? 'text-red-400' : 'text-gray-800'}`}>
+                  <div key={row.label} className="flex justify-between items-center py-1 border-b border-[var(--gd-win-rule)]">
+                    <span className="text-[var(--gd-ink-62)]">{row.label}</span>
+                    <span className={`font-medium ${row.value === '-' || row.value === '미입력' ? 'text-[var(--gd-red)]' : 'text-[var(--gd-ink)]'}`}>
                       {row.value}
                     </span>
                   </div>
@@ -5651,21 +5620,22 @@ const handleGenerate = async () => {
 
           </div>{/* 우측 끝 */}
         </div>{/* flex 끝 */}
+        <div className="gd-cut" aria-hidden="true" style={{ marginTop: 32 }} />
       </div>
 
       {/* ── Platform Modal (add / edit) ── */}
       {platQuickOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6 space-y-4">
+          <div className="bg-white rounded-none shadow-none w-full max-w-sm mx-4 p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-gray-900 text-base">
+              <h2 className="font-bold text-[var(--gd-ink)] text-base">
                 {platQuickMode === 'edit' ? '플랫폼 수정' : '플랫폼 빠른 추가'}
               </h2>
-              <button onClick={() => setPlatQuickOpen(false)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+              <button onClick={() => setPlatQuickOpen(false)} className="text-[var(--gd-ink-62)] hover:text-[var(--gd-ink-62)] text-xl leading-none">×</button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-medium text-gray-600 mb-1 block">플랫폼 이름 *</label>
+                <label className="text-xs font-medium text-[var(--gd-ink-62)] mb-1 block">플랫폼 이름 *</label>
                 <input
                   className={inp}
                   value={platQuickName}
@@ -5679,12 +5649,12 @@ const handleGenerate = async () => {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-600 mb-1 block">
-                  플랫폼 코드 {platQuickMode === 'add' && <span className="font-normal text-gray-400">* (영문 대문자 2~5자, 추후 변경 불가)</span>}
-                  {platQuickMode === 'edit' && <span className="font-normal text-gray-400">(변경 불가)</span>}
+                <label className="text-xs font-medium text-[var(--gd-ink-62)] mb-1 block">
+                  플랫폼 코드 {platQuickMode === 'add' && <span className="font-normal text-[var(--gd-ink-62)]">* (영문 대문자 2~5자, 추후 변경 불가)</span>}
+                  {platQuickMode === 'edit' && <span className="font-normal text-[var(--gd-ink-62)]">(변경 불가)</span>}
                 </label>
                 <input
-                  className={inp + (platQuickMode === 'edit' ? ' bg-gray-50 opacity-60 cursor-not-allowed' : '')}
+                  className={inp + (platQuickMode === 'edit' ? ' bg-[var(--gd-win-stripe)] opacity-60 cursor-not-allowed' : '')}
                   value={platQuickCode}
                   onChange={e => platQuickMode === 'add' && setPlatQuickCode(e.target.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase().slice(0,5))}
                   placeholder="예) DMM, DMK, OWN"
@@ -5692,7 +5662,7 @@ const handleGenerate = async () => {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-600 mb-1 block">URL (선택)</label>
+                <label className="text-xs font-medium text-[var(--gd-ink-62)] mb-1 block">URL (선택)</label>
                 <input
                   className={inp}
                   value={platQuickUrl}
@@ -5701,13 +5671,13 @@ const handleGenerate = async () => {
                 />
               </div>
             </div>
-            {platQuickError && <p className="text-xs text-red-500 font-medium">{platQuickError}</p>}
+            {platQuickError && <p className="text-xs text-[var(--gd-red)] font-medium">{platQuickError}</p>}
             <div className="flex gap-2 pt-1">
-              <button onClick={() => setPlatQuickOpen(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-500 hover:bg-gray-50 transition">취소</button>
+              <button onClick={() => setPlatQuickOpen(false)} className="flex-1 py-2.5 border border-[var(--gd-ink)] rounded-none text-sm text-[var(--gd-ink-62)] hover:bg-[var(--gd-win-stripe)] transition">취소</button>
               <button
                 onClick={saveQuickPlatform}
                 disabled={platQuickSaving}
-                className="flex-1 py-2.5 bg-pink-500 hover:bg-pink-600 disabled:opacity-50 text-white rounded-xl text-sm font-bold transition"
+                className="flex-1 py-2.5 bg-[var(--gd-red)] hover:bg-[var(--gd-ink)] disabled:opacity-50 text-white rounded-none text-sm font-bold transition"
               >
                 {platQuickSaving ? '저장 중...' : platQuickMode === 'edit' ? '수정 완료' : '추가하기'}
               </button>
@@ -5719,19 +5689,19 @@ const handleGenerate = async () => {
       {/* ── Supplier Modal (add / edit) ── */}
       {supQuickOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6 space-y-4">
+          <div className="bg-white rounded-none shadow-none w-full max-w-sm mx-4 p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-gray-900 text-base">
+              <h2 className="font-bold text-[var(--gd-ink)] text-base">
                 {supQuickMode === 'edit' ? '공급사 수정' : '공급사 빠른 추가'}
               </h2>
-              <button onClick={() => setSupQuickOpen(false)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+              <button onClick={() => setSupQuickOpen(false)} className="text-[var(--gd-ink-62)] hover:text-[var(--gd-ink-62)] text-xl leading-none">×</button>
             </div>
             <div className="space-y-3">
               {/* Platform — DB-driven, disabled on edit */}
               <div>
-                <label className="text-xs font-medium text-gray-600 mb-1 block">플랫폼</label>
+                <label className="text-xs font-medium text-[var(--gd-ink-62)] mb-1 block">플랫폼</label>
                 <select
-                  className={sel + (supQuickMode === 'edit' ? ' bg-gray-50 opacity-60 cursor-not-allowed' : '')}
+                  className={sel + (supQuickMode === 'edit' ? ' bg-[var(--gd-win-stripe)] opacity-60 cursor-not-allowed' : '')}
                   value={supQuickPlatformCode}
                   onChange={e => supQuickMode === 'add' && setSupQuickPlatformCode(e.target.value)}
                   disabled={supQuickMode === 'edit'}
@@ -5741,7 +5711,7 @@ const handleGenerate = async () => {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-600 mb-1 block">공급사 이름 *</label>
+                <label className="text-xs font-medium text-[var(--gd-ink-62)] mb-1 block">공급사 이름 *</label>
                 <input
                   className={inp}
                   value={supQuickName}
@@ -5755,18 +5725,18 @@ const handleGenerate = async () => {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-600 mb-1 block">약어 (abbr) * <span className="text-gray-400 font-normal">2~4자 대문자</span></label>
+                <label className="text-xs font-medium text-[var(--gd-ink-62)] mb-1 block">약어 (abbr) * <span className="text-[var(--gd-ink-62)] font-normal">2~4자 대문자</span></label>
                 <input
                   className={inp}
                   value={supQuickAbbr}
                   onChange={e => setSupQuickAbbr(e.target.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase().slice(0,4))}
                   placeholder="예) HLV, GDN"
                 />
-                <p className="mt-1 text-xs text-gray-400">SKU — <span className="font-mono text-pink-600">{supQuickPlatformCode || '??'}-{supQuickAbbr || '???'}-상품번호</span></p>
+                <p className="mt-1 text-xs text-[var(--gd-ink-62)]">SKU — <span className="font-mono text-[var(--gd-red)]">{supQuickPlatformCode || '??'}-{supQuickAbbr || '???'}-상품번호</span></p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-medium text-gray-600 mb-1 block">기본 마진율 (%)</label>
+                  <label className="text-xs font-medium text-[var(--gd-ink-62)] mb-1 block">기본 마진율 (%)</label>
                   <input
                     className={inp}
                     type="number"
@@ -5776,7 +5746,7 @@ const handleGenerate = async () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-gray-600 mb-1 block">연락처 (선택)</label>
+                  <label className="text-xs font-medium text-[var(--gd-ink-62)] mb-1 block">연락처 (선택)</label>
                   <input
                     className={inp}
                     value={supQuickContact}
@@ -5786,13 +5756,13 @@ const handleGenerate = async () => {
                 </div>
               </div>
             </div>
-            {supQuickError && <p className="text-xs text-red-500 font-medium">{supQuickError}</p>}
+            {supQuickError && <p className="text-xs text-[var(--gd-red)] font-medium">{supQuickError}</p>}
             <div className="flex gap-2 pt-1">
-              <button onClick={() => setSupQuickOpen(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-500 hover:bg-gray-50 transition">취소</button>
+              <button onClick={() => setSupQuickOpen(false)} className="flex-1 py-2.5 border border-[var(--gd-ink)] rounded-none text-sm text-[var(--gd-ink-62)] hover:bg-[var(--gd-win-stripe)] transition">취소</button>
               <button
                 onClick={saveQuickSupplier}
                 disabled={supQuickSaving}
-                className="flex-1 py-2.5 bg-pink-500 hover:bg-pink-600 disabled:opacity-50 text-white rounded-xl text-sm font-bold transition"
+                className="flex-1 py-2.5 bg-[var(--gd-red)] hover:bg-[var(--gd-ink)] disabled:opacity-50 text-white rounded-none text-sm font-bold transition"
               >
                 {supQuickSaving ? '저장 중...' : supQuickMode === 'edit' ? '수정 완료' : '추가하기'}
               </button>
@@ -5809,7 +5779,7 @@ export default function NewProductPage() {
   return (
     <Suspense fallback={
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh / var(--ui-scale, 1))' }}>
-        <div style={{ width: 32, height: 32, border: '3px solid #FFB3CE', borderTop: '3px solid #F63B28', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <div style={{ width: 32, height: 32, border: '3px solid var(--gd-ink)', borderTop: '3px solid var(--gd-red)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
       </div>
     }>
       <NewProductPageInner />
