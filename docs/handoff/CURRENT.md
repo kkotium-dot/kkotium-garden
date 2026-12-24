@@ -121,5 +121,5 @@
 
 ## 2026-12-24 13:00 Desktop
 - Merged and deployed: PR #65 (57066ed, cost-unknown display). Open PRs: none.
-- order-sync after #64: 10:58 KST (01:58 UTC) via catch-up, ok. Original 01:00 UTC row absent (D-CRONLOG).
+- order-sync after #64: 10:58 KST (01:58 UTC), ok. Corrected (D-CRONLOG): this row is the 01:00 UTC Vercel cron itself, arriving late (cron_schedule "0 1 * * *", vercel-cron/1.0), not a catch-up run. No order-sync row is missing.
 - Next: Code A checks #65 screens in production; Code B takes D-CRONLOG; operator decisions listed in OMISSION_AUDIT_2026-12-24b.md.
