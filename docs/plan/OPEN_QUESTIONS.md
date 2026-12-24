@@ -51,4 +51,4 @@
 | MARKET-500 | /api/naver/market-analysis 500 (네이버 쇼핑 검색 404 SE05) 다음 작업으로 | 2026-12-24 | 1 | 열림(Code B 읽기 조사 권장) |
 
 | PUT-GATE | 상품 수정 PUT 서버 관문(원가 미확인 차단) | 구현 완료(f73a629, PR 병합 대기). 표: docs/handoff/CODE_RESULT_2026-12-25_PUT_GATE.md | 2026-12-25 |
-| BATCH-REG-COST | 일괄 신규 등록(/api/products/batch-register)은 원가 미확인을 막지 않음(화면 호출처 없음). Code 권장: 같은 함수로 차단 | 대표님 결정 대기 | 2026-12-25 |
+| BATCH-REG-COST | 신규 등록(일괄·단건 POST) 원가 미확인 차단 | 구현 완료(e2aa543, PR 병합 대기). 상세: docs/handoff/CODE_RESULT_2026-12-25_BATCH_REG_COST.md | 2026-12-25 |

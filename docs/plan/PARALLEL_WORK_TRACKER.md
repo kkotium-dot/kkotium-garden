@@ -3553,3 +3553,6 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 
 ## rev — 2026-12-25 Code B: PUT-GATE (원가 미확인 상품 네이버 쓰기 차단)
 - f73a629. 수정·일괄 동기화·가격/재고 반영·재판매·이미지 반영 5개 라우트에 관문, 품절 계열은 허용. 네이버 실 PUT·디스코드 발송 0.
+
+## rev — 2026-12-25 Code B: BATCH-REG-COST (원가 미확인 상품 신규 등록 차단)
+- e2aa543. batch-register·naver/products/register에 hasCost() 관문, dryRun에 사유. 네이버 실 쓰기·디스코드 발송 0.
