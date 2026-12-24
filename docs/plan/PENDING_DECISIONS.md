@@ -384,3 +384,9 @@
 - 54078486: "구매자에게 안내해놓은 상태입니다. 이부분은 신경안써도됩니다 스토어에는 판매 중지 처리해놨어요 전시는 해놔야해요 그래야 검색해서 유입이라도 되며 제고가 생기면 풀수있기때문이죠. 보통 품절로 잘 돌려놓지 않습니다."
 - Applied: 54078486 closed on the operator side (buyer notified, store suspended by the operator). Principle reconfirmed (#443): keep supply-cut listings displayed, do not mark sold out, do not delete.
 - Instruction: "이어서 병렬작업 누락없이 진행합니다."
+
+## 2026-12-24 13:59 (verbatim)
+- PR #66/#67: "위 내용들 개선 권고 안이면 그렇게 진행합니다." (answer to: merge #67 (e29f041) then #66 (33014d8) in that order) -> merged 14d9dde and 83a4a06, production deploy of 83a4a06 success.
+- Question: "이거 듀엣메세지인데 제가 전달했었나요?" (the pasted Duet review of PR #61, 03:00 KST; already processed: #61 merged, noreply email unified, Vercel GitHub link confirmed)
+- Instruction: "이어서 병렬작업 누락없이 진행하며 현재 누락되는 작업이 없는지 잘 파악하고 디자인 적용및 개발 계획을 누락없이 진행하도록합니다."
+- Open: PR #68 (9ade27b) merge, READY-MARGIN decision.
