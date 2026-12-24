@@ -3263,10 +3263,11 @@ const handleGenerate = async () => {
           </div>
         )}
 
-        <div className="flex gap-6 items-start">
+        {/* Below 1024px (the mobile shell) the two columns stack; side by side they clip. */}
+        <div className="flex flex-col items-stretch gap-6 lg:flex-row lg:items-start">
 
           {/* C-11: Left input panel 60% with tab navigation */}
-          <div style={{ flex: '0 0 60%', minWidth: 0 }}>
+          <div className="min-w-0 lg:flex-[0_0_60%]">
             {/* Tab navigation bar */}
             <div style={{ display: 'flex', gap: 4, padding: '4px', background: '#FFF0F5', borderRadius: 16, marginBottom: 16, border: '1.5px solid #F8DCE5', flexWrap: 'wrap' }}>
               {([
@@ -5443,7 +5444,7 @@ const handleGenerate = async () => {
               their focus-rings/active borders side-clipped. Pin overflow-x to
               hidden (no horizontal scrollbar) and add small horizontal padding
               so ring-2/shadow has breathing room. Vertical scroll preserved. */}
-          <div style={{ flex: "0 0 38%", position: "sticky", top: 80, alignSelf: "flex-start", maxHeight: "calc(100vh / var(--ui-scale, 1) - 100px)", overflowY: "auto", overflowX: "hidden", paddingLeft: 6, paddingRight: 6 }} className="space-y-4">
+          <div className="min-w-0 space-y-4 px-1.5 lg:sticky lg:top-[80px] lg:max-h-[calc(100vh/var(--ui-scale,1)-100px)] lg:flex-[0_0_38%] lg:self-start lg:overflow-y-auto lg:overflow-x-hidden">
 
             {/* PLANT Tower (P1-e) — flat panels, native structure. The P1-b hero
                 metrics, SEO signal chips, and TowerSection collapse-wrapper were
