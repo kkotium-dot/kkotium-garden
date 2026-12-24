@@ -3545,3 +3545,6 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 - D-SHIP: 앱 함수(storedMarginPct)로 28건 현재값·새값 재계산 28/28 일치 → 백업 28행 + 조건부 트랜잭션 갱신 → 변경 28건, 다른 상품 0건 확인.
 - Code B 결과(PR #62, 문서 2개) 검토: 212건 높음 14·중간 7·없음 191, 알림 제안 A/B/C.
 - Desktop 커밋 이메일을 대표님 GitHub noreply로 설정(비공개 전환 준비).
+
+## rev — 2026-12-24 Code A: #65 운영 실측, 가격 다시 보기 390폭 표 잘림 수정
+- 실측은 읽기만(DB·네이버·디스코드 쓰기 0). 표 래퍼 overflow-hidden → overflow-x-auto 1줄.
