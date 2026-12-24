@@ -18,7 +18,7 @@ interface Resp {
   error?: string;
   settings?: PriceReviewSettings;
   counts?: { total: number; warn: number; suggest: number; supplyUp: number };
-  items?: PriceReviewItem[];
+  items?: PriceReviewItem[]; unknownCost?: Array<{ id: string; name: string; salePrice: number }>;
 }
 
 const fetcher = (url: string): Promise<Resp> => fetch(url).then((r) => r.json());
@@ -165,6 +165,24 @@ export default function PriceReviewPage() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {(data?.unknownCost?.length ?? 0) > 0 && (
+          <details className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-amber-800">
+              {fill(t.unknownCost.title, { n: data!.unknownCost!.length })}
+            </summary>
+            <p className="text-xs text-amber-700 mt-1">{t.unknownCost.note}</p>
+            <ul className="mt-3 divide-y divide-amber-100 bg-white rounded-xl max-h-96 overflow-y-auto">
+              {data!.unknownCost!.map((u) => (
+                <li key={u.id} className="flex items-center gap-3 px-3 py-2">
+                  <span className="flex-1 min-w-0 truncate text-sm text-gray-800">{u.name}</span>
+                  <span className="text-xs tabular-nums text-gray-500 whitespace-nowrap">{won(u.salePrice)}</span>
+                  <Link href={`/products/new?edit=${encodeURIComponent(u.id)}`} className="text-xs font-semibold text-gray-700 whitespace-nowrap">{t.edit}</Link>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </div>
     </div>

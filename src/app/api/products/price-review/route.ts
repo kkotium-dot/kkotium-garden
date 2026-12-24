@@ -9,11 +9,11 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    const { settings, items, counts } = await loadPriceReview();
+    const { settings, items, counts, unknownCost } = await loadPriceReview();
     if (req.nextUrl.searchParams.get('summary') === '1') {
       return NextResponse.json({ success: true, settings, counts });
     }
-    return NextResponse.json({ success: true, settings, counts, items });
+    return NextResponse.json({ success: true, settings, counts, items, unknownCost });
   } catch (e) {
     console.error('[GET /api/products/price-review]', e);
     return NextResponse.json({ success: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

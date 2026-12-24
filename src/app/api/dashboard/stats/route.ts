@@ -133,7 +133,7 @@ export async function GET(request: NextRequest) {
     // 5. Estimated margin revenue
     const marginStats = await prisma.product.aggregate({
       _sum: { salePrice: true, supplierPrice: true },
-      where: { ...dateFilter, status: { in: ['ACTIVE', 'READY', 'PUBLISHED'] } },
+      where: { ...dateFilter, status: { in: ['ACTIVE', 'READY', 'PUBLISHED'] }, supplierPrice: { gt: 0 } },
     });
     const totalRevenue = (marginStats._sum.salePrice || 0) - (marginStats._sum.supplierPrice || 0);
 

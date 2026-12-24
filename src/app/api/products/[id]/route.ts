@@ -6,7 +6,7 @@ import { sendDiscord, buildPriceChangeEmbed } from '@/lib/discord';
 import { captureDeletionSnapshots, recordProductDeletedEvents } from '@/lib/products/deletion-audit';
 import { resolveCategoryDbId, isValidCategoryDbId } from '@/lib/naver/category-sync';
 import { resolveEffectiveStock } from '@/lib/products/effective-stock';
-import { storedMarginPct, productMargin, productDiscount } from '@/lib/products/product-margin';
+import { storedMarginPct, productMargin, hasCost, productDiscount } from '@/lib/products/product-margin';
 import { getStoredMarginRates } from '@/lib/seller-grade.server';
 
 
@@ -129,7 +129,8 @@ export async function PATCH(
         ? ((newSupplierPrice - oldSupplierPrice) / oldSupplierPrice) * 100
         : 0;
 
-      if (Math.abs(changePct) >= 1 || typeof data.salePrice === 'number') {
+      // Cost unknown on either side: there is no margin to compare.
+      if (hasCost(oldSupplierPrice) && hasCost(newSupplierPrice) && (Math.abs(changePct) >= 1 || typeof data.salePrice === 'number')) {
         const disc = productDiscount(existing);
         const oldMargin = productMargin(oldSupplierPrice, oldSalePrice, shipping, rates ?? undefined, disc).margin;
         const newMargin = productMargin(newSupplierPrice, newSalePrice, shipping, rates ?? undefined, disc).margin;

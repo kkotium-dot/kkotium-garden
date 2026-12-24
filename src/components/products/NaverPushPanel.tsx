@@ -11,6 +11,7 @@
 
 'use client';
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 import { useState } from 'react';
 import { Tag, Boxes, Loader2, AlertTriangle, ShieldAlert, ChevronRight, Info } from 'lucide-react';
 import strings from './NaverPushPanel.strings.ko.json';
@@ -141,6 +142,9 @@ export default function NaverPushPanel({ productId, appSalePrice }: { productId:
             )}
 
             {/* 역마진 / 저마진 warning (price) */}
+            {result.field === 'price' && result.margin && result.margin.supplierPrice === null && (
+              <p style={{ margin: 0, fontSize: 11, color: '#b45309' }} title={costUnknown.tooltip}>{costUnknown.label}</p>
+            )}
             {result.field === 'price' && result.margin?.reverseMargin && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: '#b91c1c' }}>
                 <AlertTriangle size={12} />{strings.reverseMargin}

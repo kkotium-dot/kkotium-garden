@@ -3,6 +3,7 @@
 // 꼬띠 AI + 네이버 통합 평가 로직
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+import { hasCost } from '@/lib/products/product-margin';
 import type {
   KkottiEvaluation,
   NaverValidation,
@@ -62,6 +63,7 @@ export function evaluateKkotti(product: ProductData): KkottiEvaluation {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 function evaluateMargin(salePrice: number, supplierPrice: number): number {
+  if (!hasCost(supplierPrice)) return 0; // cost unknown: no margin points
   const marginRate = ((salePrice - supplierPrice) / salePrice) * 100;
   if (marginRate >= 30) return 20;
   if (marginRate >= 20) return 15;

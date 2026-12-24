@@ -3,6 +3,7 @@
 // P2-3: "새 생명 부여" clone button, zombie auto-detection (30d+0 sales),
 //        pipeline: clone → HIDDEN original → SEO refresh → excel → Naver upload
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 import { productMarginInputs } from '@/lib/products/product-margin';
 import { Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -477,7 +478,7 @@ function ReactivationPageInner() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <p style={{ fontSize: 11, color: '#888', margin: 0 }}>{item.reasonLabel}</p>
                       <p style={{ fontSize: 11, color: '#B0A0A8', margin: 0, fontFamily: 'monospace' }}>{item.product.sku}</p>
-                      <p style={{ fontSize: 11, color: '#888', margin: 0 }}>순마진 {item.honeyScore.netMarginRate.toFixed(1)}%</p>
+                      <p style={{ fontSize: 11, color: '#888', margin: 0 }}>{item.honeyScore.costKnown ? `순마진 ${item.honeyScore.netMarginRate.toFixed(1)}%` : costUnknown.label}</p>
                     </div>
                     {/* Readiness mini bar */}
                     {(() => {

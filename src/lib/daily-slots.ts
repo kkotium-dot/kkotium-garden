@@ -5,6 +5,7 @@
 // Slot C: Reactivation candidates (1-2 items)
 // A-9: Enhanced with selling mode priorities — SEO improvement, price adjustment, stock alert
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 import { calcHoneyScore, type HoneyScoreInput } from '@/lib/honey-score';
 import { productMarginInputs } from '@/lib/products/product-margin';
 import { kstLabel } from '@/lib/date/kst';
@@ -207,7 +208,9 @@ export function kkottiGateCheck(score: ReturnType<typeof calcHoneyScore>): {
   if (score.total < DAILY_SLOT_CONFIG.B.minScore) {
     blockers.push(`꿀통지수 ${score.total}점 — B슬롯 기준 50점 미달`);
   }
-  if (score.netMarginRate < 20) {
+  if (!score.costKnown) {
+    blockers.push(costUnknown.warning);
+  } else if (score.netMarginRate < 20) {
     blockers.push(`순마진 ${score.netMarginRate.toFixed(1)}% — 20% 미달은 손해 위험`);
   }
   if (!score.warnings.some(w => w.includes('카테고리'))) {

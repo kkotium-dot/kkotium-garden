@@ -1,5 +1,7 @@
 'use client';
 
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
+import { hasCost } from '@/lib/products/product-margin';
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -98,7 +100,7 @@ export default function ProductDetailPage() {
             <div className="space-y-2">
               <div className="flex justify-between">
                 <span className="text-gray-600">도매가</span>
-                <span className="font-semibold">{(product.supplierPrice || 0).toLocaleString()}원</span>
+                <span className="font-semibold">{hasCost(product.supplierPrice) ? `${product.supplierPrice.toLocaleString()}원` : costUnknown.label}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">판매가</span>
@@ -106,7 +108,9 @@ export default function ProductDetailPage() {
               </div>
               <div className="flex justify-between pt-2 border-t">
                 <span className="text-gray-700 font-medium">마진율</span>
-                <span className="text-2xl font-bold text-green-600">{(product.margin || 0).toFixed(1)}%</span>
+                {hasCost(product.supplierPrice)
+                  ? <span className="text-2xl font-bold text-green-600">{(product.margin || 0).toFixed(1)}%</span>
+                  : <span className="text-sm font-semibold text-amber-700" title={costUnknown.tooltip}>{costUnknown.label}</span>}
               </div>
             </div>
           </div>
