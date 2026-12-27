@@ -51,3 +51,6 @@
 | MARKET-500 | /api/naver/market-analysis 500 (네이버 쇼핑 검색 404 SE05) 다음 작업으로 | 2026-12-24 | 1 | 열림(Code B 읽기 조사 권장) |
 
 | PUT-GATE | 상품 수정 PUT 경로(/api/naver/products/update)에 발행 준비도(원가 미확인) 서버 관문이 없음. 기존 confirm/dryRun 관문과 GET 실패 시 하드 블록은 있음. Code B 제안: 관문 추가 여부 | 승인 2026-12-27, 구현 PR 검토 대기 (CODE_RESULT_2026-12-27_PUT_GATE) | 2026-12-24 |
+
+| CAT-ROOT | 크롤링→씨앗심기→AI 카테고리 오류 근본 원인 조사(12-27). 진단 문서: docs/design/CATEGORY_ROOT_CAUSE_2026-12-27.md. 대표님 승인 대기: 개선안 A~D | 대표님 결정 대기 | 2026-12-27 |
+| BATCH-REG-COST | PR #74(263861e)가 이미 구현: 일괄 신규 등록도 원가 미확인 차단. #73·#74 병합 승인 대기 (#74가 #73 포함, #74만 병합해도 됨) | 대표님 결정 대기 | 2026-12-27 |
