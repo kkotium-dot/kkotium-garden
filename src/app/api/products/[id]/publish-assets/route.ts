@@ -35,6 +35,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { updateProductAssets } from '@/lib/naver/api-client';
+import { costPutBlockReason, COST_UNKNOWN_STAGE } from '@/lib/naver/put-gate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -93,7 +94,7 @@ export async function POST(
   // Resolve Product → naverProductId
   const product = await prisma.product.findUnique({
     where: { id: productId },
-    select: { id: true, name: true, naverProductId: true },
+    select: { id: true, name: true, naverProductId: true, supplierPrice: true },
   });
   if (!product) {
     return jsonError('product not found', 404, { productId });
@@ -104,6 +105,12 @@ export async function POST(
       422,
       { productId },
     );
+  }
+
+  // PUT-GATE: images and detail are a full-replace PUT too.
+  const costBlock = costPutBlockReason(product.supplierPrice);
+  if (costBlock && body.dryRun !== true) {
+    return jsonError(costBlock, 409, { stage: COST_UNKNOWN_STAGE });
   }
 
   // Build the asset overrides. updateProductAssets performs a GET-merge full
@@ -130,6 +137,7 @@ export async function POST(
         detail: !!body.detailUrl,
       },
       dryRun: result.dryRun,
+      wouldBlockRealPut: costBlock,
       applied: result.applied,
       preservedFieldCount: result.preservedFieldCount,
       previousRepresentativeImageUrl: result.previousRepresentativeImageUrl,

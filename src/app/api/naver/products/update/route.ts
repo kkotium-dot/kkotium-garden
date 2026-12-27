@@ -13,6 +13,8 @@
 //   - The real PUT runs ONLY when `confirm === true` AND `dryRun !== true`.
 //   - Any other call (default, or dryRun:true) returns a dryRun preview and
 //     never touches Naver. A bare call can never mutate the live product.
+//   - Cost unknown (supply price 0): the real PUT is refused even with
+//     confirm:true; dryRun runs and says why (lib/naver/put-gate.ts).
 //
 // Image change parity with register: when a fresh representative/detail image
 // is present, it is uploaded to Naver first (external URL -> shop-phinf), then
@@ -23,6 +25,7 @@ import { prisma } from '@/lib/prisma';
 import { naverRequest, NaverApiError, uploadImagesToNaver, getProduct } from '@/lib/naver/api-client';
 import { buildNaverProductPayload } from '@/lib/naver/product-builder';
 import { loadNaverUpdateContext } from '@/lib/naver/load-update-context';
+import { costPutBlockReason, COST_UNKNOWN_STAGE } from '@/lib/naver/put-gate';
 import { normalizeCustomerBenefit, toNaverCustomerBenefit } from '@/lib/products/customer-benefit';
 
 // v2 상품 수정 null 방어 (권위=NAVER_STORE_OPERATIONS_UPDATE_2026-07-09 §4-C):
@@ -228,6 +231,15 @@ export async function POST(request: NextRequest) {
     }
     const naverProductId = ctx.dbProduct.naverProductId;
 
+    // 2-1. PUT-GATE: cost unknown -> no real write (and no image upload either).
+    const costBlock = costPutBlockReason(ctx.product.supplierPrice);
+    if (costBlock && !isDryRun) {
+      return NextResponse.json(
+        { success: false, error: costBlock, stage: COST_UNKNOWN_STAGE },
+        { status: 409 },
+      );
+    }
+
     // 3. Addresses guard — a real PUT requires synced address ids.
     if (!ctx.addresses) {
       return NextResponse.json({
@@ -258,11 +270,14 @@ export async function POST(request: NextRequest) {
         fieldsRequested: Array.isArray(fields) ? fields : null,
         validation,
         nullDefense: defense.notes,
-        wouldBlockRealPut: defense.leafCategoryIdInvalid
-          ? '카테고리코드가 앱 DB와 네이버 양쪽 모두에서 확인되지 않아 실 수정(confirm:true)은 차단됩니다 — 카테고리를 먼저 지정하세요.'
-          : defense.getFailed
-            ? '네이버 현재 상품 정보를 읽지 못해 실 수정(confirm:true)은 차단됩니다 — 네이버 연결 상태를 확인하세요.'
-            : null,
+        wouldBlockRealPut: [
+          costBlock,
+          defense.leafCategoryIdInvalid
+            ? '카테고리코드가 앱 DB와 네이버 양쪽 모두에서 확인되지 않아 실 수정(confirm:true)은 차단됩니다 — 카테고리를 먼저 지정하세요.'
+            : defense.getFailed
+              ? '네이버 현재 상품 정보를 읽지 못해 실 수정(confirm:true)은 차단됩니다 — 네이버 연결 상태를 확인하세요.'
+              : null,
+        ].filter(Boolean).join(' ') || null,
         payloadPreview: {
           name: payload.originProduct.name,
           leafCategoryId: payload.originProduct.leafCategoryId,

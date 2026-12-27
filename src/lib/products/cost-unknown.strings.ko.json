@@ -2,5 +2,7 @@
   "_comment": "Supply price 0 (cost unknown): the margin is not calculated. Single copy source.",
   "label": "원가 미확인",
   "tooltip": "공급가가 없어 마진을 계산하지 않아요. 공급처에서 확인한 도매가를 넣으면 바로 계산돼요.",
-  "warning": "원가 미확인 — 마진을 계산하지 않았어요"
+  "warning": "원가 미확인 — 마진을 계산하지 않았어요",
+  "putBlocked": "원가 미확인 상품은 네이버에 반영할 수 없어요. 공급가를 입력한 뒤 다시 시도하세요. (스토어 상품은 그대로예요)",
+  "bulkBlocked": "원가 미확인 {n}건은 반영에서 제외"
 }

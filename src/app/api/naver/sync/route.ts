@@ -4,6 +4,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { updateProductPriceStatus, checkNaverConnection } from '@/lib/naver/api-client';
+import { costPutBlockReason } from '@/lib/naver/put-gate';
+import costUnknown from '@/lib/products/cost-unknown.strings.ko.json';
 
 
 export const dynamic = 'force-dynamic';
@@ -39,9 +41,9 @@ export async function POST(request: NextRequest) {
     // Fetch all ACTIVE products that have a naverProductId
     // Use raw query to avoid Prisma type conflicts with naverProductId field
     const products = await prisma.$queryRaw<Array<{
-      id: string; name: string; salePrice: number; naverProductId: string;
+      id: string; name: string; salePrice: number; supplierPrice: number; naverProductId: string;
     }>>`
-      SELECT id, name, "salePrice", "naverProductId"
+      SELECT id, name, "salePrice", "supplierPrice", "naverProductId"
       FROM "Product"
       WHERE status = 'ACTIVE'
         AND "naverProductId" IS NOT NULL
@@ -51,11 +53,16 @@ export async function POST(request: NextRequest) {
     let synced  = 0;
     let failed  = 0;
     const errors: string[] = [];
+    const costBlocked: string[] = []; // PUT-GATE: never written while cost is unknown
 
     for (const product of products) {
       try {
         const naverProductId = (product as any).naverProductId;
         if (!naverProductId) continue;
+        if (costPutBlockReason(product.supplierPrice)) {
+          costBlocked.push(product.name);
+          if (!dryRun) continue;
+        }
 
         // 규칙 3-7 · §4-C systemic (#62): PUT은 FULL REPLACE 이므로 부분 payload는
         // 상품명·이미지·옵션·상세를 통째로 소실시킴. GET-merge 헬퍼로 현재 네이버
@@ -81,9 +88,13 @@ export async function POST(request: NextRequest) {
       failed,
       total: products.length,
       errors: errors.slice(0, 5), // cap error list
-      message: dryRun
-        ? `동기화 미리보기(GET-merge) — 대상 ${synced}개, 실패 ${failed}개 (PUT 미실행)`
-        : `동기화 완료 — 성공 ${synced}개, 실패 ${failed}개`,
+      costBlocked,
+      message: [
+        dryRun
+          ? `동기화 미리보기(GET-merge) — 대상 ${synced}개, 실패 ${failed}개 (PUT 미실행)`
+          : `동기화 완료 — 성공 ${synced}개, 실패 ${failed}개`,
+        costBlocked.length > 0 ? costUnknown.bulkBlocked.replace('{n}', String(costBlocked.length)) : null,
+      ].filter(Boolean).join(' · '),
     });
   } catch (e: any) {
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
