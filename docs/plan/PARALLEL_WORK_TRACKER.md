@@ -3550,3 +3550,7 @@ git clean 예정. MASTER_CHECKLIST #57 완료 확정, 우선순위 목록에서
 - 실측은 읽기만(DB·네이버·디스코드 쓰기 0). 표 래퍼 overflow-hidden → overflow-x-auto 1줄.
 
 ## rev — 2026-12-24 Code A: 씨앗심기 수정 화면 1024px 미만 세로 배치 (390 잘림 수정). market-analysis 500은 미처리.
+
+## rev — 2026-12-27 Code B: CAT-D 카테고리 목록 최신화
+- 네이버 읽기 조회만(쓰기·디스코드 발송·DB 변경 0). 삭제 31·변경 21·신규 42 반영, 월 점검을 트리 비교로 교체.
+- 결과·Desktop 할 일: `docs/handoff/CODE_RESULT_2026-12-27_CAT_D.md`.

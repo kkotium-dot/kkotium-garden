@@ -11,7 +11,9 @@
 |------|------|
 | Prisma 싱글톤 | `src/lib/prisma.ts` |
 | Naver API (bcryptjs) | `src/lib/naver/api-client.ts` |
-| 카테고리 (4,993개) | `src/lib/naver/naver-categories-full.ts` |
+| 카테고리 (5,010개) | `src/lib/naver/naver-categories-full.ts` |
+| 카테고리 트리 비교·알림 | `src/lib/naver/category-tree-diff.ts` |
+| 카테고리 목록 갱신 | `scripts/fetch-naver-categories.ts` → `scripts/gen-naver-categories.py` |
 | 카테고리 속성 | `src/lib/category-attributes.ts` |
 | **꿀통지수 (SEO+마진+경쟁+보너스)** | `src/lib/honey-score.ts` |
 | SEO 점수 | `src/lib/seo-calculator.ts` |
