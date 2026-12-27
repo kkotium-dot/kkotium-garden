@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { updateProductStatus } from '@/lib/naver/api-client';
 import { writeLinkFields } from '@/lib/product-link';
+import { costPutBlock } from '@/lib/naver/cost-put-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export async function POST(
 ) {
   const product = await prisma.product.findUnique({
     where: { id: params.id },
-    select: { id: true, name: true, naverProductId: true },
+    select: { id: true, name: true, naverProductId: true, supplierPrice: true },
   });
   if (!product) {
     return NextResponse.json({ success: false, error: '상품을 찾을 수 없습니다.' }, { status: 404 });
@@ -47,6 +48,12 @@ export async function POST(
   const confirm = body?.confirm === true;
   const willWrite = !dryRun && confirm;
 
+  // Only 재판매(SALE) starts selling; 품절 and 판매중지 stay open.
+  const costBlock = costPutBlock(product.supplierPrice, target !== 'SALE');
+  if (willWrite && costBlock) {
+    return NextResponse.json({ success: false, error: costBlock, stage: 'COST_UNKNOWN' }, { status: 409 });
+  }
+
   try {
     if (willWrite) {
       // Mark push in-flight (guarded) before the irreversible PUT.
@@ -67,6 +74,7 @@ export async function POST(
       success: true,
       dryRun: !willWrite,
       goGated: !willWrite && !dryRun, // requested a write without confirm
+      wouldBlockRealPut: costBlock,
       ...result,
     });
   } catch (e) {
