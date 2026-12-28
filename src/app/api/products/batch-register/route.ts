@@ -6,7 +6,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { buildNaverProductPayload } from '@/lib/naver/product-builder';
-import { naverRequest } from '@/lib/naver/api-client';
+import { naverRequest, getProduct } from '@/lib/naver/api-client';
+import { readBackCategory } from '@/lib/naver/category-readback';
 import { sendDiscord } from '@/lib/discord';
 import { assertPublishable } from '@/lib/products/publish-review-gate';
 import { hasCost } from '@/lib/products/product-margin';
@@ -90,6 +91,7 @@ export async function POST(request: NextRequest) {
       status: 'success' | 'skipped' | 'error';
       naverProductId?: string;
       error?: string;
+      categoryWarning?: string;
     }> = [];
 
     for (let i = 0; i < products.length; i++) {
@@ -181,12 +183,19 @@ export async function POST(request: NextRequest) {
           },
         });
 
+        // CAT-A: read-back needs the origin product number, not the channel one.
+        const originProductNo = (response as any)?.originProductNo;
+        const categoryWarning = originProductNo
+          ? await readBackCategory(String(originProductNo), (payload as any).originProduct?.leafCategoryId, getProduct)
+          : null;
+
         results.push({
           id: product.id,
           name: product.name,
           sku: product.sku,
           status: 'success',
           naverProductId: String(naverProductId),
+          ...(categoryWarning ? { categoryWarning } : {}),
         });
 
         // Rate limit delay (skip for last item)

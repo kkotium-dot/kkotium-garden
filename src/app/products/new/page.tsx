@@ -2544,7 +2544,7 @@ function NewProductPageInner() {
       if (naverData.success) {
         setNaverResult({
           ok: true,
-          message: naverData.message ?? `${NAVER_DIRECT_REGISTERED} ${naverData.naverProductId ?? ''}`.trim(),
+          message: [naverData.message ?? `${NAVER_DIRECT_REGISTERED} ${naverData.naverProductId ?? ''}`.trim(), naverData.categoryWarning].filter(Boolean).join(' · '),
         });
         // Phase 3-C-2: capture naverProductId for publish-assets enablement.
         if (naverData.naverProductId) {

@@ -5,7 +5,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { naverRequest, NaverApiError, uploadImagesToNaver } from '@/lib/naver/api-client';
+import { naverRequest, NaverApiError, uploadImagesToNaver, getProduct } from '@/lib/naver/api-client';
+import { readBackCategory } from '@/lib/naver/category-readback';
 import { writeLinkFields } from '@/lib/product-link';
 import { assertPublishable } from '@/lib/products/publish-review-gate';
 import { hasCost } from '@/lib/products/product-margin';
@@ -534,10 +535,18 @@ export async function POST(request: NextRequest) {
       // Non-critical — event logging failure should not block registration
     }
 
+    // CAT-A: does Naver hold the category we sent?
+    const categoryWarning = await readBackCategory(
+      String(result?.originProductNo ?? naverProductId),
+      payload.originProduct.leafCategoryId,
+      getProduct,
+    );
+
     return NextResponse.json({
       success: true,
       naverProductId,
       validation,
+      categoryWarning,
     });
 
   } catch (error: unknown) {
