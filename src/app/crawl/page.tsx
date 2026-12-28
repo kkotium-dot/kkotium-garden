@@ -299,12 +299,12 @@ function CrawlPageInner() {
   const [autoRound, setAutoRound]         = useState(true);
 
   // Fetch category suggestions after crawl result is set
-  const fetchCatSuggestions = async (productName: string) => {
+  const fetchCatSuggestions = async (productName: string, domeCategoryCode?: string) => {
     setSCatLoading(true); setSCatSuggestions([]); setSCatSelected(null);
     try {
       const res = await fetch('/api/category/suggest', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productName }),
+        body: JSON.stringify({ productName, domeCategoryCode: domeCategoryCode || undefined }),
       });
       const data = await res.json();
       if (data.success && data.suggestions?.length > 0) {
@@ -381,7 +381,7 @@ function CrawlPageInner() {
           setSellPrice(autoRound ? smartRound(raw) : raw);
         }
         // Trigger category suggestion in background
-        fetchCatSuggestions(data.data.name);
+        fetchCatSuggestions(data.data.name, data.data.categoryCode);
       } else {
         setSError(data.error || '크롤링 실패');
         setSErrorDetail(typeof data.errorDetail === 'string' ? data.errorDetail : '');
