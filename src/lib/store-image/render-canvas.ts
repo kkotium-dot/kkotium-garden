@@ -2,7 +2,8 @@
 // Store image maker: draws one product into a canvas for a Kakao format, in the
 // look of concept board v8 #kakao (receipt ticket, pink paper with a card
 // number, numbered square for the wide list), plus the three single images:
-// wide list first cell, shipping notice ticket and tear-off coupon. Browser only.
+// wide list first cell, shipping notice ticket and tear-off coupon. The queue
+// format is a receipt with three numbered waiting tickets. Browser only.
 import { HAND_KO_FAMILY, HAND_KO_URL, HAND_LATIN_URL } from '@/lib/garden/fonts';
 import {
   STORE_IMAGE_FORMATS,
@@ -13,6 +14,7 @@ import {
   type NoticeFormatKey,
   type NoticeInput,
   type ProductFormatKey,
+  type QueueRow,
   type StoreImageFormatKey,
   type StoreImageProduct,
 } from './formats';
@@ -219,6 +221,74 @@ function drawWide(x: Ctx, p: StoreImageProduct, img: HTMLImageElement | null, a:
   x.restore();
 }
 
+/** 800x800: a receipt of three waiting-number tickets with tear lines between. */
+function drawQueue(x: Ctx, rows: QueueRow[], a: HTMLImageElement | null, red: HTMLImageElement | null) {
+  paper(x, red, 0, 0, 800, 800);
+  x.fillStyle = WHITE;
+  x.fillRect(40, 32, 720, 736);
+  x.strokeStyle = INK;
+  x.lineWidth = 2;
+  x.strokeRect(40, 32, 720, 736);
+
+  paper(x, a, 56, 48, 688, 92);
+  x.strokeRect(56, 48, 688, 92);
+  header(x, ['NEW IN THE ', 'G', 'ARDEN'], 400, 110);
+
+  const top = 156;
+  const h = 184;
+  rows.forEach((row, i) => {
+    const y = top + i * h;
+    // Tear line above each ticket, with a notch punched out of both paper edges.
+    x.save();
+    x.setLineDash([12, 10]);
+    x.strokeStyle = INK;
+    x.lineWidth = 3;
+    x.beginPath();
+    x.moveTo(62, y);
+    x.lineTo(738, y);
+    x.stroke();
+    x.restore();
+    for (const [cx, from, to] of [[40, -Math.PI / 2, Math.PI / 2], [760, Math.PI / 2, -Math.PI / 2]] as const) {
+      x.beginPath();
+      x.arc(cx, y, 18, from, to);
+      x.fillStyle = RED;
+      x.fill();
+      x.strokeStyle = INK;
+      x.lineWidth = 2;
+      x.stroke();
+    }
+
+    x.textAlign = 'center';
+    x.font = `20px ${TYPE}`;
+    x.fillStyle = INK;
+    x.fillText('NO.', 156, y + 52);
+    x.font = `600 84px ${MONO}`;
+    x.fillStyle = RED;
+    x.fillText(row.number, 156, y + 132);
+    x.fillStyle = DIVIDER;
+    x.fillRect(244, y + 28, 2, h - 56);
+
+    x.textAlign = 'left';
+    x.font = `${row.nameMissing ? 400 : 700} 30px ${bodyFont()}`;
+    x.fillStyle = INK;
+    const lines = wrapLines((s) => x.measureText(s).width, row.name, 440, 2);
+    lines.forEach((ln, n) => x.fillText(ln, 276, y + (lines.length === 1 ? 76 : 58) + n * 40));
+    x.font = `${row.priceMissing ? '400 26px' : '700 40px'} ${bodyFont()}`;
+    x.fillStyle = row.priceMissing ? INK : RED;
+    x.fillText(row.price, 276, y + 150);
+  });
+
+  x.fillStyle = INK;
+  x.fillRect(56, top + rows.length * h, 688, 2);
+  x.textAlign = 'left';
+  x.font = `20px ${TYPE}`;
+  x.fillText('FROM  KKOTIUM GARDEN', 64, 746);
+  x.textAlign = 'right';
+  x.font = `44px ${SCRIPT}`;
+  x.fillStyle = RED;
+  x.fillText('kkotium', 736, 752);
+}
+
 /** 800x400: pink paper, tilted photo, name, and the card number. */
 function drawCarousel(x: Ctx, p: StoreImageProduct, img: HTMLImageElement | null, b: HTMLImageElement | null, number: number, total: number) {
   paper(x, b, 0, 0, 800, 400);
@@ -375,13 +445,15 @@ function drawCoupon(x: Ctx, v: NoticeInput, canvasPaper: HTMLImageElement | null
 
 export type RenderJob =
   | { key: ProductFormatKey; product: StoreImageProduct; number: number; total: number }
-  | { key: NoticeFormatKey; notice: NoticeInput };
+  | { key: NoticeFormatKey; notice: NoticeInput }
+  | { key: 'queue'; rows: QueueRow[] };
 
 export async function renderStoreImage(canvas: HTMLCanvasElement, job: RenderJob): Promise<void> {
   const { key } = job;
   const f = STORE_IMAGE_FORMATS[key];
   const assets: Record<StoreImageFormatKey, string[]> = {
     wide: [PAPER_A, PAPER_RED],
+    queue: [PAPER_A, PAPER_RED],
     carousel: [PAPER_B],
     listItem: [PAPER_B],
     listHead: [PAPER_NIGHT],
@@ -400,7 +472,9 @@ export async function renderStoreImage(canvas: HTMLCanvasElement, job: RenderJob
   canvas.height = f.height;
   const x = canvas.getContext('2d');
   if (!x) throw new Error('no canvas context');
-  if ('product' in job) {
+  if (job.key === 'queue') {
+    drawQueue(x, job.rows, a, b);
+  } else if ('product' in job) {
     if (job.key === 'wide') drawWide(x, job.product, img, a, b, job.number);
     else if (job.key === 'carousel') drawCarousel(x, job.product, img, a, job.number, job.total);
     else drawListItem(x, img, a, job.number);

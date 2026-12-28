@@ -1543,3 +1543,50 @@ a.gd-rc__row:focus-visible { outline: 2px dashed var(--gd-red); outline-offset: 
 @media (max-width: 640px) {
   .gd-tonight.is-folded { flex-direction: column; }
 }
+
+/* ── Seed planting body (/products/new), D2-PLAN stage 2 (2026-12-24).
+   Mockup: docs/design/d1-reference/PageSeed15.dc.html ── */
+.gd-work:has(.gd-seed) { background: var(--gd-pink-mid); }
+.gd-seed { color: var(--gd-ink); }
+/* One scissor-cut paper per screen: save state + readiness actions. The cut is
+   on a layer behind, so the overflow menu is not clipped. */
+.gd-seed-bar { position: sticky; top: 0; z-index: 30; isolation: isolate; padding-top: 4px; }
+.gd-seed-bar::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--gd-paper);
+  clip-path: polygon(0% 3%,10% 9%,20% 0%,30% 6%,40% 8%,50% 5%,60% 4%,70% 5%,80% 2%,90% 8%,99.6% 0%,
+    99.3% 25%,99.7% 50%,99.2% 75%,100% 98%,
+    90% 94%,80% 96%,70% 92%,60% 91%,50% 95%,40% 92%,30% 94%,20% 96%,10% 95%,.4% 100%,.7% 70%,.3% 40%);
+}
+.gd-seed-steps { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--gd-paper); border: var(--gd-line); margin-bottom: 24px; }
+.gd-seed-stp {
+  display: flex; flex: 1 1 130px; align-items: center; justify-content: center; gap: 8px; padding: 13px 10px;
+  font-size: 14px; white-space: nowrap; border: 0; border-right: var(--gd-line); border-radius: 0; background: transparent; cursor: pointer;
+}
+.gd-seed-stp > i { width: 9px; height: 9px; border-radius: 50%; background: var(--gd-pink-mid); border: var(--gd-line); }
+.gd-seed-stp.is-done > i { background: var(--gd-ink); }
+.gd-seed-stp.is-now { background: var(--gd-red); color: #fff; font-weight: 600; }
+.gd-seed-stp.is-now > i { background: #fff; border-color: #fff; }
+.gd-seed-stp:focus-visible { outline: 2px solid var(--gd-ink); outline-offset: -4px; }
+.gd-seed-prog { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; margin-left: auto; padding: 8px 18px; font-family: var(--gd-font-mono); font-size: 12px; white-space: nowrap; }
+/* Left column: one white sheet, sections divided by an ink line. */
+.gd-seed-sheet { background: var(--gd-paper); border: var(--gd-line); }
+@media (min-width: 1024px) { .gd-seed-sheet { align-self: start; } }
+.gd-seed-sheet > div > * { margin: 0 !important; }
+.gd-seed-sheet > div > :not(.gd-seed-sec) { margin: 16px 26px !important; }
+.gd-seed-sec { padding: 24px 26px 26px; }
+.gd-seed-sheet > div > * + .gd-seed-sec { border-top: var(--gd-line); }
+.gd-seed-sec__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.gd-seed-sec__h h2 { margin: 0; font-size: 18px; font-weight: 700; }
+/* Right column: data boxes are square white paper; only .gd-win is rounded. */
+.gd-seed .kk-card { border: var(--gd-line); border-radius: 0; box-shadow: none; }
+.gd-seed .gd-seed-win .kk-card { border: 0; }
+.gd-seed-win { flex-shrink: 0; }
+@media (max-width: 767px) {
+  .gd-seed-sec { padding: 18px 16px 20px; }
+  .gd-seed-sheet > div > :not(.gd-seed-sec) { margin: 12px 16px !important; }
+  .gd-seed-prog { flex: 1 0 100%; border-top: var(--gd-line); }
+}
+/* Back link and actions share one row so the sticky paper stays short. */
+.gd-seed-bar { display: flex; flex-wrap: wrap; align-items: center; row-gap: 8px; padding: 12px 8px 14px; }
+.gd-seed-bar > :first-child { margin: 0; padding-top: 0; padding-bottom: 0; }
+.gd-seed-bar > :last-child { flex: 1 1 320px; margin: 0; padding-bottom: 0; }

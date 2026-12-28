@@ -4,7 +4,8 @@
 // Store image maker v1 (2026-12-21): canvases for the Kakao channel message
 // image formats. Product formats are filled from the chosen products (name,
 // price, main image); the wide list first cell, shipping notice and coupon are
-// single images (the last two from typed values). The list starts from products registered within N days (default 14)
+// single images (the last two from typed values). The queue format is one image
+// of three numbered tickets from the first three chosen products. The list starts from products registered within N days (default 14)
 // and can be edited: add by name search, remove with one click. PNG is drawn and
 // saved in the browser only. The look follows concept board v8 #kakao.
 // Data: GET /api/store-images/products. Read only.
@@ -21,6 +22,8 @@ import {
   cardPosition,
   isNoticeFormat,
   isNoticeReady,
+  queueRows,
+  QUEUE_SIZE,
   type NoticeInput,
   type StoreImageFormatKey,
   type StoreImageProduct,
@@ -134,9 +137,14 @@ export default function StoreImagesPage() {
     if (el) await saveCanvasPng(el, fill(t.noticeFileName, { format }));
   };
   const jobFor = (p: StoreImageProduct, i: number): RenderJob | null => {
-    if (isNoticeFormat(format)) return null;
+    if (isNoticeFormat(format) || format === 'queue') return null;
     const pos = format === 'carousel' ? cardPosition(i, items.length) : { number: i + 1, total: items.length };
     return { key: format, product: p, ...pos };
+  };
+  const queue = format === 'queue';
+  const saveQueue = async () => {
+    const el = canvases.current.get('queue');
+    if (el) await saveCanvasPng(el, fill(t.noticeFileName, { format: 'queue' }));
   };
   const field = (k: keyof NoticeInput, label: string, placeholder: string) => (
     <label className="flex flex-col gap-1 text-xs text-gray-500">
@@ -167,7 +175,7 @@ export default function StoreImagesPage() {
           </div>
           <button
             onClick={saveAll}
-            disabled={notice !== null || items.length === 0}
+            disabled={notice !== null || queue || items.length === 0}
             className="px-3 py-2 text-xs text-white rounded-lg disabled:opacity-40"
             style={{ background: '#E0457B' }}
           >
@@ -269,8 +277,26 @@ export default function StoreImagesPage() {
           </p>
         )}
 
+        {queue && !loading && !err && items.length > 0 && (
+          <div className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3 max-w-xl">
+            <StoreCanvas job={{ key: 'queue', rows: queueRows(items, t.queue) }} id="queue" onReady={onReady} />
+            <ul className="divide-y divide-gray-100">
+              {items.slice(0, QUEUE_SIZE).map((p, i) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-xs text-gray-600">
+                  <span className="truncate">{String(i + 1).padStart(2, '0')} · {p.name}</span>
+                  <button onClick={() => removeItem(p.id)} className="flex flex-shrink-0 items-center gap-1 px-2.5 py-1 text-gray-500 border border-gray-200 rounded-lg"><X size={12} />{t.remove}</button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-gray-500">{t.queueHint}</p>
+              <button onClick={saveQueue} className="flex-shrink-0 px-2.5 py-1 text-xs text-white rounded-lg" style={{ background: '#E0457B' }}>{t.save}</button>
+            </div>
+          </div>
+        )}
+
         <div className={`grid gap-4 ${format === 'listItem' ? 'sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
-          {!notice && items.map((p, i) => (
+          {!notice && !queue && items.map((p, i) => (
             <div key={p.id} className="bg-white border border-gray-200 rounded-2xl p-3 space-y-2">
               <StoreCanvas job={jobFor(p, i)!} id={p.id} onReady={onReady} />
               <div className="flex items-center justify-between gap-2">

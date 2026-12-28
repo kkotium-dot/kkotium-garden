@@ -2,7 +2,7 @@
 
 // NaverSEOWorkflow — 꼬띠의 SEO 황금열매 수확
 // 5단계: 카테고리 / 황금키워드 / 상품명 3종 / 태그 / 훅문구
-// Design: app unified style — #F63B28 accent, #FFB3CE lines, Kkotti face by state
+// Design: app unified style — #E62310 accent, #FFB3CE lines, Kkotti face by state
 
 import { useState, useMemo, useEffect } from 'react';
 import {
@@ -57,10 +57,10 @@ interface NaverSEOWorkflowProps extends SEOApplyCallbacks {
 // ── Kkotti face by workflow state ─────────────────────────────────────────────
 // idle=ready, scanning=loading, done=celebrate, warn=no product name
 const KKOTTI_FACE: Record<'idle' | 'scanning' | 'done' | 'warn', { face: string; color: string; bg: string; label: string }> = {
-  idle:     { face: '^_^',   color: '#F63B28', bg: '#fff0f0', label: '준비 완료' },
-  scanning: { face: '·_·',   color: '#2563eb', bg: '#eff6ff', label: '사냥 중...' },
-  done:     { face: '✿ㅅ✿', color: '#9333ea', bg: '#faf5ff', label: '사냥 완료!' },
-  warn:     { face: ';ㅅ;',  color: '#ca8a04', bg: '#fefce8', label: '상품명 필요' },
+  idle:     { face: '^_^',   color: '#E62310', bg: '#FFF3F9', label: '준비 완료' },
+  scanning: { face: '·_·',   color: '#201010', bg: '#FFF7FB', label: '사냥 중...' },
+  done:     { face: '✿ㅅ✿', color: '#201010', bg: '#FFF7FB', label: '사냥 완료!' },
+  warn:     { face: ';ㅅ;',  color: '#E62310', bg: '#FFF3F9', label: '상품명 필요' },
 };
 
 // ── Category resolver ─────────────────────────────────────────────────────────
@@ -99,11 +99,11 @@ function resolveCategory(
 
 // ── Step color config ─────────────────────────────────────────────────────────
 const STEP_META = {
-  category: { icon: LayoutGrid, label: '카테고리 추천',    color: '#7c3aed', bg: '#faf5ff', border: '#ddd6fe', tag: '1개'    },
-  keywords: { icon: Search,     label: '황금 키워드',       color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe', tag: '7~10개' },
-  names:    { icon: FileText,   label: '상품명 3가지 전략', color: '#059669', bg: '#f0fdf4', border: '#a7f3d0', tag: '선택'   },
-  tags:     { icon: Tag,        label: '태그',              color: '#d97706', bg: '#fffbeb', border: '#fde68a', tag: '10개'   },
-  hooks:    { icon: Zap,        label: '훅문구',           color: '#F63B28', bg: '#fff0f0', border: '#fecaca', tag: '선택'   },
+  category: { icon: LayoutGrid, label: '카테고리 추천',    color: '#201010', bg: '#FFF7FB', border: '#201010', tag: '1개'    },
+  keywords: { icon: Search,     label: '황금 키워드',       color: '#201010', bg: '#FFF7FB', border: '#201010', tag: '7~10개' },
+  names:    { icon: FileText,   label: '상품명 3가지 전략', color: '#201010', bg: '#FFF7FB', border: '#201010', tag: '선택'   },
+  tags:     { icon: Tag,        label: '태그',              color: '#E62310', bg: '#FFF3F9', border: '#E62310', tag: '10개'   },
+  hooks:    { icon: Zap,        label: '훅문구',           color: '#E62310', bg: '#FFF3F9', border: '#E62310', tag: '선택'   },
 } as const;
 
 const NAME_TYPE_LABEL: Record<ProductNameVariant['type'], string> = {
@@ -235,10 +235,10 @@ export default function NaverSEOWorkflow({
   // ── Shared styles ──────────────────────────────────────────────────────────
   const applyBtn = (applied: boolean, accentColor: string) => ({
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
-    padding: '5px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700,
+    padding: '5px 10px', borderRadius: 0, fontSize: 11, fontWeight: 700,
     cursor: 'pointer', border: 'none', transition: 'all 0.15s',
-    background: applied ? '#dcfce7' : accentColor,
-    color: applied ? '#15803d' : '#fff',
+    background: applied ? '#FFF7FB' : accentColor,
+    color: applied ? '#201010' : '#FFFFFF',
   } as React.CSSProperties);
 
   return (
@@ -251,7 +251,7 @@ export default function NaverSEOWorkflow({
           width: '100%', display: 'flex', alignItems: 'center',
           justifyContent: 'space-between', padding: '12px 16px',
           background: kk.bg, border: 'none', cursor: 'pointer',
-          borderBottom: expanded ? '1px solid #F8DCE5' : 'none',
+          borderBottom: expanded ? '1px solid #201010' : 'none',
           transition: 'background 0.3s',
         }}
       >
@@ -259,7 +259,7 @@ export default function NaverSEOWorkflow({
           {/* Kkotti face bubble (#62: gated by calm default) */}
           <div className="kk-mascot-face" style={{
             width: 36, height: 36, borderRadius: '50%',
-            background: '#fff', border: `2px solid ${kk.color}30`,
+            background: '#FFFFFF', border: `1px solid ${kk.color}`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: 12, fontWeight: 800, color: kk.color, flexShrink: 0,
             letterSpacing: '-1px', transition: 'all 0.3s',
@@ -269,7 +269,7 @@ export default function NaverSEOWorkflow({
             ) : kk.face}
           </div>
           <div style={{ textAlign: 'left' }}>
-            <p style={{ fontSize: 13, fontWeight: 800, color: '#1A1A1A', margin: 0 }}>
+            <p style={{ fontSize: 13, fontWeight: 800, color: '#201010', margin: 0 }}>
               꼬띠의 SEO 황금열매 수확
             </p>
             <p style={{ fontSize: 10, color: kk.color, margin: 0, fontWeight: 700 }}>
@@ -278,20 +278,20 @@ export default function NaverSEOWorkflow({
           </div>
           <span style={{
             fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 99,
-            background: '#F63B28', color: '#fff', flexShrink: 0,
+            background: '#E62310', color: '#FFFFFF', flexShrink: 0,
           }}>
             5단계
           </span>
           {result && (
             <span style={{
               fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 99,
-              background: '#dcfce7', color: '#15803d', flexShrink: 0,
+              background: '#FFF7FB', color: '#201010', flexShrink: 0,
             }}>
               사냥 완료
             </span>
           )}
         </div>
-        <div style={{ color: '#B0A0A8', flexShrink: 0 }}>
+        <div style={{ color: '#756B6B', flexShrink: 0 }}>
           {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </div>
       </button>
@@ -303,31 +303,31 @@ export default function NaverSEOWorkflow({
           {!isReady && (
             <div style={{
               display: 'flex', alignItems: 'center', gap: 8,
-              padding: '8px 12px', borderRadius: 10,
-              background: '#FFF8FB', border: '1px solid #F8DCE5',
+              padding: '8px 12px', borderRadius: 0,
+              background: '#FFFFFF', border: '1px solid #201010',
             }}>
-              <AlertCircle size={12} style={{ color: '#B0A0A8', flexShrink: 0 }} />
-              <span style={{ fontSize: 11, color: '#B0A0A8' }}>상품명을 먼저 입력해주세요</span>
+              <AlertCircle size={12} style={{ color: '#756B6B', flexShrink: 0 }} />
+              <span style={{ fontSize: 11, color: '#756B6B' }}>상품명을 먼저 입력해주세요</span>
             </div>
           )}
 
           {isReady && !result && !loading && (
             <div style={{
               display: 'flex', alignItems: 'flex-start', gap: 8,
-              padding: '8px 12px', borderRadius: 10,
-              background: hasCategory ? '#f0fdf4' : '#fffbeb',
-              border: `1px solid ${hasCategory ? '#bbf7d0' : '#fde68a'}`,
+              padding: '8px 12px', borderRadius: 0,
+              background: hasCategory ? '#FFF7FB' : '#FFF3F9',
+              border: `1px solid ${hasCategory ? '#201010' : '#E62310'}`,
             }}>
               {hasCategory
-                ? <Check size={12} style={{ color: '#16a34a', flexShrink: 0, marginTop: 1 }} />
-                : <AlertCircle size={12} style={{ color: '#d97706', flexShrink: 0, marginTop: 1 }} />
+                ? <Check size={12} style={{ color: '#201010', flexShrink: 0, marginTop: 1 }} />
+                : <AlertCircle size={12} style={{ color: '#E62310', flexShrink: 0, marginTop: 1 }} />
               }
               <div>
-                <p style={{ fontSize: 11, fontWeight: 700, color: hasCategory ? '#15803d' : '#92400e', margin: 0 }}>
+                <p style={{ fontSize: 11, fontWeight: 700, color: hasCategory ? '#201010' : '#E62310', margin: 0 }}>
                   {hasCategory ? '분석 준비 완료' : '카테고리 미선택 — 정확도 낮음'}
                 </p>
                 {hasCategory && (
-                  <p style={{ fontSize: 10, color: '#6b7280', margin: 0 }}>{categoryPath}</p>
+                  <p style={{ fontSize: 10, color: '#756B6B', margin: 0 }}>{categoryPath}</p>
                 )}
               </div>
             </div>
@@ -339,15 +339,15 @@ export default function NaverSEOWorkflow({
             disabled={loading || !isReady}
             style={{
               width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              gap: 8, padding: '10px 0', borderRadius: 12, fontSize: 13, fontWeight: 800,
+              gap: 8, padding: '10px 0', borderRadius: 0, fontSize: 13, fontWeight: 800,
               border: 'none', cursor: loading || !isReady ? 'not-allowed' : 'pointer',
               transition: 'all 0.2s',
               background: loading || !isReady
-                ? '#F8DCE5'
+                ? '#FFF3F9'
                 : result
-                  ? '#fff0f0'
-                  : 'linear-gradient(135deg, #F63B28, #ff6b8a)',
-              color: loading || !isReady ? '#B0A0A8' : result ? '#F63B28' : '#fff',
+                  ? '#FFF3F9'
+                  : 'linear-gradient(135deg, #E62310, #E62310)',
+              color: loading || !isReady ? '#756B6B' : result ? '#E62310' : '#FFFFFF',
             }}
           >
             {loading ? (
@@ -367,13 +367,13 @@ export default function NaverSEOWorkflow({
                 return (
                   <div key={key} style={{
                     display: 'flex', alignItems: 'center', gap: 8,
-                    padding: '7px 10px', borderRadius: 9,
+                    padding: '7px 10px', borderRadius: 0,
                     background: s.bg, border: `1px solid ${s.border}`,
                   }}>
                     <Icon size={11} style={{ color: s.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: 11, color: '#374151', flex: 1 }}>{s.label}</span>
+                    <span style={{ fontSize: 11, color: '#201010', flex: 1 }}>{s.label}</span>
                     <span style={{ fontSize: 10, color: s.color, fontWeight: 700 }}>{s.tag}</span>
-                    <ChevronRight size={10} style={{ color: '#D1C4CA' }} />
+                    <ChevronRight size={10} style={{ color: '#756B6B' }} />
                   </div>
                 );
               })}
@@ -384,11 +384,11 @@ export default function NaverSEOWorkflow({
           {error && (
             <div style={{
               display: 'flex', alignItems: 'flex-start', gap: 8,
-              padding: '8px 12px', borderRadius: 10,
-              background: '#fef2f2', border: '1px solid #fecaca',
+              padding: '8px 12px', borderRadius: 0,
+              background: '#FFF3F9', border: '1px solid #E62310',
             }}>
-              <AlertCircle size={12} style={{ color: '#F63B28', flexShrink: 0, marginTop: 1 }} />
-              <p style={{ fontSize: 11, color: '#dc2626', margin: 0 }}>{error}</p>
+              <AlertCircle size={12} style={{ color: '#E62310', flexShrink: 0, marginTop: 1 }} />
+              <p style={{ fontSize: 11, color: '#E62310', margin: 0 }}>{error}</p>
             </div>
           )}
 
@@ -403,28 +403,28 @@ export default function NaverSEOWorkflow({
                 const isExact = !!NAVER_CATEGORIES_FULL.find((c: NaverCategoryEntry) => c.code === result.category.code);
                 const Icon = s.icon;
                 return (
-                  <div style={{ background: s.bg, border: `1.5px solid ${s.border}`, borderRadius: 12, padding: 12 }}>
+                  <div style={{ background: s.bg, border: `1px solid ${s.border}`, borderRadius: 0, padding: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                       <Icon size={12} style={{ color: s.color }} />
                       <span style={{ fontSize: 12, fontWeight: 800, color: s.color }}>카테고리 추천</span>
                     </div>
                     <div style={{
                       display: 'flex', alignItems: 'flex-start', gap: 8,
-                      padding: '8px 10px', background: '#fff', borderRadius: 9,
+                      padding: '8px 10px', background: '#FFFFFF', borderRadius: 0,
                       border: `1px solid ${s.border}`,
                     }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
                           <span style={{
                             fontSize: 9, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
-                            background: isExact ? '#dcfce7' : resolved ? '#fef9c3' : '#fee2e2',
-                            color:      isExact ? '#15803d' : resolved ? '#a16207' : '#dc2626',
+                            background: isExact ? '#FFF7FB' : resolved ? '#FFF3F9' : '#FFF3F9',
+                            color:      isExact ? '#201010' : resolved ? '#E62310' : '#E62310',
                           }}>
                             {isExact ? 'DB 확인' : resolved ? '유사 매칭' : '수동 확인'}
                           </span>
                         </div>
-                        <p style={{ fontSize: 12, fontWeight: 700, color: '#1A1A1A', margin: '0 0 2px' }}>{result.category.path}</p>
-                        <p style={{ fontSize: 10, color: '#6b7280', margin: '0 0 2px' }}>{result.category.reason}</p>
+                        <p style={{ fontSize: 12, fontWeight: 700, color: '#201010', margin: '0 0 2px' }}>{result.category.path}</p>
+                        <p style={{ fontSize: 10, color: '#756B6B', margin: '0 0 2px' }}>{result.category.reason}</p>
                         <p style={{ fontSize: 10, color: s.color, fontFamily: 'monospace', margin: 0 }}>
                           #{resolved?.confirmedCode ?? result.category.code}
                         </p>
@@ -442,7 +442,7 @@ export default function NaverSEOWorkflow({
                 const s = STEP_META.keywords;
                 const Icon = s.icon;
                 return (
-                  <div style={{ background: s.bg, border: `1.5px solid ${s.border}`, borderRadius: 12, padding: 12 }}>
+                  <div style={{ background: s.bg, border: `1px solid ${s.border}`, borderRadius: 0, padding: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                       <Icon size={12} style={{ color: s.color }} />
                       <span style={{ fontSize: 12, fontWeight: 800, color: s.color }}>황금 키워드</span>
@@ -452,7 +452,7 @@ export default function NaverSEOWorkflow({
                       {result.keywords.map((kw, i) => (
                         <span key={i} style={{
                           padding: '3px 9px', borderRadius: 99,
-                          background: '#fff', border: `1px solid ${s.border}`,
+                          background: '#FFFFFF', border: `1px solid ${s.border}`,
                           fontSize: 11, fontWeight: 600, color: s.color,
                         }}>
                           {kw}
@@ -464,9 +464,9 @@ export default function NaverSEOWorkflow({
                       style={{
                         ...applyBtn(appliedKeywords, s.color),
                         width: '100%', padding: '7px 0',
-                        background: appliedKeywords ? '#dcfce7' : '#fff',
-                        color: appliedKeywords ? '#15803d' : s.color,
-                        border: `1.5px solid ${appliedKeywords ? '#bbf7d0' : s.border}`,
+                        background: appliedKeywords ? '#FFF7FB' : '#FFFFFF',
+                        color: appliedKeywords ? '#201010' : s.color,
+                        border: `1px solid ${appliedKeywords ? '#201010' : s.border}`,
                       }}
                     >
                       {appliedKeywords
@@ -482,20 +482,20 @@ export default function NaverSEOWorkflow({
                 const s = STEP_META.names;
                 const Icon = s.icon;
                 return (
-                  <div style={{ background: s.bg, border: `1.5px solid ${s.border}`, borderRadius: 12, padding: 12 }}>
+                  <div style={{ background: s.bg, border: `1px solid ${s.border}`, borderRadius: 0, padding: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                       <Icon size={12} style={{ color: s.color }} />
                       <span style={{ fontSize: 12, fontWeight: 800, color: s.color }}>상품명 3가지 전략</span>
-                      <span style={{ fontSize: 10, color: '#6b7280', marginLeft: 'auto' }}>하나 선택 후 적용</span>
+                      <span style={{ fontSize: 10, color: '#756B6B', marginLeft: 'auto' }}>하나 선택 후 적용</span>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {result.productNames.map((pn, idx) => {
                         const isSelected = selectedNameIdx === idx;
                         return (
                           <div key={idx} style={{
-                            padding: '9px 10px', borderRadius: 9,
-                            background: '#fff',
-                            border: `1.5px solid ${isSelected ? '#16a34a' : s.border}`,
+                            padding: '9px 10px', borderRadius: 0,
+                            background: '#FFFFFF',
+                            border: `1px solid ${isSelected ? '#201010' : s.border}`,
                             transition: 'border-color 0.15s',
                           }}>
                             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -509,18 +509,18 @@ export default function NaverSEOWorkflow({
                                   </span>
                                   <span style={{
                                     fontSize: 10, fontWeight: 700,
-                                    color: pn.name.length >= 25 && pn.name.length <= 50 ? '#16a34a' : '#d97706',
+                                    color: pn.name.length >= 25 && pn.name.length <= 50 ? '#201010' : '#E62310',
                                   }}>
                                     {pn.name.length}자
                                   </span>
                                 </div>
-                                <p style={{ fontSize: 12, fontWeight: 700, color: '#1A1A1A', margin: '0 0 2px', lineHeight: 1.4 }}>{pn.name}</p>
-                                <p style={{ fontSize: 10, color: '#9CA3AF', margin: 0 }}>{pn.strategy}</p>
+                                <p style={{ fontSize: 12, fontWeight: 700, color: '#201010', margin: '0 0 2px', lineHeight: 1.4 }}>{pn.name}</p>
+                                <p style={{ fontSize: 10, color: '#756B6B', margin: 0 }}>{pn.strategy}</p>
                               </div>
                               <button onClick={() => handleApplyName(idx)} style={{
                                 ...applyBtn(isSelected, s.color),
-                                background: isSelected ? '#16a34a' : '#f3f4f6',
-                                color: isSelected ? '#fff' : '#374151',
+                                background: isSelected ? '#201010' : '#FFF7FB',
+                                color: isSelected ? '#FFFFFF' : '#201010',
                                 flexShrink: 0,
                               }}>
                                 {isSelected ? <><Check size={10} /> 선택됨</> : '적용'}
@@ -539,7 +539,7 @@ export default function NaverSEOWorkflow({
                 const s = STEP_META.tags;
                 const Icon = s.icon;
                 return (
-                  <div style={{ background: s.bg, border: `1.5px solid ${s.border}`, borderRadius: 12, padding: 12 }}>
+                  <div style={{ background: s.bg, border: `1px solid ${s.border}`, borderRadius: 0, padding: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                       <Icon size={12} style={{ color: s.color }} />
                       <span style={{ fontSize: 12, fontWeight: 800, color: s.color }}>태그</span>
@@ -548,8 +548,8 @@ export default function NaverSEOWorkflow({
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
                       {result.tags.map((tag, i) => (
                         <span key={i} style={{
-                          padding: '2px 8px', borderRadius: 6,
-                          background: '#fff', border: `1px solid ${s.border}`,
+                          padding: '2px 8px', borderRadius: 0,
+                          background: '#FFFFFF', border: `1px solid ${s.border}`,
                           fontSize: 11, color: s.color,
                         }}>
                           {tag}
@@ -561,9 +561,9 @@ export default function NaverSEOWorkflow({
                       style={{
                         ...applyBtn(appliedTags, s.color),
                         width: '100%', padding: '7px 0',
-                        background: appliedTags ? '#dcfce7' : '#fff',
-                        color: appliedTags ? '#15803d' : s.color,
-                        border: `1.5px solid ${appliedTags ? '#bbf7d0' : s.border}`,
+                        background: appliedTags ? '#FFF7FB' : '#FFFFFF',
+                        color: appliedTags ? '#201010' : s.color,
+                        border: `1px solid ${appliedTags ? '#201010' : s.border}`,
                       }}
                     >
                       {appliedTags
@@ -580,7 +580,7 @@ export default function NaverSEOWorkflow({
                 const eventHook = result.hooks.find(h => h.slot === 'event_field');
                 const detailHooks = result.hooks.filter(h => h.slot === 'detail');
                 return (
-                  <div style={{ background: s.bg, border: `1.5px solid ${s.border}`, borderRadius: 12, padding: 12 }}>
+                  <div style={{ background: s.bg, border: `1px solid ${s.border}`, borderRadius: 0, padding: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
                       <Zap size={12} style={{ color: s.color }} />
                       <span style={{ fontSize: 12, fontWeight: 800, color: s.color }}>훅문구 (노출 위치별)</span>
@@ -591,19 +591,19 @@ export default function NaverSEOWorkflow({
                       <div style={{ marginBottom: 12 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 5 }}>
                           <Megaphone size={11} style={{ color: s.color }} />
-                          <span style={{ fontSize: 11, fontWeight: 800, color: '#1A1A1A' }}>이벤트필드용</span>
-                          <span style={{ fontSize: 9.5, color: '#6b7280' }}>상품명 하단 혜택문구 · 수치 혜택</span>
+                          <span style={{ fontSize: 11, fontWeight: 800, color: '#201010' }}>이벤트필드용</span>
+                          <span style={{ fontSize: 9.5, color: '#756B6B' }}>상품명 하단 혜택문구 · 수치 혜택</span>
                         </div>
-                        <div style={{ padding: '9px 10px', borderRadius: 9, background: '#fff', border: `1.5px solid ${hookApplied ? '#16a34a' : s.border}` }}>
+                        <div style={{ padding: '9px 10px', borderRadius: 0, background: '#FFFFFF', border: `1px solid ${hookApplied ? '#201010' : s.border}` }}>
                           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <span style={{ fontSize: 9.5, fontWeight: 700, color: '#16a34a', fontVariantNumeric: 'tabular-nums' }}>{eventHook.text.length}자</span>
-                              <p style={{ fontSize: 12, color: '#1A1A1A', margin: '3px 0 0', lineHeight: 1.5 }}>{eventHook.text}</p>
+                              <span style={{ fontSize: 9.5, fontWeight: 700, color: '#201010', fontVariantNumeric: 'tabular-nums' }}>{eventHook.text.length}자</span>
+                              <p style={{ fontSize: 12, color: '#201010', margin: '3px 0 0', lineHeight: 1.5 }}>{eventHook.text}</p>
                             </div>
                             <button onClick={() => handleApplyEventHook(eventHook.text)} style={{
                               ...applyBtn(hookApplied, s.color),
-                              background: hookApplied ? '#16a34a' : '#f3f4f6',
-                              color: hookApplied ? '#fff' : '#374151', flexShrink: 0,
+                              background: hookApplied ? '#201010' : '#FFF7FB',
+                              color: hookApplied ? '#FFFFFF' : '#201010', flexShrink: 0,
                             }}>
                               {hookApplied ? <><Check size={10} /> 적용됨</> : '적용'}
                             </button>
@@ -624,15 +624,15 @@ export default function NaverSEOWorkflow({
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 6, flexWrap: 'wrap' }}>
                             <FileText size={11} style={{ color: s.color }} />
-                            <span style={{ fontSize: 11, fontWeight: 800, color: '#1A1A1A' }}>상세페이지용</span>
-                            <span style={{ fontSize: 9.5, color: '#6b7280' }}>헤드라인 + 서브카피 · 복사해 온실 아틀리에에 사용</span>
+                            <span style={{ fontSize: 11, fontWeight: 800, color: '#201010' }}>상세페이지용</span>
+                            <span style={{ fontSize: 9.5, color: '#756B6B' }}>헤드라인 + 서브카피 · 복사해 온실 아틀리에에 사용</span>
                           </div>
 
                           {/* 추천 톤 근거 */}
                           {result.recommendedToneReason && (
-                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, padding: '6px 8px', borderRadius: 8, background: '#fff7ed', border: '1px solid #fed7aa', marginBottom: 6 }}>
-                              <Star size={11} style={{ color: '#d97706', flexShrink: 0, marginTop: 1 }} />
-                              <span style={{ fontSize: 10.5, color: '#9a3412', lineHeight: 1.4 }}>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, padding: '6px 8px', borderRadius: 0, background: '#FFF3F9', border: '1px solid #E62310', marginBottom: 6 }}>
+                              <Star size={11} style={{ color: '#E62310', flexShrink: 0, marginTop: 1 }} />
+                              <span style={{ fontSize: 10.5, color: '#E62310', lineHeight: 1.4 }}>
                                 <b>{result.recommendedTone ? HOOK_TONE_LABEL[result.recommendedTone] : ''}</b> 추천 — {result.recommendedToneReason}
                               </span>
                             </div>
@@ -650,39 +650,39 @@ export default function NaverSEOWorkflow({
                                     display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 99,
                                     fontSize: 11, fontWeight: 700, cursor: 'pointer',
                                     border: `1px solid ${on ? s.color : s.border}`,
-                                    background: on ? s.color : '#fff', color: on ? '#fff' : '#6b7280',
+                                    background: on ? s.color : '#FFFFFF', color: on ? '#FFFFFF' : '#756B6B',
                                   }}>
                                   {HOOK_TONE_LABEL[tone]}
-                                  {rec && <Star size={9} style={{ color: on ? '#fff' : '#d97706' }} />}
+                                  {rec && <Star size={9} style={{ color: on ? '#FFFFFF' : '#E62310' }} />}
                                 </button>
                               );
                             })}
                           </div>
 
                           {/* 활성 카피 카드 + SEO 신호등 */}
-                          <div style={{ padding: '9px 10px', borderRadius: 9, background: '#fff', border: `1.5px solid ${s.border}` }}>
+                          <div style={{ padding: '9px 10px', borderRadius: 0, background: '#FFFFFF', border: `1px solid ${s.border}` }}>
                             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4, flexWrap: 'wrap' }}>
                                   {hl && (
-                                    <span style={{ fontSize: 9.5, fontWeight: 700, color: hl.length <= 15 ? '#16a34a' : '#d97706', fontVariantNumeric: 'tabular-nums' }}>제목 {hl.length}/15</span>
+                                    <span style={{ fontSize: 9.5, fontWeight: 700, color: hl.length <= 15 ? '#201010' : '#E62310', fontVariantNumeric: 'tabular-nums' }}>제목 {hl.length}/15</span>
                                   )}
                                   {sub && (
-                                    <span style={{ fontSize: 9.5, fontWeight: 700, color: sub.length >= 40 && sub.length <= 60 ? '#16a34a' : '#d97706', fontVariantNumeric: 'tabular-nums' }}>본문 {sub.length}자</span>
+                                    <span style={{ fontSize: 9.5, fontWeight: 700, color: sub.length >= 40 && sub.length <= 60 ? '#201010' : '#E62310', fontVariantNumeric: 'tabular-nums' }}>본문 {sub.length}자</span>
                                   )}
                                   {/* SEO 신호등: 타깃 키워드 포함 여부 */}
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 9.5, fontWeight: 800, color: sigOk ? '#16a34a' : '#dc2626' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 9.5, fontWeight: 800, color: sigOk ? '#201010' : '#E62310' }}>
                                     {sigOk ? <CheckCircle2 size={11} /> : <XCircle size={11} />}
                                     {sigOk ? 'SEO 키워드 포함' : 'SEO 키워드 없음'}
                                   </span>
                                 </div>
-                                {hl && <p style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1A1A', margin: 0, lineHeight: 1.45 }}>{hl}</p>}
-                                {sub && <p style={{ fontSize: 11.5, color: '#555', margin: '2px 0 0', lineHeight: 1.5 }}>{sub}</p>}
+                                {hl && <p style={{ fontSize: 12.5, fontWeight: 700, color: '#201010', margin: 0, lineHeight: 1.45 }}>{hl}</p>}
+                                {sub && <p style={{ fontSize: 11.5, color: '#756B6B', margin: '2px 0 0', lineHeight: 1.5 }}>{sub}</p>}
                               </div>
                               <button onClick={() => handleCopyDetail(active.text, `detail-${active.tone}`)} style={{
                                 ...applyBtn(copied, s.color),
-                                background: copied ? '#16a34a' : '#f3f4f6',
-                                color: copied ? '#fff' : '#374151', flexShrink: 0,
+                                background: copied ? '#201010' : '#FFF7FB',
+                                color: copied ? '#FFFFFF' : '#201010', flexShrink: 0,
                               }}>
                                 {copied ? <><Check size={10} /> 복사됨</> : <><Copy size={10} /> 복사</>}
                               </button>
@@ -699,14 +699,14 @@ export default function NaverSEOWorkflow({
               {result.qualityScore > 0 && (
                 <div style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '8px 12px', borderRadius: 10,
-                  background: '#FFF8FB', border: '1px solid #F8DCE5',
+                  padding: '8px 12px', borderRadius: 0,
+                  background: '#FFFFFF', border: '1px solid #201010',
                 }}>
-                  <span style={{ fontSize: 11, color: '#B0A0A8' }}>꼬띠 분석 품질 점수</span>
+                  <span style={{ fontSize: 11, color: '#756B6B' }}>꼬띠 분석 품질 점수</span>
                   <span style={{
                     fontSize: 12, fontWeight: 800, padding: '2px 10px', borderRadius: 99,
-                    background: result.qualityScore >= 85 ? '#dcfce7' : result.qualityScore >= 75 ? '#dbeafe' : '#fef9c3',
-                    color:      result.qualityScore >= 85 ? '#15803d' : result.qualityScore >= 75 ? '#1d4ed8' : '#a16207',
+                    background: result.qualityScore >= 85 ? '#FFF7FB' : result.qualityScore >= 75 ? '#FFF7FB' : '#FFF3F9',
+                    color:      result.qualityScore >= 85 ? '#201010' : result.qualityScore >= 75 ? '#201010' : '#E62310',
                   }}>
                     {result.qualityScore}점
                   </span>
@@ -716,23 +716,23 @@ export default function NaverSEOWorkflow({
               {/* Kkotti celebrate banner */}
               <div style={{
                 display: 'flex', alignItems: 'center', gap: 10,
-                padding: '10px 14px', borderRadius: 12,
-                background: 'linear-gradient(135deg, #ffe4ed, #ffd0e0)',
-                border: '1.5px solid #FFB3CE',
+                padding: '10px 14px', borderRadius: 0,
+                background: 'linear-gradient(135deg, #FFF3F9, #FFF3F9)',
+                border: '1px solid #201010',
               }}>
                 <div style={{
                   width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-                  background: '#fff', border: '1.5px solid #FFB3CE',
+                  background: '#FFFFFF', border: '1px solid #201010',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 13, fontWeight: 800, color: '#F63B28',
+                  fontSize: 13, fontWeight: 800, color: '#E62310',
                 }}>
                   ✿ㅅ✿
                 </div>
                 <div style={{ flex: 1 }}>
-                  <p style={{ fontSize: 11, fontWeight: 800, color: '#F63B28', margin: '0 0 2px' }}>
+                  <p style={{ fontSize: 11, fontWeight: 800, color: '#E62310', margin: '0 0 2px' }}>
                     SEO 황금열매 수확 완료!
                   </p>
-                  <p style={{ fontSize: 11, color: '#7f1d1d', margin: 0 }}>
+                  <p style={{ fontSize: 11, color: '#E62310', margin: 0 }}>
                     각 항목 적용 후 전체 1클릭 버튼으로 한번에 반영하세요.
                   </p>
                 </div>
@@ -743,8 +743,8 @@ export default function NaverSEOWorkflow({
                 onClick={handleApplyAll}
                 style={{
                   width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  gap: 8, padding: '11px 0', borderRadius: 12, fontSize: 12, fontWeight: 800,
-                  background: '#F63B28', color: '#fff', border: 'none', cursor: 'pointer',
+                  gap: 8, padding: '11px 0', borderRadius: 0, fontSize: 12, fontWeight: 800,
+                  background: '#E62310', color: '#FFFFFF', border: 'none', cursor: 'pointer',
                   transition: 'all 0.15s',
                 }}
               >
