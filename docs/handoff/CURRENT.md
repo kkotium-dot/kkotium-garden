@@ -2,6 +2,14 @@
 
 > 이전 판(12-09)은 이 아래 "이전 인계"에 그대로 보존. 열린 질문은 `docs/plan/OPEN_QUESTIONS.md`가 원천.
 
+## 12-29 00시 Desktop 상태 (main 008b692)
+- 병합·운영 반영: #76(198a320, 감사 문서) · #77(ac18111, 카테고리 목록 5,010) · #79·#80·#72·#78(9deaceb·730c0a4·c9a786a·0bceaca) · #81 CRON-FIX(f3a1094) · #83 CAT-B(b0bec12) · #84 CAT-C(73ab3d5) · #85 CAT-E(6523c5a) · #86 CAT-A(008b692). 배포 기록은 f3a1094·008b692 두 건(나머지는 같은 시각에 합쳐짐). tsc 0(병합된 main).
+- #83은 승인 뒤 head가 6de4746 -> c99a130으로 바뀜: 실행 코드 동일, scripts/eval-category-matcher.ts만 main의 #78 버전 위에 지표(confidentWrong) 한 줄 추가. 원칙 #449대로 알리고 병합.
+- DB: naver_categories 5,010행 반영 완료(Code가 12-29 적용, 백업은 Mac Application Support side-session-notes 임시 위치 — 보관하려면 옮길 것). 상품 417 중 코드 없는 7건은 모두 빈 값. CAT-D 반영 GO를 대표님이 어느 창에서 주셨는지 Desktop은 이 대화에서 확인 못 함(대표님께 확인 요청 중).
+- 대표님 외부 작업: DB 비밀번호 재설정·Vercel DATABASE_URL·DIRECT_URL 교체·재배포를 12-29 00:42 KST에 완료했다고 보고. Desktop은 Vercel MCP 403으로 배포·런타임 오류를 직접 못 봄 -> 듀엣 점검과 대표님 화면 확인으로 대체. 옛 Perplexity·구글 키 3개는 듀엣 확인상 계정에 없음.
+- 열린 PR: #87 D2-PLAN 3단계 꽃단장 작업실 구현(3dc337f, 미리보기 확인 대기) · #82 같은 설계 문서(abbaca3). BATCH-ID(채널상품번호를 naverProductId에 저장하던 결함, route.ts:170·178)는 Code B 로컬 브랜치 fix/batch-register-origin-no(87b0e2e)에 수정 완료, PR 대기.
+- 대기 결정: void-matcher-mappings --apply(206건 표시, DB 쓰기) · 저장소 비공개 전환(키 폐기·비밀번호 재설정 확인 후) · SYNC-AUTH(권장 410) · 설계 4번(후보가 낮으면 자동선택 안 함).
+
 ## 12-25 Code B: PUT-GATE
 - 원가 미확인 상품의 네이버 쓰기 차단(f73a629), PR 병합 대기. 상세 `CODE_RESULT_2026-12-25_PUT_GATE.md`. 결정 BATCH-REG-COST는 아래.
 
