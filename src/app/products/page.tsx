@@ -1761,7 +1761,7 @@ function NaverRegisterModal({
   reviewApproved: Record<string, boolean>;
 }) {
   const [phase, setPhase] = useState<'validate' | 'registering' | 'done'>('validate');
-  const [results, setResults] = useState<Array<{ id: string; name: string; ok: boolean; error?: string; naverProductId?: string }>>([]);
+  const [results, setResults] = useState<Array<{ id: string; name: string; ok: boolean; error?: string; naverProductId?: string; categoryWarning?: string }>>([]);
   const [progress, setProgress] = useState(0);
 
   // Filter: only DRAFT or ACTIVE-without-naverProductId products
@@ -1823,6 +1823,7 @@ function NaverRegisterModal({
           // 사유로 무변경) → 표시 직전에만 한글화(gate-message-i18n 공유 #62).
           error: data.error ?? (translateGateMessages(data.validation?.errors ?? [], ', ') || undefined),
           naverProductId: data.naverProductId,
+          categoryWarning: data.categoryWarning ?? undefined,
         });
       } catch (e: any) {
         allResults.push({ id: p.id, name: p.name, ok: false, error: e.message });
@@ -1995,6 +1996,7 @@ function NaverRegisterModal({
                   {r.ok ? <Check size={12} className="text-green-600" /> : <X size={12} className="text-red-500" />}
                   <span className="text-xs flex-1 truncate" style={{ color: r.ok ? '#15803d' : '#b91c1c' }}>{r.name}</span>
                   {r.ok && <span className="text-xs text-gray-400">{r.naverProductId}</span>}
+                  {r.categoryWarning && <span className="text-xs text-amber-600">{r.categoryWarning}</span>}
                   {!r.ok && <span className="text-xs text-red-400 truncate max-w-[200px]">{r.error}</span>}
                 </div>
               ))}
