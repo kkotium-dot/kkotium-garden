@@ -156,10 +156,11 @@ check('"넥타이"는 확신 유지 (homonymUnconfirmed 미발생 — 결함B �
   const matches = matchDeterministicCategories('넥타이', 3);
   assert.equal(isDeterministicLowConfidence(matches), false, `넥타이가 저신뢰로 회귀함(top=${JSON.stringify(matches[0])})`);
 });
-check('"우산"은 raw top이 여전히 스포츠/레저>골프(골프우산이라는 실재 리프와의 정당한 충돌)', () => {
-  const [top] = matchDeterministicCategories('우산', 3);
-  assert.equal(top.d1, '스포츠/레저');
-  assert.equal(top.d2, '골프');
+// CAT-B (2026-12-28): golf leaves need a golf word, so a bare "우산" is no
+// longer the golf umbrella; "골프우산" still is.
+check('"우산" -> 패션잡화, "골프우산" -> 골프', () => {
+  assert.equal(matchDeterministicCategories('우산', 3)[0].d1, '패션잡화');
+  assert.equal(matchDeterministicCategories('골프우산', 3)[0].d2, '골프');
 });
 
 // ---------------------------------------------------------------------------
@@ -192,7 +193,11 @@ check('"차량방향제" -> 생활/건강>자동차용품>공기청정용품>차
 // 15.00점까지 낮아져 저신뢰 판정(AI 교차확인/개입큐)으로 흘러야 한다.
 // ---------------------------------------------------------------------------
 console.log('\n[UCE-11 결함C 수정] "얼음트레이"류 부분매칭 오낚임 -> 저신뢰 판정');
-for (const name of ['얼음트레이', '서빙트레이', '다용도트레이', '주방트레이', '화장품트레이', '정리트레이']) {
+// CAT-B (2026-12-28): 얼음트레이 now reaches its own leaf.
+check('"얼음트레이" -> 주방용품>아이스트레이', () => {
+  assert.equal(matchDeterministicCategories('얼음트레이', 3)[0].d4, '아이스트레이');
+});
+for (const name of ['서빙트레이', '다용도트레이', '주방트레이', '화장품트레이', '정리트레이']) {
   check(`"${name}" -> 전기밥솥 단독후보 아님(저신뢰로 흘러 AI/개입큐 확인)`, () => {
     const matches = matchDeterministicCategories(name, 3);
     assert.ok(
@@ -224,13 +229,10 @@ for (const name of ['실리콘트레이', '미니트레이', '큐브트레이'])
     );
   });
 }
-check('"차량용 신발장" -> 신발(스포츠/레저) 후보 여전히 근접 경쟁(결함D 수정이 modifier-분리 케이스는 건드리지 않음)', () => {
-  const matches = matchDeterministicCategories('차량용 신발장', 4);
-  const top = matches[0];
-  const second = matches[1];
-  assert.ok(top && second, '경쟁 후보가 사라짐 — 결함D 수정이 modifier-분리 케이스까지 건드렸을 가능성');
-  assert.notEqual(top.d1, second.d1, '경쟁 후보가 같은 d1으로 흡수됨');
-  assert.ok(top.score - second.score <= 20, `경쟁 후보 점수차가 너무 벌어짐(회귀) — top=${top.score} second=${second.score}`);
+// CAT-B (2026-12-28): bicycle shoes are no longer a rival, so the doubt is
+// stated directly.
+check('"차량용 신발장" -> 확신하지 않음', () => {
+  assert.ok(isDeterministicLowConfidence(matchDeterministicCategories('차량용 신발장', 4)));
 });
 
 // ---------------------------------------------------------------------------
@@ -283,13 +285,11 @@ for (const [name, d1, d2] of [
 // 리프(d4)이고, 상품명 어디에도 top 자신의 d2가 문맥으로 없으면 저신뢰.
 // ---------------------------------------------------------------------------
 console.log('\n[UCE-11 결함B 수정] "우산"류 동음이의 리프 충돌 -> 저신뢰 판정 (넥타이 회귀가드 포함)');
+// CAT-B (2026-12-28): the golf leaf needs a golf word now, so these are no
+// longer a clash between two areas.
 for (const name of ['우산', '장우산', '3단우산']) {
-  check(`"${name}" -> 저신뢰(AI/개입큐로 흘러야 함, 확신 오답 중단)`, () => {
-    const matches = matchDeterministicCategories(name, 3);
-    assert.ok(
-      isDeterministicLowConfidence(matches),
-      `"${name}": 여전히 confident 판정 (top=${JSON.stringify(matches[0])})`,
-    );
+  check(`"${name}" -> 패션잡화`, () => {
+    assert.equal(matchDeterministicCategories(name, 3)[0].d1, '패션잡화');
   });
 }
 for (const name of ['자동우산', '골프우산']) {
@@ -333,6 +333,20 @@ check('"우아한 헤어핀 액세서리" -> 패션잡화 (no child word)', () =
 check('"유아용 헤어핀" -> 출산/육아 (child word present)', () => {
   const [top] = matchDeterministicCategories('유아용 헤어핀', 3);
   assert.equal(top.d1, '출산/육아');
+});
+
+
+// CAT-B: the padded-outer regression and the domain rules.
+console.log('\n[CAT-B] 타 도메인 차단');
+check('여성 패딩 아우터는 반려동물이 아니다', () => {
+  const [top] = matchDeterministicCategories('가벼운 후드 경량 숏패딩 겨울 여성 아우터', 3);
+  assert.equal(`${top.d1}>${top.d2}`, '패션의류>여성의류');
+});
+check('반려동물 단어가 있으면 반려동물 후보가 남는다', () => {
+  assert.equal(matchDeterministicCategories('강아지 패딩 아우터', 3)[0].d2, '반려동물');
+});
+check('띄어쓰기 너머로 이어 붙인 말은 매치하지 않는다 (방수 수납 ≠ 수수)', () => {
+  assert.ok(matchDeterministicCategories('방수 수납 바구니', 10).every((m) => m.matchedTerm !== '수수'));
 });
 
 console.log(`\n${passed}/${passed} passed ✅\n`);
