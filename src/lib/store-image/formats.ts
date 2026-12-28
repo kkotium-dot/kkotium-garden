@@ -6,7 +6,9 @@
 export type ProductFormatKey = 'wide' | 'carousel' | 'listItem';
 /** Single images that are not one-per-product. */
 export type NoticeFormatKey = 'listHead' | 'shipping' | 'coupon';
-export type StoreImageFormatKey = ProductFormatKey | NoticeFormatKey;
+/** One image listing the newest products as three waiting tickets. */
+export type QueueFormatKey = 'queue';
+export type StoreImageFormatKey = ProductFormatKey | NoticeFormatKey | QueueFormatKey;
 
 export interface StoreImageFormat {
   key: StoreImageFormatKey;
@@ -16,6 +18,7 @@ export interface StoreImageFormat {
 
 export const STORE_IMAGE_FORMATS: Record<StoreImageFormatKey, StoreImageFormat> = {
   wide: { key: 'wide', width: 800, height: 600 },
+  queue: { key: 'queue', width: 800, height: 800 },
   carousel: { key: 'carousel', width: 800, height: 400 },
   listItem: { key: 'listItem', width: 800, height: 800 },
   listHead: { key: 'listHead', width: 800, height: 400 },
@@ -23,7 +26,7 @@ export const STORE_IMAGE_FORMATS: Record<StoreImageFormatKey, StoreImageFormat> 
   coupon: { key: 'coupon', width: 800, height: 600 },
 };
 
-export const STORE_IMAGE_FORMAT_ORDER: StoreImageFormatKey[] = ['wide', 'carousel', 'listHead', 'listItem', 'shipping', 'coupon'];
+export const STORE_IMAGE_FORMAT_ORDER: StoreImageFormatKey[] = ['wide', 'queue', 'carousel', 'listHead', 'listItem', 'shipping', 'coupon'];
 
 export function isNoticeFormat(k: StoreImageFormatKey): k is NoticeFormatKey {
   return k === 'listHead' || k === 'shipping' || k === 'coupon';
@@ -47,6 +50,39 @@ export function isNoticeReady(k: NoticeFormatKey, v: NoticeInput): boolean {
     return Number.isInteger(n) && n >= 1 && n <= 99 && !!v.period.trim();
   }
   return true;
+}
+
+export const QUEUE_SIZE = 3;
+
+/** Text shown where a real value does not exist, so no ticket is left blank. */
+export interface QueuePlaceholders {
+  name: string;
+  nextName: string;
+  price: string;
+}
+
+export interface QueueRow {
+  number: string;
+  name: string;
+  price: string;
+  nameMissing: boolean;
+  priceMissing: boolean;
+}
+
+/** Always QUEUE_SIZE tickets, numbered 01.., from the first products of the list. */
+export function queueRows(items: StoreImageProduct[], text: QueuePlaceholders): QueueRow[] {
+  return Array.from({ length: QUEUE_SIZE }, (_, i) => {
+    const p: StoreImageProduct | undefined = items[i];
+    const name = p?.name.trim() ?? '';
+    const hasPrice = !!p && Number.isFinite(p.salePrice) && p.salePrice > 0;
+    return {
+      number: String(i + 1).padStart(2, '0'),
+      name: name || (p ? text.name : text.nextName),
+      price: hasPrice ? formatWon(p.salePrice) : text.price,
+      nameMissing: !name,
+      priceMissing: !hasPrice,
+    };
+  });
 }
 
 /** Carousel cards are numbered within groups of this size (STORE-IMG-1 = A). */

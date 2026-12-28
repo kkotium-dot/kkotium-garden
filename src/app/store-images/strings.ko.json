@@ -14,12 +14,19 @@
   "remove": "빼기",
   "format": {
     "wide": "와이드 이미지형 800x600",
+    "queue": "대기번호표 800x800",
     "carousel": "캐러셀 카드 800x400",
     "listItem": "와이드 리스트 2~5번째 800x800",
     "listHead": "와이드 리스트 첫 칸 800x400",
     "shipping": "배송 안내 800x600",
     "coupon": "쿠폰 800x600"
   },
+  "queue": {
+    "name": "이름 준비 중",
+    "nextName": "다음 신상품 준비 중",
+    "price": "가격 준비 중"
+  },
+  "queueHint": "고른 상품 목록의 앞 3개로 만들어요.",
   "orderItem": "주문 상품",
   "orderItemHint": "예: 리본 머플러",
   "shippedOn": "출발일",
