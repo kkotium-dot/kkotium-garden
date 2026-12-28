@@ -188,7 +188,10 @@ async function fetchNoKeepAlive(
   // Force Connection: close — proxy/origin이 응답 후 즉시 FIN하도록.
   const headers = new Headers(init.headers ?? {});
   if (!headers.has('Connection')) headers.set('Connection', 'close');
-  const safeInit: RequestInit = { ...init, headers, keepalive: false };
+  // no-store: Next.js 14.2 otherwise keeps these requests (POST too) in its data
+  // cache when called from a GET route handler, and the daily cron reads an old
+  // store list forever (CRON-FIX 2026-12-28).
+  const safeInit: RequestInit = { ...init, headers, keepalive: false, cache: 'no-store' };
 
   let lastErr: unknown;
   for (let attempt = 1; attempt <= FETCH_MAX_ATTEMPTS; attempt++) {
