@@ -8,6 +8,7 @@
 // "식품(카테고리 미확정)"으로 저장됨). 이제 route.ts와 sourcing-recommender.ts
 // 둘 다 이 모듈 하나만 거친다.
 
+import { sameTriple } from './category-mapping-trust';
 import { NAVER_CATEGORIES_FULL, NAVER_DEPTH1_LIST } from './naver-categories-full';
 import { callGroq } from '../ai/groq';
 import { callGemini, hasGeminiKey } from '../ai/gemini';
@@ -169,6 +170,8 @@ export interface CrossCheckResult {
    *  agreement, not just "both non-empty") — the caller may treat this as
    *  confirmed even though the deterministic matcher itself was weak. */
   agreement: boolean;
+  /** CAT-C: set only when both engines' top pick is the same d1, d2 and d3. */
+  agreedTop: { d1: string; d2: string; d3: string } | null;
   /** Which engines actually returned a non-empty, valid result. */
   engineResults: { groq: 'ok' | 'empty' | 'error'; gemini: 'ok' | 'empty' | 'error' | 'not_configured' };
 }
@@ -243,9 +246,12 @@ export async function suggestWithCrossCheck(productName: string): Promise<CrossC
     `[category-ai-suggest][crosscheck] "${productName}" groq=${groqStatus}(${groqSuggestions[0]?.d1 ?? '-'},valid=${groqTopValid}) gemini=${geminiStatus}(${geminiSuggestions[0]?.d1 ?? '-'},valid=${geminiTopValid}) agreement=${agreement}`,
   );
 
+  const agreedTop = agreement && sameTriple(groqSuggestions[0], geminiSuggestions[0]) ? groqSuggestions[0] : null;
+
   return {
     suggestions,
     agreement,
+    agreedTop,
     engineResults: { groq: groqStatus, gemini: geminiStatus },
   };
 }

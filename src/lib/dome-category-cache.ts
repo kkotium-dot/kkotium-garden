@@ -30,6 +30,7 @@
 import { createHash } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { getAdapter } from '@/lib/sources';
+import { isTrustedMappingSource } from '@/lib/naver/category-mapping-trust';
 
 // ----------------------------------------------------------------------------
 // Types
@@ -137,7 +138,8 @@ export async function getCachedMapping(
   const row = await prisma.categoryMapping.findUnique({
     where: { lookupKind_lookupKey: { lookupKind: kind, lookupKey: normalizedKey } },
   });
-  if (!row) return null;
+  // CAT-C: matcher-only rows are read as absent.
+  if (!row || !isTrustedMappingSource(row.source)) return null;
 
   // Update hit stats best-effort (do not block on failure)
   prisma.categoryMapping.update({
