@@ -67,8 +67,8 @@ export default function DetailPreviewFrame({ html, width, label, onScale }: Deta
           height: height * scale,
           margin: '0 auto',
           overflow: 'hidden',
-          border: '1px solid var(--color-border)',
-          borderRadius: 8,
+          border: '1px solid var(--gd-ink)',
+          borderRadius: 0,
           background: '#fff',
         }}
       >

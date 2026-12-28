@@ -22,7 +22,7 @@ import { Children, Suspense, useCallback, useEffect, useMemo, useState, type Rea
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { onProductMutated } from '@/lib/events/product-mutated';
-import { Palette, Loader2, Image as ImageIcon, Check, Monitor, Smartphone, Warehouse, FlaskConical, NotebookText, ArrowLeft, Layers } from 'lucide-react';
+import { Loader2, Image as ImageIcon, Check, Monitor, Smartphone, Warehouse, FlaskConical, NotebookText, ArrowLeft, Layers } from 'lucide-react';
 import strings from '@/lib/i18n/studio-strings.ko.json';
 import {
   DiagnosisCard,
@@ -50,6 +50,7 @@ import SeedInfoPanel from '@/components/studio/detail/SeedInfoPanel';
 import { useDetailCanvas } from '@/components/studio/detail/useDetailCanvas';
 import detailStrings from '@/components/studio/detail/DetailCanvas.strings.ko.json';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
+import StudioWindow from '@/components/studio/atelier/StudioWindow';
 import {
   CategoryDnaCard,
   SlotFunnelBoard,
@@ -186,6 +187,30 @@ function StudioInner() {
 
   // ── Toolbox (left rail) ─────────────────────────────────────────────────
   const a = strings.atelier;
+  // Product picker, same row as the step bar. Studio is entered with a product
+  // preselected (#131), but the seller can still switch without leaving.
+  const productPicker: ReactNode = (
+    <label className="gd-studio-pick">
+      <span>{a.toolbox.productPicker}</span>
+      {productsLoading ? (
+        <span style={{ color: 'var(--gd-ink-62)' }}>{strings.productList.loading}</span>
+      ) : products.length === 0 ? (
+        <span style={{ color: 'var(--gd-ink-62)', lineHeight: 1.5 }}>{a.toolbox.noProduct}</span>
+      ) : (
+        <select value={selectedId ?? ''} onChange={(e) => selectProduct(e.target.value || null)}>
+          {products.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      )}
+      {productsError && (
+        <span style={{ color: 'var(--gd-red)' }}>
+          {strings.productList.error}: {productsError}
+        </span>
+      )}
+    </label>
+  );
+
   const toolboxSlot: ReactNode = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <header>
@@ -196,39 +221,6 @@ function StudioInner() {
           {a.toolbox.subtitle}
         </p>
       </header>
-
-      {/* Compact product picker — Studio is entered with a product preselected
-          (#131), but the seller can still switch products without leaving. */}
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gp-ink-700)' }}>
-          {a.toolbox.productPicker}
-        </span>
-        {productsLoading ? (
-          <span style={{ fontSize: 11, color: 'var(--gp-ink-500)' }}>{strings.productList.loading}</span>
-        ) : products.length === 0 ? (
-          <span style={{ fontSize: 11, color: 'var(--gp-ink-500)', lineHeight: 1.5 }}>{a.toolbox.noProduct}</span>
-        ) : (
-          <select
-            value={selectedId ?? ''}
-            onChange={(e) => selectProduct(e.target.value || null)}
-            style={{
-              padding: '8px 10px', fontSize: 12, fontWeight: 600,
-              color: 'var(--gp-ink-900)', background: '#fff',
-              border: '1px solid var(--color-border)', borderRadius: 10,
-              outline: 'none', cursor: 'pointer',
-            }}
-          >
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        )}
-        {productsError && (
-          <span style={{ fontSize: 11, color: '#b91c1c' }}>
-            {strings.productList.error}: {productsError}
-          </span>
-        )}
-      </label>
 
       {/* The 도구함 itself — live-verified AssetBrowser (정원 창고 / 템플릿 / 폰트,
           stage groups + 미적용 badges intact). UX-v2.1: defaults to the active
@@ -486,7 +478,7 @@ function StudioInner() {
     { key: 'warehouse', label: s.warehouse, icon: <Warehouse size={18} />, content: <ErrorBoundary label={s.warehouse}>{toolboxSlot}</ErrorBoundary> },
     { key: 'cultivation', label: s.cultivation, icon: <FlaskConical size={18} />, content: <ErrorBoundary label={s.cultivation}>{cultivationSlot}</ErrorBoundary> },
     { key: 'journal', label: s.journal, icon: <NotebookText size={18} />, content: <ErrorBoundary label={s.journal}>{journalSlot}</ErrorBoundary> },
-  ].filter((t) => SHOW_LEGACY_STUDIO || t.key === 'warehouse');
+  ].filter(() => SHOW_LEGACY_STUDIO);
 
   // #61 STUDIO_CLEANUP_2026-09-23 (대표님 지시 — "확장 여지가 전혀 없는
   // 잔재는 제거") — assemblySlotStub(S2-B.1, 2026-06 기록) 삭제. 이 3칸
@@ -506,8 +498,8 @@ function StudioInner() {
       <section
         style={{
           display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px',
-          background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-card)', wordBreak: 'keep-all', flexShrink: 0,
+          background: 'var(--gd-paper)', border: '1px solid var(--gd-ink)',
+          borderRadius: '0', wordBreak: 'keep-all', flexShrink: 0,
         }}
       >
         {selectedProduct.mainImage ? (
@@ -517,25 +509,25 @@ function StudioInner() {
             alt=""
             width={56}
             height={56}
-            style={{ width: 56, height: 56, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
+            style={{ width: 56, height: 56, objectFit: 'cover', flexShrink: 0 }}
           />
         ) : (
           <div style={{
             width: 56, height: 56, borderRadius: 10,
-            background: 'var(--gp-pink-50)', display: 'flex',
+            background: 'var(--gd-win-stripe)', display: 'flex',
             alignItems: 'center', justifyContent: 'center', flexShrink: 0,
           }}>
-            <ImageIcon size={22} style={{ color: 'var(--gp-pink-300)' }} />
+            <ImageIcon size={22} style={{ color: 'var(--gd-pink-mid)' }} />
           </div>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 style={{
-            fontSize: 15, fontWeight: 800, color: 'var(--gp-ink-900)',
+            fontSize: 15, fontWeight: 800, color: 'var(--gd-ink)',
             margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           }}>
             {selectedProduct.name}
           </h2>
-          <p style={{ fontSize: 11, color: 'var(--gp-ink-500)', margin: '3px 0 0' }}>
+          <p style={{ fontSize: 11, color: 'var(--gd-ink-62)', margin: '3px 0 0' }}>
             {strings.header.category}: {selectedProduct.category ?? strings.header.noCategory} ·
             {' '}{strings.header.brand}: {selectedProduct.brand ?? '-'} ·
             {' '}{strings.header.price}: {fmtPrice(selectedProduct.supplierPrice)}
@@ -543,7 +535,7 @@ function StudioInner() {
           {actions.draftSavedAt && (
             <span style={{
               display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4,
-              fontSize: 10, fontWeight: 600, color: '#15803D',
+              fontSize: 10, fontWeight: 600, color: 'var(--gd-ink)',
             }}>
               <Check size={11} />
               {strings.header.draftSaved.replace(
@@ -671,54 +663,31 @@ function StudioInner() {
   const towerSlot: ReactNode = SHOW_LEGACY_STUDIO ? legacyTowerSlot : step === 'detail' ? (
     <SeedInfoPanel state={detailCanvas} />
   ) : (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <h2 style={{ margin: 0, fontSize: 13, fontWeight: 900, color: 'var(--gp-ink-900)' }}>
-        {step === 'thumbnail' ? a.rebuild.towerThumbTitle : a.rebuild.towerTitle}
-      </h2>
+    <StudioWindow title={step === 'thumbnail' ? a.rebuild.towerThumbTitle : a.rebuild.towerTitle}>
       {step === 'thumbnail' ? (
-        <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {a.rebuild.thumbRules.map((rule) => (
-            <li key={rule} style={{ fontSize: 12, color: 'var(--gp-ink-700)', lineHeight: 1.5 }}>{rule}</li>
+            <li key={rule} className="gd-win__row" style={{ padding: '11px 16px', fontSize: 12.5, lineHeight: 1.5 }}>{rule}</li>
           ))}
         </ul>
       ) : (
-        <p style={{ margin: 0, fontSize: 12, color: 'var(--gp-ink-500)', lineHeight: 1.6 }}>{step === 'publish' ? a.handoff.towerBody : a.rebuild.towerBody}</p>
+        <p style={{ margin: 0, padding: 16, fontSize: 12.5, color: 'var(--gd-ink-62)', lineHeight: 1.6 }}>{step === 'publish' ? a.handoff.towerBody : a.rebuild.towerBody}</p>
       )}
-    </section>
+    </StudioWindow>
   );
 
-  // Page header — rendered INSIDE the atelier shell (fixed-viewport budget) so
-  // the three columns precisely fill the remaining height and scroll
-  // independently, instead of overflowing the fold (#1, Stage 1).
+  // Page header: the title band above already names the page, so this is the
+  // one-line description plus the way back to seed planting.
   const headerSlot: ReactNode = (
-    <header style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      <div className="gd-dup-title" style={{
-        width: 44, height: 44, borderRadius: 12,
-        background: 'var(--gp-pink-50)', display: 'flex',
-        alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      }}>
-        <Palette size={22} style={{ color: 'var(--gp-red-500)' }} strokeWidth={2.4} />
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <h1 className="gp-h1 gd-dup-title" style={{ margin: 0 }}>
-          {strings.page.title}
-        </h1>
-        <p className="gp-caption" style={{ margin: '3px 0 0' }}>
-          {strings.page.subtitle}
-        </p>
-      </div>
+    <header className="gd-studio__head">
+      <p style={{ margin: 0, fontSize: 13, color: 'var(--gd-ink-62)' }}>{strings.page.subtitle}</p>
       {/* B14(OPERATOR_FEEDBACK_TRIAGE) — 씨앗심기(products/new)에서 "저장 후
-          꽃단장 작업실" CTA로 넘어온 동선의 반대 방향(복귀)이 없었다. 씨앗심기
-          쪽 기본정보를 마저 고쳐야 할 때 다시 찾아가는 길을 헤매지 않도록. */}
+          꽃단장 작업실" CTA로 넘어온 동선의 반대 방향(복귀). */}
       {selectedProduct && (
         <Link
           href={`/products/new?edit=${encodeURIComponent(selectedProduct.id)}`}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
-            padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 700,
-            color: 'var(--gp-red-500)', background: 'var(--gp-pink-50, #FFF5F8)',
-            border: '1px solid var(--gp-red-500)', textDecoration: 'none',
-          }}
+          className="gd-btn"
+          style={{ gap: 6, textDecoration: 'none' }}
         >
           <ArrowLeft size={14} /> 씨앗심기로 복귀
         </Link>
@@ -759,6 +728,7 @@ function StudioInner() {
     <AtelierShell
       header={headerSlot}
       stepper={<StudioStepper active={step} onChange={setStep} />}
+      picker={productPicker}
       sidebarTabs={sidebarTabs}
       workspace={workspaceSlot}
       tower={towerSlot}
@@ -773,8 +743,8 @@ export default function StudioPage() {
   return (
     <Suspense fallback={
       <div style={{ padding: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <Loader2 size={20} className="animate-spin" style={{ color: '#F63B28' }} />
-        <span style={{ fontSize: 14, color: '#666' }}>{strings.productList.loading}</span>
+        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--gd-red)' }} />
+        <span style={{ fontSize: 14, color: 'var(--gd-ink-62)' }}>{strings.productList.loading}</span>
       </div>
     }>
       <StudioInner />
