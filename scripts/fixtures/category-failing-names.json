@@ -1,0 +1,16 @@
+[
+  { "id": "eva-raincoat",   "name": "튼튼한 다회용 EVA 커플우비 프리사이즈 휴대용 고급우비 롱레인코트", "forbidden": "생활/건강>반려동물", "answer": null },
+  { "id": "wipes-pouch",    "name": "귀여운 물티슈파우치 투톤 파스텔누빔 스트랩형 유모차 산책 차량용", "forbidden": "디지털/가전>자동차기기", "answer": null },
+  { "id": "ice-bowl",       "name": "얼음그릇 트레이 여름 아이스 사발 화채 빙수 그릇메이커 2size / 4colors", "forbidden": "디지털/가전>주방가전>커피머신/메이커", "answer": null },
+  { "id": "door-stopper",   "name": "어린이 방문 도어스토퍼 인형 아이방 문쾅 손끼임 방지 놀이방 키즈카페", "forbidden": "여가/생활편의", "answer": null },
+  { "id": "trunk-box",      "name": "접이식 트렁크정리 폴딩박스 다용도 차량정리 세차용품보관 차량신발장", "forbidden": "가구/인테리어>수납가구>신발장", "answer": null },
+  { "id": "cool-pants",     "name": "냉감팬츠 트레이닝바지 스판 일자 아이스 밴딩바지 슬림핏 캐주얼", "forbidden": "패션잡화>벨트", "answer": null },
+  { "id": "wine-cover",     "name": "[당일출고] 크리스마스 와인 커버 산타 눈사람 니트 홀더 와인병 테이블 장식 홈데코 인테리어 소품", "forbidden": "생활/건강>수집품>코스튬플레이", "answer": null },
+  { "id": "ice-maker-tray", "name": "64구 원터치 버튼형 그린/아이스 트레이 얼음통 냉장고 냉동실 커피 메이커 몰드 얼음틀 대용량 만들기", "forbidden": "디지털/가전>주방가전>커피머신/메이커", "answer": null },
+  { "id": "whisky-ice",     "name": "위스키얼음 빅볼얼음 국산실리콘얼음트레이 4구", "forbidden": "생활/건강>공구", "answer": null },
+  { "id": "stroller-bag",   "name": "걸이형 유모차수납가방 다용도 파우치 이유식 기저귀 수납백 젖병 홀더", "forbidden": "생활/건강>반려동물", "answer": null },
+  { "id": "umbrella",       "name": "블루 핑크 체크 경량 3단 우산 우양산 오토매틱 uv차단 우산 파우치포함", "forbidden": "생활/건강>반려동물", "answer": null },
+  { "id": "bear-ice",       "name": "얼음얼리기 곰돌이 얼음틀 오렌지", "forbidden": "식품", "answer": null },
+  { "id": "water-globe",    "name": "크리스마스 워터볼 캐롤 오르골 8종 캔들 조명 랜턴 무드등 선물용 스노우볼", "forbidden": "생활/건강>자동차용품", "answer": null },
+  { "id": "padded-outer",   "name": "가벼운 후드 스트링 니트 경량 숏패딩 생활방수 간절기 겨울 여성 아우터", "forbidden": "생활/건강>반려동물", "answer": null }
+]
