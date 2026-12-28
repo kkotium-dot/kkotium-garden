@@ -13,6 +13,7 @@ import { getCachedTrend, buildD1Key, type CategoryTrendEntry } from '@/lib/naver
 import { matchDeterministicCategories } from '@/lib/naver/category-deterministic-matcher';
 import { isDeterministicLowConfidence, suggestWithCrossCheck, validateSuggestion } from '@/lib/naver/category-ai-suggest';
 import { prisma } from '@/lib/prisma';
+import { sameTriple, type CategoryTriple } from '@/lib/naver/category-mapping-trust';
 
 // UCE-10 (2026-09-04, 결함A): isDeterministicLowConfidence/suggestWithGroq/
 // validateSuggestion은 lib/naver/category-ai-suggest.ts로 이전됐다 —
@@ -215,7 +216,9 @@ export async function POST(request: NextRequest) {
     // matching finds nothing at all.
     let rawSuggestions: Array<{ d1: string; d2: string; d3: string; d4?: string }> = [];
     let usedAI = false;
-    let source: 'deterministic' | 'ai' | 'unresolved' = 'unresolved';
+    // CAT-C: the only automatic answer worth remembering — both engines, same
+    // d1·d2·d3.
+    let agreed: CategoryTriple | null = null;
     // UCE-11 (결함E, 2026-09-05): true when the deterministic guess was
     // low-confidence AND the Groq cross-check came back empty-handed (or
     // errored) — meaning `rawSuggestions` still holds nothing but the
@@ -235,7 +238,6 @@ export async function POST(request: NextRequest) {
     const deterministic = matchDeterministicCategories(name);
     if (deterministic.length > 0) {
       rawSuggestions = deterministic.map((m) => ({ d1: m.d1, d2: m.d2, d3: m.d3, d4: m.d4 }));
-      source = 'deterministic';
 
       // UCE-7: deterministic found something, but it's a weak or internally
       // conflicted guess — call Groq as a corrective check. Cost-gated: this
@@ -247,6 +249,9 @@ export async function POST(request: NextRequest) {
           // independently match) is a genuine confirmation signal even
           // though the deterministic matcher itself was weak.
           const cross = await suggestWithCrossCheck(name);
+          agreed = cross.agreedTop
+            ? validateSuggestion(cross.agreedTop.d1, cross.agreedTop.d2, cross.agreedTop.d3)
+            : null;
           const aiValidated = cross.suggestions
             .map((s) => validateSuggestion(s.d1, s.d2, s.d3))
             .filter((s): s is NonNullable<typeof s> => !!s);
@@ -268,7 +273,6 @@ export async function POST(request: NextRequest) {
             // (아래)가 최종 순위를 다시 매기므로, 결정론적 매처의 더 나은
             // 후보가 실제로 더 높은 점수면 자연스럽게 상위에 남는다.
             rawSuggestions = [...aiValidated, ...rawSuggestions];
-            source = 'ai';
             // Even with a usable AI answer, only clear the "needs human
             // confirmation" flag when the two engines actually agreed —
             // a single engine's guess (the pre-existing behavior) still
@@ -294,12 +298,14 @@ export async function POST(request: NextRequest) {
         // the "deterministic found nothing at all" branch.
         const cross = await suggestWithCrossCheck(name);
         usedAI = true;
+        agreed = cross.agreedTop
+          ? validateSuggestion(cross.agreedTop.d1, cross.agreedTop.d2, cross.agreedTop.d3)
+          : null;
         for (const s of cross.suggestions) {
           const validated = validateSuggestion(s.d1, s.d2, s.d3);
           if (validated) rawSuggestions.push(validated);
         }
         if (rawSuggestions.length > 0) {
-          source = 'ai';
           lowConfidenceFallback = !cross.agreement;
         }
       } catch (aiError) {
@@ -400,7 +406,8 @@ export async function POST(request: NextRequest) {
     // a never-confirmed guess.
     const top = suggestions[0];
     const topIsFullyValid = !!(top && top.d3 && resolveCategoryId(top.d1, top.d2, top.d3, top.d4));
-    const cacheable = topIsFullyValid && !lowConfidenceFallback;
+    // CAT-C: a matcher guess, or a single engine's answer, is never saved.
+    const cacheable = topIsFullyValid && sameTriple(agreed, top);
     if (top && cacheable && nameKey) {
       saveMapping({
         kind: 'name_hash',
@@ -409,8 +416,8 @@ export async function POST(request: NextRequest) {
         d2: top.d2,
         d3: top.d3,
         d4: top.d4 ?? null,
-        confidence: source === 'deterministic' ? 85 : source === 'ai' ? 75 : 55,
-        source,
+        confidence: 75,
+        source: 'ai',
       }).catch((e) => console.warn('[category/suggest] cache write failed:', String(e).slice(0, 120)));
     }
     if (top && cacheable && domeCategoryCode) {
@@ -421,8 +428,8 @@ export async function POST(request: NextRequest) {
         d2: top.d2,
         d3: top.d3,
         d4: top.d4 ?? null,
-        confidence: source === 'deterministic' ? 90 : source === 'ai' ? 80 : 60,
-        source,
+        confidence: 80,
+        source: 'ai',
       }).catch((e) => console.warn('[category/suggest] cache write failed:', String(e).slice(0, 120)));
     }
 
