@@ -4360,17 +4360,20 @@ const handleGenerate = async () => {
             {/* E7 — "저장 후 온실 아틀리에" is the PRIMARY contextual CTA on the
                 이미지 tab: image work hands off to the studio. Removed from the
                 global top save bar (E6) so it appears only where it belongs. */}
-            <button
-              type="button"
-              onClick={() => saveDraft({ validate: true, thenStudio: true })}
-              disabled={draftBusy}
-              style={{ marginTop: 16, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '14px 16px', background: draftBusy ? 'var(--gd-ink-62)' : 'var(--gd-red)', color: '#FFFFFF', border: 'none', borderRadius: 0, fontSize: 14, fontWeight: 900, cursor: draftBusy ? 'not-allowed' : 'pointer' }}
-            >
-              <Sprout size={16} /> 저장 후 꽃단장 작업실
-            </button>
-            <p style={{ margin: '8px 2px 0', fontSize: 11.5, color: 'var(--gd-ink-62)', textAlign: 'center' }}>
-              대표·추가 이미지를 저장하고 꽃단장 작업실에서 상세페이지를 이어서 제작합니다
-            </p>
+            {/* One wrapper so the sheet's side margins apply around the full-width button. */}
+            <div>
+              <button
+                type="button"
+                onClick={() => saveDraft({ validate: true, thenStudio: true })}
+                disabled={draftBusy}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '14px 16px', background: draftBusy ? 'var(--gd-ink-62)' : 'var(--gd-red)', color: '#FFFFFF', border: 'none', borderRadius: 0, fontSize: 14, fontWeight: 900, cursor: draftBusy ? 'not-allowed' : 'pointer' }}
+              >
+                <Sprout size={16} /> 저장 후 꽃단장 작업실
+              </button>
+              <p style={{ margin: '8px 2px 0', fontSize: 11.5, color: 'var(--gd-ink-62)', textAlign: 'center' }}>
+                대표·추가 이미지를 저장하고 꽃단장 작업실에서 상세페이지를 이어서 제작합니다
+              </p>
+            </div>
             </>)}
 
             {activeTab === 'seo' && (<>
