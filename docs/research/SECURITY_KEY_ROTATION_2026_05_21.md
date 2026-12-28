@@ -63,7 +63,7 @@
 
 ### 3.1 DB 비밀번호 회전
 
-- 신 값: `nvfHLJCN0Ro3xtor`
+- 신 값: `[value masked 2026-12-29; password reset pending]`
 - Supabase Dashboard → Database Settings → Reset Password
 - .env.local DATABASE_URL + DIRECT_URL 동시 갱신 ✅
 - .env 동기화 ✅
