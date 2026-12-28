@@ -27,6 +27,8 @@
 // so the greedy matcher in morpheme-tokenizer prefers the longer span.
 
 export const COMPOUND_NOUNS: ReadonlyArray<string> = [
+  // CAT-B: the particle stripper reads the final 이 of 트레이 as a particle.
+  '트레이',
   // Living / interior (seller's primary domain)
   '달항아리', '도어벨', '풍경종', '문종',
   '인테리어소품', '장식인형', '장식소품',

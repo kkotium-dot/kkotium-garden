@@ -48,6 +48,7 @@
 import { NAVER_CATEGORIES_FULL } from './naver-categories-full';
 import { extractNouns } from '../strategy/morpheme-tokenizer';
 import { GENERIC_MODIFIERS_SET, STOP_NOUNS_SET } from '../strategy/identity-dictionary';
+import { categorySynonyms, dropIncludedExtras, isNonHeadWord, isOutOfDomain, maskFalseContainers } from './category-domain-rules';
 // (STOP_NOUNS_SET also used by HEAD_NOUN_EXCLUDE below — same import, no
 // duplicate dictionary; see ACCESSORY_HEADNOUN_FIX_2026-09-17 comment there.)
 
@@ -181,11 +182,24 @@ interface TermMatch {
   partial: boolean;
 }
 
-function termMatchScore(label: string, haystacks: readonly string[]): TermMatch {
+/** A haystack is the raw name / a synonym, or the space-free noun join. In the
+ *  join a term counts only when it ends on a word boundary (Korean nouns are
+ *  head-final), so that "방수 수납" never reads as "수수" (CAT-B). */
+interface Haystack { text: string; bounds?: ReadonlySet<number> }
+
+function contains(h: Haystack, term: string): boolean {
+  const text = maskFalseContainers(term, h.text);
+  for (let i = text.indexOf(term); i >= 0; i = text.indexOf(term, i + 1)) {
+    if (!h.bounds || h.bounds.has(i + term.length)) return true;
+  }
+  return false;
+}
+
+function termMatchScore(label: string, haystacks: readonly Haystack[]): TermMatch {
   if (!label || isGenericTerm(label)) return { score: 0, partial: false };
   if (label.includes('/')) {
     const parts = splitSynonyms(label);
-    const matched = parts.filter((p) => !isGenericTerm(p) && haystacks.some((h) => h.includes(p)));
+    const matched = parts.filter((p) => !isGenericTerm(p) && haystacks.some((h) => contains(h, p)));
     if (matched.length === 0) return { score: 0, partial: false };
     const full = matched.length === parts.length;
     const len = matched.reduce((sum, p) => sum + p.length, 0);
@@ -203,12 +217,12 @@ function termMatchScore(label: string, haystacks: readonly string[]): TermMatch 
     return { score: full ? len : len * (matched.length / parts.length), partial: !full };
   }
   if (label.length < MIN_TERM_LEN) return { score: 0, partial: false };
-  if (haystacks.some((h) => h.includes(label))) return { score: label.length, partial: false };
+  if (haystacks.some((h) => contains(h, label))) return { score: label.length, partial: false };
 
   // UCE-10 (결함B): retry with "용" stripped from both sides, discounted.
   const normLabel = stripYong(label);
   if (normLabel.length >= MIN_TERM_LEN && normLabel !== label) {
-    if (haystacks.some((h) => stripYong(h).includes(normLabel))) {
+    if (haystacks.some((h) => stripYong(h.text).includes(normLabel))) {
       return { score: label.length * YONG_NORM_PENALTY, partial: false };
     }
   }
@@ -226,9 +240,12 @@ function headNounWeight(
   headNoun: string,
   modifierNouns: readonly string[],
   partialMatch: boolean,
+  synonyms: readonly string[],
 ): number {
-  if (!headNoun) return 1;
   const parts = label.includes('/') ? splitSynonyms(label) : [label];
+  // CAT-B: a synonym names the item itself, wherever the everyday word sits.
+  if (parts.some((p) => synonyms.includes(p))) return HEAD_NOUN_BOOST;
+  if (!headNoun) return 1;
   // UCE-11 (결함D, 2026-09-05): the reverse-containment direction
   // (`term.includes(p)` — label is a fragment embedded inside headNoun) used
   // to boost regardless of WHERE in headNoun the fragment sat. When the
@@ -355,7 +372,7 @@ export function matchDeterministicCategories(
   productName: string,
   limit = 3,
 ): DeterministicMatch[] {
-  const name = productName.trim();
+  const name = dropIncludedExtras(productName.trim());
   if (!name) return [];
 
   const { nouns } = extractNouns(name);
@@ -392,14 +409,21 @@ export function matchDeterministicCategories(
   // and not a universal non-identity stopword.
   const HEAD_NOUN_EXCLUDE = new Set(['인테리어', ...STOP_NOUNS_SET]);
   let headIdx = nouns.length - 1;
-  while (headIdx > 0 && HEAD_NOUN_EXCLUDE.has(nouns[headIdx])) headIdx--;
+  while (headIdx > 0 && (HEAD_NOUN_EXCLUDE.has(nouns[headIdx]) || isNonHeadWord(nouns[headIdx]))) headIdx--;
   const headNoun = nouns.length > 0 ? nouns[headIdx] : '';
   const modifierNouns = nouns.filter((_, i) => i !== headIdx);
   if (process.env.DEBUG_CATEGORY_MATCH === 'true') {
     console.log('[CATDBG] headNoun=', headNoun, 'modifierNouns=', modifierNouns);
   }
   const nounsCompact = nouns.join('');
-  const haystacks = [name, nounsCompact].filter((h, i, arr) => h && arr.indexOf(h) === i);
+  const synonyms = categorySynonyms(name);
+  const bounds = new Set<number>();
+  nouns.reduce((at, n) => { bounds.add(at + n.length); return at + n.length; }, 0);
+  const haystacks: Haystack[] = [
+    { text: name },
+    { text: nounsCompact, bounds },
+    ...synonyms.map((text) => ({ text })),
+  ].filter((h) => h.text);
 
   const byKey = new Map<string, DeterministicMatch>();
 
@@ -411,6 +435,8 @@ export function matchDeterministicCategories(
   for (const c of NAVER_CATEGORIES_FULL) {
     // UCE-7c: service/lesson categories are never a physical-product match.
     if (EXCLUDED_SERVICE_D2.has(c.d2)) continue;
+    // CAT-B: a same-worded node of another domain is not a candidate.
+    if (isOutOfDomain(c, name)) continue;
 
     // UCE-9 (2026-09-02, UCE7_EDGECASE_QUEUE §3-1/§3-2 근본수정): the head
     // noun EXACTLY equals a d2/d3 BRANCH name — the product is describing
@@ -470,7 +496,7 @@ export function matchDeterministicCategories(
     if (leafMatch.score > 0) {
       match = {
         d1: c.d1, d2: c.d2, d3: c.d3, d4: c.d4 || undefined, matchedTerm: leaf, tier: 1,
-        score: (leafMatch.score * 10 + (c.d4 ? 5 : 0)) * headNounWeight(leaf, headNoun, modifierNouns, leafMatch.partial),
+        score: (leafMatch.score * 10 + (c.d4 ? 5 : 0)) * headNounWeight(leaf, headNoun, modifierNouns, leafMatch.partial, synonyms),
       };
     }
     // Tier 2: d3 itself (when it differs from the leaf, i.e. d4 exists but
@@ -481,7 +507,7 @@ export function matchDeterministicCategories(
       if (d3Match.score > 0) {
         match = {
           d1: c.d1, d2: c.d2, d3: c.d3, d4: undefined, matchedTerm: c.d3, tier: 2,
-          score: d3Match.score * 8 * headNounWeight(c.d3, headNoun, modifierNouns, d3Match.partial),
+          score: d3Match.score * 8 * headNounWeight(c.d3, headNoun, modifierNouns, d3Match.partial, synonyms),
         };
       }
     }
@@ -501,7 +527,7 @@ export function matchDeterministicCategories(
       if (d2Match.score > 0) {
         consider(`${c.d1}|${c.d2}|`, {
           d1: c.d1, d2: c.d2, d3: '', d4: undefined, matchedTerm: c.d2, tier: 4,
-          score: d2Match.score * 4 * headNounWeight(c.d2, headNoun, modifierNouns, d2Match.partial),
+          score: d2Match.score * 4 * headNounWeight(c.d2, headNoun, modifierNouns, d2Match.partial, synonyms),
         });
       }
       continue;
@@ -570,7 +596,7 @@ export function matchDeterministicCategories(
       (nodeBreadth(o) > 0 || isD3AsLeaf(o)),
     );
     if (!rival) continue;
-    const corroborated = m.d2.length >= MIN_TERM_LEN && haystacks.some((h) => h.includes(m.d2));
+    const corroborated = m.d2.length >= MIN_TERM_LEN && haystacks.some((h) => h.text.includes(m.d2));
     if (!corroborated) m.homonymUnconfirmed = true;
   }
 
@@ -589,7 +615,7 @@ export function matchDeterministicCategories(
     if (!m.homonymUnconfirmed) continue;
     const words = AUDIENCE_SCOPED_D1[m.d1];
     if (!words) continue;
-    if (haystacks.some((h) => words.some((w) => h.includes(w)))) continue;
+    if (haystacks.some((h) => words.some((w) => h.text.includes(w)))) continue;
     const rivals = allCandidates.filter((o) => o !== m && o.d1 !== m.d1 && o.matchedTerm === m.matchedTerm);
     if (rivals.length === 0) continue;
     const best = Math.max(...rivals.map((o) => o.score));

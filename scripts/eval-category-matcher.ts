@@ -19,12 +19,14 @@ import { dirname, join } from 'path';
 
 loadEnvConfig(process.env.ENV_DIR || process.cwd(), true);
 
-type Item = { key: string; name: string; top: string; wrong: boolean };
+type Item = { key: string; name: string; top: string; wrong: boolean; sure?: boolean };
 
 async function main() {
   const [mode, file] = process.argv.slice(2);
   const { prisma } = await import('../src/lib/prisma');
   const { matchDeterministicCategories } = await import('../src/lib/naver/category-deterministic-matcher');
+  const { isDeterministicLowConfidence } = await import('../src/lib/naver/category-ai-suggest');
+  const sureOf = (name: string) => !isDeterministicLowConfidence(matchDeterministicCategories(name));
   const { NAVER_CATEGORIES_FULL } = await import('../src/lib/naver/naver-categories-full');
   const join4 = (c: { d1: string; d2: string; d3: string; d4?: string }) => [c.d1, c.d2, c.d3, c.d4].filter(Boolean).join('>');
   const byCode = new Map(NAVER_CATEGORIES_FULL.map((c) => [c.code, join4(c)]));
@@ -40,7 +42,7 @@ async function main() {
     const top = topOf(f.name);
     // an empty pick is "no suggestion", not a wrong one
     const wrong = !!top && (f.answer ? top !== f.answer : top.startsWith(f.forbidden));
-    return { key: f.id, name: f.name, top, wrong };
+    return { key: f.id, name: f.name, top, wrong, sure: !!top && sureOf(f.name) };
   });
 
   const products = await prisma.product.findMany({
@@ -50,7 +52,7 @@ async function main() {
   });
   const published: Item[] = products.map((p) => {
     const top = topOf(p.name);
-    return { key: p.naverProductId!, name: p.name, top, wrong: !!top && top !== byCode.get(p.naverCategoryCode) };
+    return { key: p.naverProductId!, name: p.name, top, wrong: !!top && top !== byCode.get(p.naverCategoryCode), sure: !!top && sureOf(p.name) };
   });
   await prisma.$disconnect();
 
@@ -58,6 +60,8 @@ async function main() {
     total: xs.length,
     wrong: xs.filter((x) => x.wrong).length,
     noSuggestion: xs.filter((x) => !x.top).length,
+    // wrong and not flagged low-confidence: the pick a screen would trust
+    confidentWrong: xs.filter((x) => x.wrong && x.sure).length,
   });
   console.log('failing names', count(failing));
   for (const x of failing) console.log(`  ${x.wrong ? 'X' : ' '} ${x.key}: ${x.top || '(none)'}`);
