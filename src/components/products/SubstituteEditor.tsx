@@ -59,7 +59,7 @@ export default function SubstituteEditor({
   onSaved,
 }: {
   productId: string;
-  /** #256 P4-5 — 재고 0 순간 빨간 강조 (기회손실 최소화 넛지). */
+  /** var(--gd-ink) P4-5 — 재고 0 순간 빨간 강조 (기회손실 최소화 넛지). */
   isOutOfStock?: boolean;
   onSaved?: (info: SubstituteInfoV2) => void;
 }) {
@@ -238,7 +238,7 @@ export default function SubstituteEditor({
   if (loading) {
     return (
       <div style={box}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#9ca3af', fontSize: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--gd-ink-62)', fontSize: 12 }}>
           <Loader2 size={13} className="animate-spin" />{strings.title}
         </div>
       </div>
@@ -248,26 +248,26 @@ export default function SubstituteEditor({
   return (
     <div style={isOutOfStock ? boxUrgent : box}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
-        <LifeBuoy size={15} style={{ color: isOutOfStock ? '#dc2626' : '#b45309' }} />
-        <span style={{ fontSize: 13, fontWeight: 800, color: '#111827' }}>{strings.title}</span>
+        <LifeBuoy size={15} style={{ color: isOutOfStock ? 'var(--gd-red)' : 'var(--gd-red)' }} />
+        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--gd-ink)' }}>{strings.title}</span>
       </div>
-      <p style={{ margin: '0 0 10px', fontSize: 11, color: '#9ca3af' }}>{strings.subtitle}</p>
+      <p style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--gd-ink-62)' }}>{strings.subtitle}</p>
 
       {/* #256 P4-5 — 재고 0 순간 빨간 강조 넛지 */}
       {isOutOfStock && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, padding: '8px 10px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
-          <PackageX size={13} style={{ color: '#dc2626', flexShrink: 0 }} />
-          <span style={{ fontSize: 11.5, fontWeight: 700, color: '#991b1b' }}>{strings.oosBanner}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, padding: '8px 10px', background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 0 }}>
+          <PackageX size={13} style={{ color: 'var(--gd-red)', flexShrink: 0 }} />
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gd-red)' }}>{strings.oosBanner}</span>
         </div>
       )}
 
       {/* B11 — 우선순위가 있는 다중 대체상품 목록 */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 4 }}>
-        <span style={{ fontSize: 10.5, color: '#9ca3af' }} title={strings.priorityHint}>{strings.priorityHint}</span>
+        <span style={{ fontSize: 10.5, color: 'var(--gd-ink-62)' }} title={strings.priorityHint}>{strings.priorityHint}</span>
       </div>
 
       {rows.length === 0 && (
-        <p style={{ margin: '0 0 8px', fontSize: 11, color: '#9ca3af' }}>{strings.emptySubstitutes}</p>
+        <p style={{ margin: '0 0 8px', fontSize: 11, color: 'var(--gd-ink-62)' }}>{strings.emptySubstitutes}</p>
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -297,28 +297,28 @@ export default function SubstituteEditor({
       </div>
 
       <button type="button" onClick={addRow}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: '#b45309', background: '#fff', border: '1px dashed #fbbf24', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', marginTop: 10 }}>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--gd-red)', background: '#FFFFFF', border: '1px dashed var(--gd-red)', borderRadius: 0, padding: '7px 12px', cursor: 'pointer', marginTop: 10 }}>
         <Plus size={12} />{strings.addSubstitute}
       </button>
 
-      <Field label={strings.threshold} icon={<Bell size={11} style={{ color: '#6b7280' }} />}>
+      <Field label={strings.threshold} icon={<Bell size={11} style={{ color: 'var(--gd-ink-62)' }} />}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4 }}>
           <input type="number" min={0} value={threshold ?? ''}
             onChange={(e) => { setThreshold(e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0)); markDirty(); }}
             title={strings.thresholdTip}
             style={{ ...input, width: 70 }} />
-          <span style={{ fontSize: 10, color: '#9ca3af', whiteSpace: 'nowrap' }} title={strings.thresholdTip}>{strings.thresholdSuffix}</span>
+          <span style={{ fontSize: 10, color: 'var(--gd-ink-62)', whiteSpace: 'nowrap' }} title={strings.thresholdTip}>{strings.thresholdSuffix}</span>
         </div>
       </Field>
 
       {/* B13 — 옵션값별 대체상품 매칭 (Product.optionValues가 있는 상품만) */}
       {optionValues.length > 0 && (
-        <div style={{ marginTop: 12, paddingTop: 11, borderTop: '1px dashed #F3D9E2' }}>
+        <div style={{ marginTop: 12, paddingTop: 11, borderTop: '1px dashed var(--gd-ink)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-            <Tags size={13} style={{ color: '#7e22ce' }} />
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#111827' }}>{strings.optionMatchTitle}</span>
+            <Tags size={13} style={{ color: 'var(--gd-ink)' }} />
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--gd-ink)' }}>{strings.optionMatchTitle}</span>
           </div>
-          <p style={{ margin: '0 0 8px', fontSize: 10.5, color: '#9ca3af' }}>{strings.optionMatchSubtitle}</p>
+          <p style={{ margin: '0 0 8px', fontSize: 10.5, color: 'var(--gd-ink-62)' }}>{strings.optionMatchSubtitle}</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {optionValues.map((v, i) => (
               <OptionMatchRow
@@ -341,15 +341,15 @@ export default function SubstituteEditor({
       )}
 
       {/* #211 — 전환 전 확인 체크리스트: conservative listing-reuse guidance */}
-      <div style={{ marginTop: 12, paddingTop: 11, borderTop: '1px dashed #F3D9E2' }}>
+      <div style={{ marginTop: 12, paddingTop: 11, borderTop: '1px dashed var(--gd-ink)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-          <ClipboardCheck size={13} style={{ color: '#b45309' }} />
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#111827' }}>{strings.checklistTitle}</span>
+          <ClipboardCheck size={13} style={{ color: 'var(--gd-red)' }} />
+          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--gd-ink)' }}>{strings.checklistTitle}</span>
         </div>
-        <p style={{ margin: '0 0 8px', fontSize: 10.5, color: '#9ca3af' }}>{strings.checklistLead}</p>
+        <p style={{ margin: '0 0 8px', fontSize: 10.5, color: 'var(--gd-ink-62)' }}>{strings.checklistLead}</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
           {CHECK_KEYS.map((k) => (
-            <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: '#374151', cursor: 'pointer' }}>
+            <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: 'var(--gd-ink)', cursor: 'pointer' }}>
               <input type="checkbox" checked={!!checks[k]}
                 onChange={(e) => setChecks((c) => ({ ...c, [k]: e.target.checked }))}
                 style={{ width: 14, height: 14, flexShrink: 0 }} />
@@ -358,29 +358,29 @@ export default function SubstituteEditor({
           ))}
         </div>
         {CHECK_KEYS.every((k) => checks[k]) ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 8, fontSize: 11, fontWeight: 700, color: '#15803d' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 8, fontSize: 11, fontWeight: 700, color: 'var(--gd-ink)' }}>
             <Check size={12} />{strings.checkOk}
           </div>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, marginTop: 8, padding: '7px 9px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
-            <AlertTriangle size={12} style={{ color: '#dc2626', flexShrink: 0, marginTop: 1 }} />
-            <span style={{ fontSize: 10.5, color: '#991b1b', lineHeight: 1.5 }}>{strings.checkWarn}</span>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, marginTop: 8, padding: '7px 9px', background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 0 }}>
+            <AlertTriangle size={12} style={{ color: 'var(--gd-red)', flexShrink: 0, marginTop: 1 }} />
+            <span style={{ fontSize: 10.5, color: 'var(--gd-red)', lineHeight: 1.5 }}>{strings.checkWarn}</span>
           </div>
         )}
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 11 }}>
         <button onClick={() => void save()} disabled={saving}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 800, color: '#fff', background: saving ? '#f3b8c6' : '#F63B28', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: saving ? 'not-allowed' : 'pointer' }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 800, color: '#FFFFFF', background: saving ? 'var(--gd-pink-mid)' : 'var(--gd-red)', border: 'none', borderRadius: 0, padding: '7px 14px', cursor: saving ? 'not-allowed' : 'pointer' }}>
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           {saving ? strings.saving : strings.save}
         </button>
         {savedAt && !saving && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700, color: '#15803d' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--gd-ink)' }}>
             <Check size={12} />{strings.saved}
           </span>
         )}
-        {err && <span style={{ fontSize: 11, color: '#b91c1c' }}>{err}</span>}
+        {err && <span style={{ fontSize: 11, color: 'var(--gd-red)' }}>{err}</span>}
       </div>
     </div>
   );
@@ -399,22 +399,22 @@ function SubstituteRow({
   onLoadCategoryPicks: () => void; onPickCandidate: (c: CandidateProduct) => void;
 }) {
   return (
-    <div style={{ padding: 10, background: '#fff', border: '1px solid #fde68a', borderRadius: 10 }}>
+    <div style={{ padding: 10, background: '#FFFFFF', border: '1px solid var(--gd-red)', borderRadius: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <span style={{ fontSize: 11, fontWeight: 800, color: '#b45309' }}>
+        <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gd-red)' }}>
           {strings.priorityLabel.replace('{n}', String(index + 1))}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <button type="button" onClick={onMoveUp} disabled={index === 0} title={strings.moveUp}
-            style={{ background: 'none', border: 'none', cursor: index === 0 ? 'not-allowed' : 'pointer', color: index === 0 ? '#e5e7eb' : '#9ca3af', padding: 2 }}>
+            style={{ background: 'none', border: 'none', cursor: index === 0 ? 'not-allowed' : 'pointer', color: index === 0 ? 'var(--gd-win-stripe)' : 'var(--gd-ink-62)', padding: 2 }}>
             <ChevronUp size={13} />
           </button>
           <button type="button" onClick={onMoveDown} disabled={index === total - 1} title={strings.moveDown}
-            style={{ background: 'none', border: 'none', cursor: index === total - 1 ? 'not-allowed' : 'pointer', color: index === total - 1 ? '#e5e7eb' : '#9ca3af', padding: 2 }}>
+            style={{ background: 'none', border: 'none', cursor: index === total - 1 ? 'not-allowed' : 'pointer', color: index === total - 1 ? 'var(--gd-win-stripe)' : 'var(--gd-ink-62)', padding: 2 }}>
             <ChevronDown size={13} />
           </button>
           <button type="button" onClick={onRemove} title={strings.removeSubstitute}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', padding: 2 }}>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gd-red)', padding: 2 }}>
             <Trash2 size={13} />
           </button>
         </div>
@@ -423,34 +423,34 @@ function SubstituteRow({
       {/* ⓐ 앱 상품 선택 / ⓒ 카테고리 자동추천 (#256 P4-5) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
         {row.substituteProductId ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '7px 10px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: '#15803d', display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '7px 10px', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gd-ink)', display: 'flex', alignItems: 'center', gap: 5 }}>
               <Check size={12} />{strings.pickSelected}: {row.substituteName}
             </span>
-            <button type="button" onClick={() => onPatch({ substituteProductId: null })} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af' }} title={strings.pickClear}>
+            <button type="button" onClick={() => onPatch({ substituteProductId: null })} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gd-ink-62)' }} title={strings.pickClear}>
               <X size={13} />
             </button>
           </div>
         ) : (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button type="button" onClick={pickerOpen ? onClosePicker : onOpenPicker}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: '#1d4ed8', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '6px 10px', cursor: 'pointer' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--gd-ink)', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '6px 10px', cursor: 'pointer' }}>
               <Search size={12} />{strings.pickAppProduct}
             </button>
             <button type="button" onClick={onLoadCategoryPicks} disabled={categoryBusy}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: '#7e22ce', background: '#faf5ff', border: '1px solid #e9d5ff', borderRadius: 8, padding: '6px 10px', cursor: categoryBusy ? 'not-allowed' : 'pointer' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--gd-ink)', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '6px 10px', cursor: categoryBusy ? 'not-allowed' : 'pointer' }}>
               {categoryBusy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}{strings.pickCategoryRecommend}
             </button>
           </div>
         )}
 
         {pickerOpen && !row.substituteProductId && (
-          <div style={{ padding: 8, background: '#fff', border: '1px solid #bfdbfe', borderRadius: 8 }}>
+          <div style={{ padding: 8, background: '#FFFFFF', border: '1px solid var(--gd-ink)', borderRadius: 0 }}>
             <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder={strings.pickAppProductPlaceholder}
               autoFocus style={{ ...input, marginBottom: pickResults.length > 0 || pickBusy ? 6 : 0 }} />
-            {pickBusy && <p style={{ margin: 0, fontSize: 10.5, color: '#9ca3af' }}><Loader2 size={11} className="animate-spin" style={{ display: 'inline', marginRight: 4 }} />...</p>}
+            {pickBusy && <p style={{ margin: 0, fontSize: 10.5, color: 'var(--gd-ink-62)' }}><Loader2 size={11} className="animate-spin" style={{ display: 'inline', marginRight: 4 }} />...</p>}
             {!pickBusy && pickQuery.trim().length >= 2 && pickResults.length === 0 && (
-              <p style={{ margin: 0, fontSize: 10.5, color: '#9ca3af' }}>{strings.pickSearchEmpty}</p>
+              <p style={{ margin: 0, fontSize: 10.5, color: 'var(--gd-ink-62)' }}>{strings.pickSearchEmpty}</p>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {pickResults.map((c) => (
@@ -461,9 +461,9 @@ function SubstituteRow({
         )}
 
         {categoryPicks && !row.substituteProductId && (
-          <div style={{ padding: 8, background: '#fff', border: '1px solid #e9d5ff', borderRadius: 8 }}>
+          <div style={{ padding: 8, background: '#FFFFFF', border: '1px solid var(--gd-ink)', borderRadius: 0 }}>
             {categoryPicks.length === 0
-              ? <p style={{ margin: 0, fontSize: 10.5, color: '#9ca3af' }}>{strings.pickCategoryEmpty}</p>
+              ? <p style={{ margin: 0, fontSize: 10.5, color: 'var(--gd-ink-62)' }}>{strings.pickCategoryEmpty}</p>
               : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {categoryPicks.map((c) => (
@@ -486,17 +486,17 @@ function SubstituteRow({
               그 뒤 자유롭게 수정 가능하며, 연결 자체는 그대로 유지된다
               (예: 실제 상품명이 길 때 알림용으로 축약 표기). 로직을 분리하는
               대신, 이 의도를 명확히 설명하는 힌트를 추가해 혼란을 없앤다. */}
-          <p style={{ margin: '4px 2px 0', fontSize: 10.5, color: '#9ca3af', lineHeight: 1.5 }}>{strings.nameHint}</p>
+          <p style={{ margin: '4px 2px 0', fontSize: 10.5, color: 'var(--gd-ink-62)', lineHeight: 1.5 }}>{strings.nameHint}</p>
         </Field>
         <Field label={strings.note}>
           <input value={row.substituteNote ?? ''} onChange={(e) => onPatch({ substituteNote: e.target.value })}
             placeholder={strings.notePlaceholder} style={input} />
         </Field>
-        <Field label={strings.sourcingUrl} icon={<Link2 size={11} style={{ color: '#6b7280' }} />}>
+        <Field label={strings.sourcingUrl} icon={<Link2 size={11} style={{ color: 'var(--gd-ink-62)' }} />}>
           <input value={row.sourcingUrl ?? ''} onChange={(e) => onPatch({ sourcingUrl: e.target.value })}
             placeholder={strings.sourcingUrlPlaceholder} style={input} />
         </Field>
-        <Field label={strings.sourcingCode} icon={<Hash size={11} style={{ color: '#6b7280' }} />}>
+        <Field label={strings.sourcingCode} icon={<Hash size={11} style={{ color: 'var(--gd-ink-62)' }} />}>
           <input value={row.sourcingCode ?? ''} onChange={(e) => onPatch({ sourcingCode: e.target.value })}
             placeholder={strings.sourcingCodePlaceholder} style={input} />
         </Field>
@@ -517,13 +517,13 @@ function OptionMatchRow({
 }) {
   const r = row ?? { optionValue, substituteName: '', substituteNote: '', substituteProductId: null };
   return (
-    <div style={{ padding: 9, background: '#fff', border: '1px solid #e9d5ff', borderRadius: 10 }}>
+    <div style={{ padding: 9, background: '#FFFFFF', border: '1px solid var(--gd-ink)', borderRadius: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-        <span style={{ fontSize: 11, fontWeight: 800, color: '#7e22ce', background: '#faf5ff', border: '1px solid #e9d5ff', borderRadius: 6, padding: '2px 7px' }}>
+        <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gd-ink)', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '2px 7px' }}>
           {optionValue}
         </span>
         {r.substituteProductId && (
-          <button type="button" onClick={() => onPatch({ substituteProductId: null })} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', marginLeft: 'auto' }} title={strings.optionMatchClear}>
+          <button type="button" onClick={() => onPatch({ substituteProductId: null })} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gd-ink-62)', marginLeft: 'auto' }} title={strings.optionMatchClear}>
             <X size={12} />
           </button>
         )}
@@ -532,7 +532,7 @@ function OptionMatchRow({
         <input value={r.substituteName} onChange={(e) => onPatch({ substituteName: e.target.value })}
           placeholder={strings.optionMatchNamePlaceholder} style={{ ...input, flex: '1 1 160px' }} />
         <button type="button" onClick={pickerOpen ? onClosePicker : onOpenPicker}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: '#1d4ed8', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '6px 9px', cursor: 'pointer', flexShrink: 0 }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: 'var(--gd-ink)', background: 'var(--gd-win-stripe)', border: '1px solid var(--gd-ink)', borderRadius: 0, padding: '6px 9px', cursor: 'pointer', flexShrink: 0 }}>
           <Search size={11} />{strings.optionMatchPick}
         </button>
       </div>
@@ -540,12 +540,12 @@ function OptionMatchRow({
         placeholder={strings.optionMatchNotePlaceholder} style={input} />
 
       {pickerOpen && (
-        <div style={{ marginTop: 6, padding: 8, background: '#fff', border: '1px solid #bfdbfe', borderRadius: 8 }}>
+        <div style={{ marginTop: 6, padding: 8, background: '#FFFFFF', border: '1px solid var(--gd-ink)', borderRadius: 0 }}>
           <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder={strings.pickAppProductPlaceholder}
             autoFocus style={{ ...input, marginBottom: pickResults.length > 0 || pickBusy ? 6 : 0 }} />
-          {pickBusy && <p style={{ margin: 0, fontSize: 10.5, color: '#9ca3af' }}><Loader2 size={11} className="animate-spin" style={{ display: 'inline', marginRight: 4 }} />...</p>}
+          {pickBusy && <p style={{ margin: 0, fontSize: 10.5, color: 'var(--gd-ink-62)' }}><Loader2 size={11} className="animate-spin" style={{ display: 'inline', marginRight: 4 }} />...</p>}
           {!pickBusy && pickQuery.trim().length >= 2 && pickResults.length === 0 && (
-            <p style={{ margin: 0, fontSize: 10.5, color: '#9ca3af' }}>{strings.pickSearchEmpty}</p>
+            <p style={{ margin: 0, fontSize: 10.5, color: 'var(--gd-ink-62)' }}>{strings.pickSearchEmpty}</p>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {pickResults.map((c) => (
@@ -561,7 +561,7 @@ function OptionMatchRow({
 function Field({ label, icon, children }: { label: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
     <label style={{ display: 'block' }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5, fontWeight: 700, color: '#6b7280', marginBottom: 3 }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5, fontWeight: 700, color: 'var(--gd-ink-62)', marginBottom: 3 }}>
         {icon}{label}
       </span>
       {children}
@@ -575,40 +575,40 @@ function Field({ label, icon, children }: { label: string; icon?: React.ReactNod
 // (route.ts 근본수정), 후보가 아직 미발행 상품일 수 있음을 사용자가
 // 한눈에 알 수 있어야 한다.
 const STATUS_BADGE: Record<string, { label: string; color: string; bg: string }> = {
-  DRAFT:    { label: '정원창고·미발행', color: '#92400e', bg: '#fef3c7' },
-  ACTIVE:   { label: '발행됨',          color: '#166534', bg: '#dcfce7' },
-  READY:    { label: '발행준비',        color: '#1e40af', bg: '#dbeafe' },
+  DRAFT:    { label: '정원창고·미발행', color: 'var(--gd-red)', bg: 'var(--gd-blush)' },
+  ACTIVE:   { label: '발행됨',          color: 'var(--gd-ink)', bg: 'var(--gd-win-stripe)' },
+  READY:    { label: '발행준비',        color: 'var(--gd-ink)', bg: 'var(--gd-win-stripe)' },
 };
 
 function CandidateRow({ c, onPick }: { c: CandidateProduct; onPick: () => void }) {
   const badge = STATUS_BADGE[c.status];
   return (
     <button type="button" onClick={onPick}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 7px', background: 'none', border: 'none', borderRadius: 6, cursor: 'pointer', textAlign: 'left', width: '100%' }}
-      onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = '#f9fafb'; }}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 7px', background: 'none', border: 'none', borderRadius: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }}
+      onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--gd-win-stripe)'; }}
       onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}>
       {c.mainImage
-        ? <img src={c.mainImage} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }} />
-        : <div style={{ width: 28, height: 28, borderRadius: 6, background: '#f3f4f6', flexShrink: 0 }} />}
-      <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+        ? <img src={c.mainImage} alt="" style={{ width: 28, height: 28, borderRadius: 0, objectFit: 'cover', flexShrink: 0 }} />
+        : <div style={{ width: 28, height: 28, borderRadius: 0, background: 'var(--gd-win-stripe)', flexShrink: 0 }} />}
+      <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, color: 'var(--gd-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
       {badge && (
         <span style={{ fontSize: 9.5, fontWeight: 700, color: badge.color, background: badge.bg, borderRadius: 999, padding: '2px 6px', flexShrink: 0 }}>
           {badge.label}
         </span>
       )}
-      <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', flexShrink: 0 }}>{(c.salePrice ?? 0).toLocaleString('ko-KR')}원</span>
+      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gd-ink-62)', flexShrink: 0 }}>{(c.salePrice ?? 0).toLocaleString('ko-KR')}원</span>
     </button>
   );
 }
 
 const box: React.CSSProperties = {
-  background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: 12,
+  background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 0, padding: 12,
 };
 // #256 P4-5 — 재고 0(품절) 순간 붉은 강조로 전환.
 const boxUrgent: React.CSSProperties = {
-  background: '#fef2f2', border: '1.5px solid #fca5a5', borderRadius: 10, padding: 12,
+  background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 0, padding: 12,
 };
 const input: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', fontSize: 12, padding: '6px 9px',
-  border: '1px solid #e5e7eb', borderRadius: 7, outline: 'none', background: '#fff',
+  border: '1px solid var(--gd-ink)', borderRadius: 0, outline: 'none', background: '#FFFFFF',
 };
