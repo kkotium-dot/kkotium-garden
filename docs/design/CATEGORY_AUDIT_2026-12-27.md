@@ -3,8 +3,7 @@
 진단 문서: `CATEGORY_ROOT_CAUSE_2026-12-27.md`. 읽기 전용 조사. 네이버 쓰기·디스코드 발송·DB 변경 없음.
 
 - 재실행: `ENV_DIR=<.env.local 폴더> npx tsx scripts/audit-category.ts`
-- 대조표(395행): `data/category_compare_2026-12-27.csv`
-- 트리 차이(94행): `data/category_tree_diff_2026-12-27.csv`
+- 대조표(395행)와 트리 차이(94행) CSV: 스크립트 재실행으로 생성(커밋 안 함)
 
 ## 1. 발행 상품 395개 카테고리 대조
 
