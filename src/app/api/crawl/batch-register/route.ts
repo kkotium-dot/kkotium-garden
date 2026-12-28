@@ -11,6 +11,8 @@ import { prisma } from '@/lib/prisma';
 import { storedMarginPct } from '@/lib/products/product-margin';
 import { getStoredMarginRates } from '@/lib/seller-grade.server';
 import { mapCrawlOptions } from '@/lib/sources/crawl-option-mapper';
+import { getCachedMapping } from '@/lib/dome-category-cache';
+import { resolveNaverCategoryCode } from '@/lib/naver/category-code-resolve';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,6 +100,13 @@ export async function POST(req: NextRequest) {
           ? !(await prisma.product.findFirst({ where: { sellerProductCode: owcSellerCode }, select: { id: true } }))
           : false;
 
+        // CAT-E: crawl_logs holds the supplier's category code.
+        const supplierCatCode = sanitize(item.categoryCode ?? item.category_code);
+        const naverCategoryCode = resolveNaverCategoryCode(
+          supplierCatCode,
+          supplierCatCode ? await getCachedMapping('dome_code', supplierCatCode).catch(() => null) : null,
+        );
+
         // Create the product + (when present) its product_options row atomically
         // so the publish gate (Product.options) and the register payload
         // (product_options) never diverge.
@@ -107,7 +116,7 @@ export async function POST(req: NextRequest) {
               name,
               sku,
               category:          'uncategorized',
-              naverCategoryCode: sanitize(item.categoryCode ?? item.category_code) || '',
+              naverCategoryCode,
               salePrice,
               supplierPrice,
               margin,
