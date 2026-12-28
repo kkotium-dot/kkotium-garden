@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma';
 import { buildNaverProductPayload } from '@/lib/naver/product-builder';
 import { naverRequest, getProduct } from '@/lib/naver/api-client';
 import { readBackCategory } from '@/lib/naver/category-readback';
+import { registeredProductNo } from '@/lib/naver/registered-product-no';
 import { sendDiscord } from '@/lib/discord';
 import { assertPublishable } from '@/lib/products/publish-review-gate';
 import { hasCost } from '@/lib/products/product-margin';
@@ -169,32 +170,32 @@ export async function POST(request: NextRequest) {
 
         // Register on Naver
         const response = await naverRequest('POST', '/v2/products', payload);
-        const naverProductId = (response as any)?.smartstoreChannelProductNo
-          ?? (response as any)?.id
-          ?? String(response);
+        const naverProductId = registeredProductNo(response);
+        if (!naverProductId) throw new Error('Registration API returned no product ID');
 
         // Update local DB
         await prisma.product.update({
           where: { id: product.id },
           data: {
-            naverProductId: String(naverProductId),
+            naverProductId,
             status: 'ACTIVE',
             updatedAt: new Date(),
           },
         });
 
-        // CAT-A: read-back needs the origin product number, not the channel one.
-        const originProductNo = (response as any)?.originProductNo;
-        const categoryWarning = originProductNo
-          ? await readBackCategory(String(originProductNo), (payload as any).originProduct?.leafCategoryId, getProduct)
-          : null;
+        // CAT-A: does Naver hold the category we sent?
+        const categoryWarning = await readBackCategory(
+          String((response as any)?.originProductNo ?? naverProductId),
+          (payload as any).originProduct?.leafCategoryId,
+          getProduct,
+        );
 
         results.push({
           id: product.id,
           name: product.name,
           sku: product.sku,
           status: 'success',
-          naverProductId: String(naverProductId),
+          naverProductId,
           ...(categoryWarning ? { categoryWarning } : {}),
         });
 
