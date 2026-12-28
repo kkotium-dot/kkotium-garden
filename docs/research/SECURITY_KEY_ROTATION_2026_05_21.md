@@ -31,29 +31,29 @@
 
 ### 2.1 DB 비밀번호 (Critical 🔴)
 
-- 옛 값: `MVbrtA5pFYTDfoTj`
+- 옛 값: `[REDACTED]`
 - 노출 commits: 806fef8, cd6213b, eb939ac, 130928f, d91a979 (5개)
-- 노출 형태: connection string 통째 (`postgresql://postgres.doxfizicftgtqktmtftf:MVbrtA5pFYTDfoTj@...`)
+- 노출 형태: connection string 통째 (`postgresql://postgres.doxfizicftgtqktmtftf:[REDACTED]@...`)
 - 박힌 파일: .env.local, .env.local.backup, .env (백업파일 7+종)
 - 위험도: DB 직접 접근 가능 → 모든 테이블 읽기/쓰기/삭제 가능
 
 ### 2.2 SUPABASE_SERVICE_ROLE_KEY (Critical 🔴)
 
-- 옛 raw JWT: `eyJhbGciOiJIUzI1NiIs...ome8qMz6usOeVtpU6wFx9CWeYCcX8uFgEWQ8LQjyFIM`
+- 옛 raw JWT: `[REDACTED]`
 - 노출 commits: 806fef8, cd6213b, eb939ac, 130928f, d91a979 (5개)
 - iat: 2025-12-19 / exp: 2035-12-17 (10년 유효)
 - 위험도: RLS 우회 가능 → 절대 권한
 
 ### 2.3 SUPABASE anon JWT (Medium 🟡)
 
-- 옛 raw JWT: `eyJhbGciOiJIUzI1NiIs...YNe3XGPX2rQc8gkA1OD6ImBBW9Chcc8pVbDhxxt3bdY`
+- 옛 raw JWT: `[REDACTED]`
 - 노출 commits: 806fef8, cd6213b, eb939ac, 130928f, d91a979 (5개)
 - iat: 2025-12-19 / exp: 2035-12-17 (10년 유효)
 - 위험도: client-side 노출 전제 키이나 RLS 정책 부재 시 데이터 노출 위험
 
 ### 2.4 PERPLEXITY_API_KEY (Medium 🟡)
 
-- 노출 값: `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`
+- 노출 값: `[REDACTED]`
 - 노출 commits: cd6213b, eb939ac, 130928f (3개)
 - 상태: Pro 만료, 코드 호출 0건 (deprecated)
 - 처리: .env.local에서 라인 삭제 (2026-05-21)
