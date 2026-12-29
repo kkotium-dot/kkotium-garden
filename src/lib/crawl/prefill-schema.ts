@@ -30,6 +30,7 @@ export interface CrawlPrefillInput {
   catD1?: string;
   catD2?: string;
   catD3?: string;
+  catConfirmed?: boolean; // the operator clicked it on the crawl screen
   catD4?: string;
   // Supplier auto-mapping fields
   crawlSellerId?: string | number | null;

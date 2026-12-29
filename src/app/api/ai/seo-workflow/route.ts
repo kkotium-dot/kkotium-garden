@@ -429,6 +429,8 @@ async function callAnthropic(prompt: string, apiKey: string): Promise<string> {
   return data.content?.[0]?.text ?? '';
 }
 
+const UNSURE_CATEGORY = { code: '', path: '', reason: '자동 추천이 확실하지 않아요. 카테고리를 직접 골라 주세요' };
+
 export async function POST(request: NextRequest) {
   try {
     const body: SEOWorkflowRequest = await request.json();
@@ -512,8 +514,8 @@ export async function POST(request: NextRequest) {
     // hasn't already fixed a category (categoryPath empty) — if they set
     // one, respect it. Deterministic-confident hits skip the AI call
     // (cost-gated, same as /api/category/suggest); ambiguous ones go through
-    // the Groq+Gemini cross-check. On any failure we keep the AI's original
-    // guess rather than blanking it (best-effort, never throws).
+    // the Groq+Gemini cross-check and are used only when both agree. Otherwise
+    // the category is left blank for the operator (never throws).
     if (!categoryPath?.trim()) {
       try {
         const det = matchDeterministicCategories(productName);
@@ -522,10 +524,10 @@ export async function POST(request: NextRequest) {
           chosen = { d1: det[0].d1, d2: det[0].d2, d3: det[0].d3, d4: det[0].d4 };
         } else {
           const cross = await suggestWithCrossCheck(productName);
-          const validated = cross.suggestions
-            .map((s) => validateSuggestion(s.d1, s.d2, s.d3))
-            .find((s): s is NonNullable<typeof s> => !!s);
-          if (validated) chosen = validated;
+          const agreed = cross.agreedTop
+            ? validateSuggestion(cross.agreedTop.d1, cross.agreedTop.d2, cross.agreedTop.d3)
+            : null;
+          if (agreed?.d3) chosen = agreed;
         }
         if (chosen) {
           const entry = NAVER_CATEGORIES_FULL.find(
@@ -536,9 +538,12 @@ export async function POST(request: NextRequest) {
             path: [chosen.d1, chosen.d2, chosen.d3, chosen.d4].filter(Boolean).join(' > '),
             reason: '네이버 기준 교차검증',
           };
+        } else {
+          normalized.category = { ...UNSURE_CATEGORY };
         }
       } catch (catErr) {
-        console.warn('[seo-workflow] category single-authority override failed, keeping AI guess:', String(catErr).slice(0, 150));
+        console.warn('[seo-workflow] category single-authority override failed:', String(catErr).slice(0, 150));
+        normalized.category = { ...UNSURE_CATEGORY };
       }
     }
 

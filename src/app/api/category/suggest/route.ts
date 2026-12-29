@@ -179,10 +179,12 @@ export async function POST(request: NextRequest) {
         const sanitized = selfValidateSuggestions([
           { d1: hit.d1, d2: hit.d2, d3: hit.d3, d4: hit.d4 ?? undefined },
         ]);
-        if (sanitized.length > 0) {
+        if (sanitized[0]?.d3) {
           return NextResponse.json({
             success: true,
             suggestions: await rankByScore(sanitized, supplierPrice),
+            candidates: [],
+            needsConfirmation: false,
             usedAI: false,
             cacheHit: 'dome_code',
           });
@@ -196,10 +198,12 @@ export async function POST(request: NextRequest) {
         const sanitized = selfValidateSuggestions([
           { d1: hit.d1, d2: hit.d2, d3: hit.d3, d4: hit.d4 ?? undefined },
         ]);
-        if (sanitized.length > 0) {
+        if (sanitized[0]?.d3) {
           return NextResponse.json({
             success: true,
             suggestions: await rankByScore(sanitized, supplierPrice),
+            candidates: [],
+            needsConfirmation: false,
             usedAI: false,
             cacheHit: 'name_hash',
           });
@@ -274,10 +278,9 @@ export async function POST(request: NextRequest) {
             // 후보가 실제로 더 높은 점수면 자연스럽게 상위에 남는다.
             rawSuggestions = [...aiValidated, ...rawSuggestions];
             // Even with a usable AI answer, only clear the "needs human
-            // confirmation" flag when the two engines actually agreed —
-            // a single engine's guess (the pre-existing behavior) still
-            // gets flagged, matching #370's stricter standard.
-            lowConfidenceFallback = !cross.agreement;
+            // confirmation" flag when the two engines actually agreed on the
+            // answer we lead with — a single engine's guess stays flagged.
+            lowConfidenceFallback = !sameTriple(agreed, aiValidated[0]);
           } else {
             // AI returned nothing usable -> keep the deterministic guess
             // (still better than nothing to SHOW the user) but remember it
@@ -306,7 +309,7 @@ export async function POST(request: NextRequest) {
           if (validated) rawSuggestions.push(validated);
         }
         if (rawSuggestions.length > 0) {
-          lowConfidenceFallback = !cross.agreement;
+          lowConfidenceFallback = !sameTriple(agreed, rawSuggestions[0]);
         }
       } catch (aiError) {
         console.warn('[category/suggest] AI failed (deterministic also found nothing):', String(aiError).slice(0, 300));
@@ -446,20 +449,21 @@ export async function POST(request: NextRequest) {
     // sees a category rendered as if it were settled, when really nothing
     // backs it. `suggestions.length === 0` alone only caught the total-blank
     // case; route it to the same "카테고리 확인 필요" queue.
-    const needsConfirmation = suggestions.length === 0 || lowConfidenceFallback;
+    // A top pick without a real d3 is not a category the form can hold.
+    const needsConfirmation = !topIsFullyValid || lowConfidenceFallback;
     if (productId) {
       await updateCategoryConfirmFlag(productId, needsConfirmation);
     }
 
     return NextResponse.json({
       success: true,
-      suggestions: rankedSuggestions,
+      // Low or split: nothing to auto-select, only candidates to choose from.
+      suggestions: needsConfirmation ? [] : rankedSuggestions,
+      candidates: needsConfirmation ? rankedSuggestions : [],
       usedAI,
       // UCE-11 (결함E, #310 정직표시): even for an unsaved draft (no
       // productId yet, so the internalTags queue flag above can't persist),
-      // the caller should be told the top suggestion is an unconfirmed
-      // fallback guess rather than presenting it with the same confidence
-      // as a deterministic/AI-backed answer.
+      // the caller should be told these are unconfirmed candidates.
       needsConfirmation,
       pageValidation: pageValidation
         ? {

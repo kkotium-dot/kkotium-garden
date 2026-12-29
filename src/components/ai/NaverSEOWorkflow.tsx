@@ -402,6 +402,13 @@ export default function NaverSEOWorkflow({
                 const resolved = resolveCategory(result.category.code, result.category.path);
                 const isExact = !!NAVER_CATEGORIES_FULL.find((c: NaverCategoryEntry) => c.code === result.category.code);
                 const Icon = s.icon;
+                if (!result.category.path) {
+                  return (
+                    <p style={{ fontSize: 11, color: '#756B6B', margin: 0, padding: 12, background: s.bg, border: `1px solid ${s.border}` }}>
+                      {result.category.reason}
+                    </p>
+                  );
+                }
                 return (
                   <div style={{ background: s.bg, border: `1px solid ${s.border}`, borderRadius: 0, padding: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>

@@ -27,7 +27,7 @@ check() {
   local result=$(curl -s -X POST "$BASE" -H "Content-Type: application/json" \
     -H "Authorization: Bearer $CRON_SECRET" \
     -d "{\"productName\":\"$name REGCHK$TAG\"}")
-  local d1=$(echo "$result" | python3 -c "import json,sys; print(json.load(sys.stdin)['suggestions'][0]['d1'])" 2>/dev/null)
+  local d1=$(echo "$result" | python3 -c "import json,sys; print((lambda r: (r['suggestions'] or r.get('candidates'))[0]['d1'])(json.load(sys.stdin)))" 2>/dev/null)
   if [ "$d1" = "$expected_d1" ]; then
     echo "✅ $name -> $d1"
   else

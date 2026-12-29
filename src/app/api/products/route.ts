@@ -3,6 +3,7 @@
 // 상품 목록 API (Status 대소문자 통일 + aiScore null 처리)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+import { rememberOperatorCategory } from '@/lib/naver/category-operator-confirm';
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient, Prisma } from '@prisma/client';
 import { normalizeCustomerBenefit, benefitDiscountWon } from '@/lib/products/customer-benefit';
@@ -506,6 +507,15 @@ export async function POST(request: NextRequest) {
       return created;
     });
 
+    if (data.categoryConfirmed === true) {
+      await rememberOperatorCategory({
+        productId: product.id,
+        productName: product.name,
+        naverCategoryCode: data.naverCategoryCode,
+        domeCategoryCode: data.domeCategoryCode,
+      });
+    }
+
     return NextResponse.json({ success: true, product });
 
   } catch (error: any) {
@@ -682,6 +692,15 @@ export async function PUT(request: NextRequest) {
           },
         });
       }
+    }
+
+    if (data.categoryConfirmed === true) {
+      await rememberOperatorCategory({
+        productId: id,
+        productName: product.name,
+        naverCategoryCode: data.naverCategoryCode,
+        domeCategoryCode: data.domeCategoryCode,
+      });
     }
 
     // Fire-and-forget score drop check
