@@ -27,6 +27,7 @@ import { hasSalesAssets } from '@/lib/products/sales-assets';
 import NameDiagnosisBadge, { type NameBadgeData } from '@/components/products/NameDiagnosisBadge';
 import TuningBadge, { type TuningBadgeData } from '@/components/products/TuningBadge';
 import CareSideStrip from '@/components/products/CareSideStrip';
+import './products-d1.css';
 import InventoryBadge, { inventoryBadgeRank, OptionSoldOutBadge } from '@/components/products/InventoryBadge';
 import { hasPartialOptionSoldOut, type OptionStockSummary } from '@/lib/sources/option-stock';
 import BadgeRail, { type BadgeRailItem } from '@/components/common/BadgeRail';
@@ -3130,7 +3131,7 @@ function ProductsPageInner() {
   );
 
   return (
-    <div className={`flex h-full${isGarden ? '' : ' gd-care'}`} style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
+    <div className="flex h-full gd-care" style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
       {/* R-3 (rev58 운영자 스크린샷) — 패널이 열리면 목록을 밀어내 순마진·판매가
           등 우측 컬럼이 패널 뒤로 가려지지 않게 한다(압축모드 대신 margin-right
           — 구현 단순 + 맥락 유지, #245). 패널 폭(min(720px,50vw))과 동일 값. */}
@@ -3203,7 +3204,7 @@ function ProductsPageInner() {
                     }>
                     <Send size={13} /> 준비된 것 일괄 발행 {gardenCounts.ready}
                   </button>
-                  <Link href="/products/new" className="flex items-center gap-1.5 px-4 py-2 text-white rounded-xl text-sm font-bold transition"
+                  <Link href="/products/new" className="gd-care__btn--red flex items-center gap-1.5 px-4 py-2 text-white rounded-xl text-sm font-bold transition"
                     style={{ background: '#F63B28' }}>
                     <Plus size={14} /> 상품 등록
                   </Link>
@@ -3253,7 +3254,7 @@ function ProductsPageInner() {
               null(미발행 상태) — notReady(입력정보 부족)와는 다른 축이다. */}
           {isGarden && gardenCounts.unpublished > 0 && (
             <Link href="/products/new"
-              className="flex items-center gap-1.5 mt-2 px-3 py-2 rounded-xl text-xs font-bold transition w-fit"
+              className="gd-care__notice flex items-center gap-1.5 mt-2 px-3 py-2 rounded-xl text-xs font-bold transition w-fit"
               style={{ border: '1.5px solid #fecdd3', background: '#fff1f2', color: '#be123c' }}>
               <PackageX size={13} /> 검수 대기 {gardenCounts.unpublished}건 — 씨앗심기에서 확인
             </Link>
@@ -3289,14 +3290,14 @@ function ProductsPageInner() {
                 #266)하므로 작업 단계 기준(준비 미흡/발행 가능)으로 교체.
                 꽃밭 돌보기 뷰의 건수가 새어 보이던 문제의 근본 원인이었음. */}
             {isGarden ? (
-              <div className="flex rounded-xl overflow-x-auto lg:overflow-hidden" style={{ background: '#fff', border: '1.5px solid #F8DCE5' }}>
+              <div className="gd-care__tabs flex rounded-xl overflow-x-auto lg:overflow-hidden" style={{ background: '#fff', border: '1.5px solid #F8DCE5' }}>
                 {([
                   ['notReady', '준비 미흡', gardenCounts.notReady, 'bg-rose-500'],
                   ['reviewPending', '검수 승인 대기', gardenCounts.reviewPending, 'bg-amber-500'],
                   ['ready', '발행 가능', gardenCounts.ready, 'bg-green-500'],
                   ['all', '전체', gardenCounts.all, 'bg-gray-400'],
                 ] as const).map(([key, label, count, dot]) => (
-                  <button key={key} onClick={() => setGardenReadiness(key)}
+                  <button key={key} onClick={() => setGardenReadiness(key)} aria-pressed={gardenReadiness === key}
                     className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap"
                     style={{ background: gardenReadiness === key ? '#F63B28' : 'transparent', color: gardenReadiness === key ? '#fff' : '#6B6B6B' }}>
                     {gardenReadiness === key
@@ -3502,12 +3503,12 @@ function ProductsPageInner() {
             losing the grouping UI on small screens is acceptable. */}
         <div className="lg:hidden kk-readable">
           {loading ? (
-            <div className="py-12 text-center" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 16 }}>
+            <div className="gd-mcard py-12 text-center" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 16 }}>
               <RefreshCw size={20} className="animate-spin mx-auto mb-2" style={{ color: '#FFB3CE' }} />
               <p className="text-sm" style={{ color: '#B0A0A8' }}>불러오는 중...</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="py-12 text-center" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 16 }}>
+            <div className="gd-mcard py-12 text-center" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 16 }}>
               <Package size={28} className="mx-auto mb-2" style={{ color: '#F8DCE5' }} />
               <p className="text-sm" style={{ color: '#B0A0A8' }}>표시할 상품이 없습니다</p>
               {tab !== 'all' && <button onClick={() => setTab('all')} className="mt-2 text-xs underline" style={{ color: '#F63B28' }}>전체 보기</button>}
@@ -3522,6 +3523,8 @@ function ProductsPageInner() {
                 return (
                   <article
                     key={p.id}
+                    className="gd-mcard"
+                    data-selected={isSel || undefined}
                     style={{
                       background: '#fff',
                       border: isSel ? '1.5px solid #F63B28' : '1.5px solid #F8DCE5',
@@ -3669,6 +3672,7 @@ function ProductsPageInner() {
                     <div style={{ display: 'flex', gap: 6, marginTop: 10, borderTop: '1px solid #F8DCE5', paddingTop: 10 }}>
                       <Link
                         href={`/products/new?edit=${p.id}`}
+                        className="gd-mcard__act"
                         aria-label="수정"
                         style={{
                           flex: 1, minHeight: 44, minWidth: 44,
@@ -3683,6 +3687,7 @@ function ProductsPageInner() {
                       </Link>
                       <Link
                         href={`/studio?product=${p.id}`}
+                        className="gd-mcard__act"
                         aria-label="온실 아틀리에"
                         style={{
                           flex: 1, minHeight: 44, minWidth: 44,
@@ -3697,6 +3702,7 @@ function ProductsPageInner() {
                       </Link>
                       <button
                         onClick={() => deleteProduct(p.id)}
+                        className="gd-mcard__act gd-mcard__act--del"
                         aria-label="삭제"
                         style={{
                           minHeight: 44, minWidth: 44,
