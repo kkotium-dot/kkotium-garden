@@ -31,6 +31,7 @@ import {
   AlertTriangle,
   Check,
 } from "lucide-react";
+import StudioWindow from "@/components/studio/atelier/StudioWindow";
 import strings from "@/lib/i18n/studio-strings.ko.json";
 import {
   resolveAdditionalImages,
@@ -102,6 +103,13 @@ export default function ThumbnailGalleryBoard({ productId, onSaved }: ThumbnailG
     return original.main !== draft.main || original.extras.join("\n") !== draft.extras.join("\n");
   }, [original, draft]);
 
+  // Which cut is shown large. Viewing only: it never changes the draft.
+  const [viewing, setViewing] = useState<string | null>(null);
+  const cuts = draft ? [...(draft.main ? [draft.main] : []), ...draft.extras] : [];
+  const shown = viewing && cuts.includes(viewing) ? viewing : cuts[0];
+  const cutLabel = (url: string) =>
+    draft && url === draft.main ? s.hero : fmt(s.extra, { n: (draft?.extras.indexOf(url) ?? 0) + 1 });
+
   const total = draft ? (draft.main ? 1 : 0) + draft.extras.length : 0;
 
   const promote = (index: number) => {
@@ -159,99 +167,67 @@ export default function ThumbnailGalleryBoard({ productId, onSaved }: ThumbnailG
     setMeta((m) => (m[url] ? m : { ...m, [url]: { w, h } }));
   };
 
-  const subColumns = draft && draft.extras.length > 4 ? 3 : 2;
   const seedHref = `/products/new?edit=${encodeURIComponent(productId)}&focus=image`;
 
   return (
-    <section
-      aria-label={s.title}
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: 14,
-        padding: 16,
-        display: "flex",
-        flexDirection: "column",
-        gap: 14,
-      }}
-    >
-      <header style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0 }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "var(--gp-ink-900)" }}>{s.title}</h3>
-          <p style={{ margin: "3px 0 0", fontSize: 13, color: "var(--gp-ink-500)", wordBreak: "keep-all" }}>{s.subtitle}</p>
-        </div>
-        <span
-          style={{
-            fontSize: 13,
-            fontWeight: 800,
-            padding: "4px 10px",
-            borderRadius: 999,
-            background: "var(--gp-pink-50)",
-            color: "var(--gp-red-600)",
-            border: "1px solid var(--gp-pink-200)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {fmt(s.count, { n: total, max: MAX_TOTAL })}
-        </span>
-      </header>
+    <>
+      <StudioWindow title={s.title}>
+        <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", padding: "10px 16px", borderBottom: "1px solid var(--gd-pink-mid)" }}>
+          <p style={{ margin: 0, fontSize: 12.5, color: "var(--gd-ink-62)", wordBreak: "keep-all" }}>{s.subtitle}</p>
+          <span className="gd-tag">{fmt(s.count, { n: total, max: MAX_TOTAL })}</span>
+        </header>
 
-      {loading && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--gp-ink-500)", fontSize: 13, padding: "24px 0" }}>
-          <Loader2 size={16} className="animate-spin" /> {s.loading}
-        </div>
-      )}
-
-      {!loading && loadError && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--gp-red-600)" }}>
-          <AlertTriangle size={16} /> {s.loadError}
-        </div>
-      )}
-
-      {!loading && !loadError && draft && total === 0 && (
-        <div style={{ textAlign: "center", padding: "28px 12px", color: "var(--gp-ink-500)" }}>
-          <ImageOff size={32} color="var(--gp-pink-300)" />
-          <p style={{ margin: "8px 0 2px", fontSize: 14, fontWeight: 700, color: "var(--gp-ink-700)" }}>{s.empty}</p>
-          <p style={{ margin: "0 0 12px", fontSize: 13, wordBreak: "keep-all" }}>{s.emptyHint}</p>
-          <SeedLink href={seedHref} />
-        </div>
-      )}
-
-      {!loading && !loadError && draft && total > 0 && (
-        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" }}>
-          {/* Hero slot */}
-          <div style={{ flex: "2 1 240px", minWidth: 220 }}>
-            {draft.main ? (
-              <Tile
-                url={draft.main}
-                hero
-                meta={meta[draft.main]}
-                onLoad={recordMeta}
-                label={s.hero}
-              />
-            ) : (
-              <EmptyTile text={s.empty} />
-            )}
+        {loading && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--gd-ink-62)", fontSize: 13, padding: "24px 16px" }}>
+            <Loader2 size={16} className="animate-spin" /> {s.loading}
           </div>
+        )}
 
-          {/* Sub grid */}
-          <div style={{ flex: "3 1 300px", minWidth: 260 }}>
+        {!loading && loadError && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--gd-red)", padding: 16 }}>
+            <AlertTriangle size={16} /> {s.loadError}
+          </div>
+        )}
+
+        {!loading && !loadError && draft && total === 0 && (
+          <div style={{ textAlign: "center", padding: "28px 12px", color: "var(--gd-ink-62)" }}>
+            <ImageOff size={32} color="var(--gd-pink)" />
+            <p style={{ margin: "8px 0 2px", fontSize: 14, fontWeight: 700, color: "var(--gd-ink)" }}>{s.empty}</p>
+            <p style={{ margin: "0 0 12px", fontSize: 13, wordBreak: "keep-all" }}>{s.emptyHint}</p>
+            <SeedLink href={seedHref} />
+          </div>
+        )}
+
+        {!loading && !loadError && draft && total > 0 && (
+          <>
+            <div className="gd-studio-pv">
+              <div className="gd-studio-pv__side">
+                {cuts.map((url) => (
+                  <button key={url} type="button" aria-pressed={url === shown} onClick={() => setViewing(url)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt="" />
+                    <span>{cutLabel(url)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="gd-studio-pv__main">
+                <div>
+                  {shown ? (
+                    <Tile key={shown} url={shown} hero={shown === draft.main} meta={meta[shown]} onLoad={recordMeta} label={cutLabel(shown)} />
+                  ) : (
+                    <EmptyTile text={s.empty} />
+                  )}
+                </div>
+              </div>
+            </div>
+
             {draft.extras.length === 0 ? (
-              <div
-                style={{
-                  border: "1.5px dashed var(--color-border-strong)",
-                  borderRadius: 12,
-                  padding: "28px 12px",
-                  textAlign: "center",
-                  color: "var(--gp-ink-500)",
-                  fontSize: 13,
-                }}
-              >
+              <div style={{ padding: "18px 12px", textAlign: "center", color: "var(--gd-ink-62)", fontSize: 13 }}>
                 <p style={{ margin: "0 0 10px" }}>{s.noExtras}</p>
                 <SeedLink href={seedHref} />
               </div>
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: `repeat(${subColumns}, minmax(0, 1fr))`, gap: 10 }}>
+              <div className="gd-studio-film">
                 {draft.extras.map((url, i) => (
                   <Tile
                     key={url}
@@ -267,22 +243,7 @@ export default function ThumbnailGalleryBoard({ productId, onSaved }: ThumbnailG
                         <button
                           type="button"
                           onClick={() => promote(i)}
-                          style={{
-                            flex: 1,
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 4,
-                            fontSize: 12,
-                            fontWeight: 700,
-                            padding: "5px 6px",
-                            borderRadius: 8,
-                            border: "1px solid var(--gp-pink-200)",
-                            background: "var(--gp-pink-50)",
-                            color: "var(--gp-red-600)",
-                            cursor: "pointer",
-                            whiteSpace: "nowrap",
-                          }}
+                          style={{ ...secondaryBtn(false), flex: 1, justifyContent: "center", gap: 3, padding: "5px 4px", fontSize: 11.5, whiteSpace: "nowrap" }}
                         >
                           <Crown size={12} /> {s.setMain}
                         </button>
@@ -295,24 +256,14 @@ export default function ThumbnailGalleryBoard({ productId, onSaved }: ThumbnailG
                 ))}
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </StudioWindow>
 
       {!loading && !loadError && draft && total > 0 && (
-        <footer
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 10,
-            flexWrap: "wrap",
-            borderTop: "1px solid var(--color-border)",
-            paddingTop: 12,
-          }}
-        >
-          <span style={{ fontSize: 13, color: saveState === "error" ? "var(--gp-red-600)" : "var(--gp-ink-500)", display: "inline-flex", alignItems: "center", gap: 6 }}>
-            {saveState === "saved" && <><Check size={14} color="var(--color-success, #16a34a)" /> {s.saved}</>}
+        <footer className="gd-studio-cut" style={{ position: "relative", justifyContent: "space-between" }}>
+          <span style={{ fontSize: 13, color: saveState === "error" ? "var(--gd-red)" : "var(--gd-ink-62)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {saveState === "saved" && <><Check size={14} color="var(--gd-ink)" /> {s.saved}</>}
             {saveState === "error" && <><AlertTriangle size={14} /> {s.saveError}</>}
             {saveState === "idle" && dirty && s.dirty}
           </span>
@@ -331,7 +282,7 @@ export default function ThumbnailGalleryBoard({ productId, onSaved }: ThumbnailG
           </div>
         </footer>
       )}
-    </section>
+    </>
   );
 }
 
@@ -357,16 +308,14 @@ function Tile({
   return (
     <div
       style={{
-        borderRadius: 12,
         overflow: "hidden",
-        background: "var(--color-surface)",
-        border: hero ? "2px solid var(--gp-red-500)" : "1px solid var(--color-border)",
-        boxShadow: hero ? "0 6px 18px rgba(230, 35, 16, 0.14)" : "0 1px 3px rgba(0,0,0,0.05)",
+        background: "var(--gd-paper)",
+        border: hero ? "2px solid var(--gd-red)" : "var(--gd-line)",
         display: "flex",
         flexDirection: "column",
       }}
     >
-      <div style={{ position: "relative", aspectRatio: "1 / 1", background: "var(--gp-pink-50)" }}>
+      <div style={{ position: "relative", aspectRatio: "1 / 1", background: "var(--gd-win-stripe)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={url}
@@ -386,7 +335,7 @@ function Tile({
             fontWeight: 800,
             padding: hero ? "4px 9px" : "3px 7px",
             borderRadius: 999,
-            background: hero ? "var(--gp-red-500)" : "rgba(26,26,26,0.72)",
+            background: hero ? "var(--gd-red)" : "var(--gd-ink)",
             color: "#fff",
           }}
         >
@@ -414,10 +363,9 @@ function Warn({ text }: { text: string }) {
         fontSize: 11,
         fontWeight: 700,
         padding: "2px 6px",
-        borderRadius: 6,
-        background: "rgba(255, 244, 214, 0.95)",
-        color: "#8a5a00",
-        border: "1px solid #f3d27a",
+        background: "var(--gd-paper)",
+        color: "var(--gd-red)",
+        border: "1px dashed var(--gd-red)",
       }}
     >
       <AlertTriangle size={10} /> {text}
@@ -430,12 +378,11 @@ function EmptyTile({ text }: { text: string }) {
     <div
       style={{
         aspectRatio: "1 / 1",
-        borderRadius: 12,
-        border: "1.5px dashed var(--color-border-strong)",
+        border: "1px dashed var(--gd-ink)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        color: "var(--gp-ink-500)",
+        color: "var(--gd-ink-62)",
         fontSize: 13,
       }}
     >
@@ -459,10 +406,10 @@ function IconBtn({ title, disabled, onClick, children }: { title: string; disabl
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: 8,
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
-        color: "var(--gp-ink-700)",
+        borderRadius: 14,
+        border: "var(--gd-line)",
+        background: "var(--gd-paper)",
+        color: "var(--gd-ink)",
         cursor: disabled ? "not-allowed" : "pointer",
         opacity: disabled ? 0.35 : 1,
       }}
@@ -482,7 +429,7 @@ function SeedLink({ href }: { href: string }) {
         gap: 6,
         fontSize: 13,
         fontWeight: 700,
-        color: "var(--gp-red-600)",
+        color: "var(--gd-red)",
         textDecoration: "none",
       }}
     >
@@ -493,17 +440,10 @@ function SeedLink({ href }: { href: string }) {
 
 function primaryBtn(disabled: boolean): React.CSSProperties {
   return {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 6,
-    fontSize: 13,
-    fontWeight: 800,
-    padding: "8px 14px",
-    borderRadius: 10,
-    border: "none",
-    background: disabled ? "var(--color-border)" : "var(--gp-red-500)",
-    color: disabled ? "var(--gp-ink-500)" : "#fff",
-    cursor: disabled ? "not-allowed" : "pointer",
+    ...secondaryBtn(disabled),
+    border: "1px solid var(--gd-red)",
+    background: "var(--gd-red)",
+    color: "#fff",
   };
 }
 
@@ -513,13 +453,13 @@ function secondaryBtn(disabled: boolean): React.CSSProperties {
     alignItems: "center",
     gap: 6,
     fontSize: 13,
-    fontWeight: 700,
-    padding: "8px 12px",
-    borderRadius: 10,
-    border: "1px solid var(--color-border)",
-    background: "var(--color-surface)",
-    color: "var(--gp-ink-700)",
+    fontWeight: 600,
+    padding: "8px 14px",
+    borderRadius: 19,
+    border: "var(--gd-line)",
+    background: "var(--gd-paper)",
+    color: "var(--gd-ink)",
     cursor: disabled ? "not-allowed" : "pointer",
-    opacity: disabled ? 0.5 : 1,
+    opacity: disabled ? 0.45 : 1,
   };
 }

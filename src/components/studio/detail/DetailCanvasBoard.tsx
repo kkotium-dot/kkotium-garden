@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import s from './DetailCanvas.strings.ko.json';
 import DetailPreviewFrame from './DetailPreviewFrame';
+import StudioWindow from '@/components/studio/atelier/StudioWindow';
 import {
   applyFirstCut,
   descriptionMarkup,
@@ -56,40 +57,27 @@ const MOBILE_WIDTH = 390;
 const fmt = (t: string, vars: Record<string, string | number>) =>
   t.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 
-const card: CSSProperties = {
-  background: 'var(--color-surface)',
-  border: '1px solid var(--color-border)',
-  borderRadius: 14,
-  padding: 14,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  minWidth: 0,
-};
-
 const inputStyle: CSSProperties = {
   width: '100%',
+  boxSizing: 'border-box',
   padding: '8px 10px',
   fontSize: 13,
-  color: 'var(--gp-ink-900)',
-  background: '#fff',
-  border: '1px solid var(--color-border)',
-  borderRadius: 10,
-  outline: 'none',
-  boxSizing: 'border-box',
-  fontFamily: 'inherit',
+  color: 'var(--gd-ink)',
+  background: 'var(--gd-paper)',
+  border: 'var(--gd-line)',
+  borderRadius: 0,
+  outlineColor: 'var(--gd-red)',
 };
 
 const noticeStyle: CSSProperties = {
-  margin: 0,
   display: 'flex',
   gap: 6,
+  alignItems: 'flex-start',
+  margin: 0,
   fontSize: 11.5,
-  lineHeight: 1.6,
-  color: '#92400e',
-  background: '#FFFBEB',
-  border: '1px solid #FDE68A',
-  borderRadius: 10,
+  lineHeight: 1.5,
+  color: 'var(--gd-red)',
+  border: '1px dashed var(--gd-red)',
   padding: '8px 10px',
   wordBreak: 'keep-all',
 };
@@ -99,26 +87,26 @@ function btn(kind: 'primary' | 'ghost' | 'quiet', disabled = false): CSSProperti
     display: 'inline-flex',
     alignItems: 'center',
     gap: 5,
-    padding: '6px 11px',
-    borderRadius: 9,
+    padding: '7px 14px',
+    borderRadius: 19,
     fontSize: 12,
-    fontWeight: 700,
+    fontWeight: 600,
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.45 : 1,
     whiteSpace: 'nowrap',
   };
-  if (kind === 'primary') return { ...base, border: 'none', background: 'var(--gp-red-500, #E62310)', color: '#fff' };
-  if (kind === 'ghost') return { ...base, border: '1px solid var(--color-border)', background: '#fff', color: 'var(--gp-ink-700)' };
-  return { ...base, border: 'none', background: 'transparent', color: 'var(--gp-ink-500)', padding: '4px 6px' };
+  if (kind === 'primary') return { ...base, border: '1px solid var(--gd-red)', background: 'var(--gd-red)', color: '#fff' };
+  if (kind === 'ghost') return { ...base, border: 'var(--gd-line)', background: 'var(--gd-paper)', color: 'var(--gd-ink)' };
+  return { ...base, border: 'none', background: 'transparent', color: 'var(--gd-ink-62)', padding: '4px 6px' };
 }
 
 function SectionCard({ title, hint, children, right }: { title: string; hint?: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <section style={card}>
+    <section className="gd-studio-sec">
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
         <div style={{ minWidth: 0 }}>
-          <h4 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: 'var(--gp-ink-900)' }}>{title}</h4>
-          {hint && <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--gp-ink-500)', lineHeight: 1.5, wordBreak: 'keep-all' }}>{hint}</p>}
+          <h4 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: 'var(--gd-ink)' }}>{title}</h4>
+          {hint && <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--gd-ink-62)', lineHeight: 1.5, wordBreak: 'keep-all' }}>{hint}</p>}
         </div>
         {right}
       </header>
@@ -195,13 +183,13 @@ function ImagesSection({
   return (
     <SectionCard title={t.title} hint={t.hint}>
       {compositeImage && (
-        <p style={{ margin: 0, fontSize: 11.5, color: 'var(--gp-ink-500)', background: 'var(--cream, #faf7f2)', padding: '6px 9px', borderRadius: 8 }}>
+        <p style={{ margin: 0, fontSize: 11.5, color: 'var(--gd-ink-62)', background: 'var(--gd-blush)', padding: '6px 9px', borderRadius: 0 }}>
           {t.composite}
         </p>
       )}
 
       {list.length === 0 ? (
-        <p style={{ margin: 0, fontSize: 12, color: 'var(--gp-ink-500)' }}>{t.empty}</p>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--gd-ink-62)' }}>{t.empty}</p>
       ) : (
         <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {list.map((u, i) => {
@@ -209,9 +197,9 @@ function ImagesSection({
             return (
               <li
                 key={`${u}-${i}`}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 6, border: '1px solid var(--color-border)', borderRadius: 10, minWidth: 0 }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 6, border: '1px solid var(--gd-pink-mid)', borderRadius: 0, minWidth: 0 }}
               >
-                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gp-ink-500)', width: 30, textAlign: 'center', flexShrink: 0 }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gd-ink-62)', width: 30, textAlign: 'center', flexShrink: 0 }}>
                   {fmt(t.index, { n: i + 1 })}
                 </span>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -222,14 +210,14 @@ function ImagesSection({
                     const nw = e.currentTarget.naturalWidth;
                     if (nw) setWidths((m) => (m[u] ? m : { ...m, [u]: nw }));
                   }}
-                  style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 6, flexShrink: 0, background: 'var(--gp-pink-50)' }}
+                  style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 0, flexShrink: 0, background: 'var(--gd-win-stripe)' }}
                 />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 11, color: 'var(--gp-ink-500)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={u}>
+                  <div style={{ fontSize: 11, color: 'var(--gd-ink-62)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={u}>
                     {u.split('/').pop()}
                   </div>
                   {w ? (
-                    <div style={{ fontSize: 11, marginTop: 2, color: w < PC_WIDTH ? '#b45309' : 'var(--gp-ink-500)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <div style={{ fontSize: 11, marginTop: 2, color: w < PC_WIDTH ? 'var(--gd-red)' : 'var(--gd-ink-62)', display: 'flex', alignItems: 'center', gap: 4 }}>
                       {w < PC_WIDTH && <AlertTriangle size={11} />}
                       {fmt(t.width, { w })}{w < PC_WIDTH ? ` · ${t.narrow}` : ''}
                     </div>
@@ -269,19 +257,19 @@ function ImagesSection({
           >
             <Star size={13} /> {t.firstCut}
           </button>
-          <span style={{ fontSize: 11, color: 'var(--gp-ink-500)', flex: 1, minWidth: 180, lineHeight: 1.5 }}>
+          <span style={{ fontSize: 11, color: 'var(--gd-ink-62)', flex: 1, minWidth: 180, lineHeight: 1.5 }}>
             {firstCutDone ? t.firstCutDone : t.firstCutHint}
           </span>
         </div>
       )}
 
       {/* Track B — external banner insert. */}
-      <div style={{ borderTop: '1px dashed var(--color-border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ borderTop: '1px dashed var(--gd-ink)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div>
-          <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--gp-ink-900)', display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--gd-ink)', display: 'flex', alignItems: 'center', gap: 5 }}>
             <ImagePlus size={14} /> {t.insertTitle}
           </div>
-          <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--gp-ink-500)' }}>{t.insertHint}</p>
+          <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--gd-ink-62)' }}>{t.insertHint}</p>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <input
@@ -300,7 +288,7 @@ function ImagesSection({
             }}
             style={{ ...inputStyle, flex: '1 1 220px', width: 'auto' }}
           />
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--gp-ink-700)' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--gd-ink)' }}>
             {t.position}
             <select value={position} onChange={(e) => setPosition(Number(e.target.value))} style={{ ...inputStyle, width: 'auto', padding: '6px 8px' }}>
               <option value={0}>{t.posFirst}</option>
@@ -324,8 +312,8 @@ function ImagesSection({
             onChange={(e) => void onFile(e.target.files?.[0])}
           />
         </div>
-        {urlError && <p style={{ margin: 0, fontSize: 11.5, color: '#b91c1c' }}>{t.badUrl}</p>}
-        {uploadError && <p style={{ margin: 0, fontSize: 11.5, color: '#b91c1c' }}>{t.uploadError}</p>}
+        {urlError && <p style={{ margin: 0, fontSize: 11.5, color: 'var(--gd-red)' }}>{t.badUrl}</p>}
+        {uploadError && <p style={{ margin: 0, fontSize: 11.5, color: 'var(--gd-red)' }}>{t.uploadError}</p>}
       </div>
     </SectionCard>
   );
@@ -336,14 +324,14 @@ function QaList({ label, items, onChange }: { label: string; items: QaItem[]; on
   const t = s.qna;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--gp-ink-700)' }}>{label}</div>
-      {items.length === 0 && <p style={{ margin: 0, fontSize: 11.5, color: 'var(--gp-ink-500)' }}>{t.empty}</p>}
+      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--gd-ink)' }}>{label}</div>
+      {items.length === 0 && <p style={{ margin: 0, fontSize: 11.5, color: 'var(--gd-ink-62)' }}>{t.empty}</p>}
       {items.map((it, i) => {
         const incomplete = (it.q.trim() === '') !== (it.a.trim() === '');
         return (
-          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 8, borderRadius: 10, background: 'var(--cream, #faf7f2)' }}>
+          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 8, borderRadius: 0, background: 'var(--gd-blush)' }}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--gp-ink-500)', width: 16 }}>Q</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--gd-ink-62)', width: 16 }}>Q</span>
               <input
                 value={it.q}
                 placeholder={t.q}
@@ -355,7 +343,7 @@ function QaList({ label, items, onChange }: { label: string; items: QaItem[]; on
               </button>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--gp-ink-500)', width: 16, paddingTop: 8 }}>A</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--gd-ink-62)', width: 16, paddingTop: 8 }}>A</span>
               <textarea
                 value={it.a}
                 placeholder={t.a}
@@ -364,7 +352,7 @@ function QaList({ label, items, onChange }: { label: string; items: QaItem[]; on
                 style={{ ...inputStyle, resize: 'vertical', marginRight: 30 }}
               />
             </div>
-            {incomplete && <p style={{ margin: '0 0 0 22px', fontSize: 11, color: '#b45309' }}>{t.incomplete}</p>}
+            {incomplete && <p style={{ margin: '0 0 0 22px', fontSize: 11, color: 'var(--gd-red)' }}>{t.incomplete}</p>}
           </div>
         );
       })}
@@ -409,7 +397,7 @@ function PreviewSection({ state }: { state: DetailCanvasState }) {
       title={t.title}
       hint={t.subtitle}
       right={
-        <div style={{ display: 'flex', gap: 3, background: 'var(--gp-pink-50)', padding: 3, borderRadius: 10, flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: 4, flexShrink: 0, flexWrap: 'wrap' }}>
           {modes.map(([k, label, icon]) => {
             const active = mode === k;
             return (
@@ -418,13 +406,7 @@ function PreviewSection({ state }: { state: DetailCanvasState }) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setMode(k)}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 9px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                  fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
-                  background: active ? '#fff' : 'transparent',
-                  color: active ? 'var(--gp-red-600, #c81e0f)' : 'var(--gp-ink-500)',
-                  boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                }}
+                style={{ ...btn('ghost'), padding: '5px 11px', ...(active ? { background: 'var(--gd-ink)', color: '#fff' } : {}) }}
               >
                 {icon} {label}
               </button>
@@ -438,11 +420,11 @@ function PreviewSection({ state }: { state: DetailCanvasState }) {
           {copyState === 'ok' ? <Check size={13} /> : <Copy size={13} />}
           {copyState === 'ok' ? t.copied : t.copy}
         </button>
-        <span style={{ fontSize: 11, color: 'var(--gp-ink-500)', flex: 1, minWidth: 200, lineHeight: 1.5 }}>{t.copyHint}</span>
+        <span style={{ fontSize: 11, color: 'var(--gd-ink-62)', flex: 1, minWidth: 200, lineHeight: 1.5 }}>{t.copyHint}</span>
       </div>
-      {copyState === 'error' && <p style={{ margin: 0, fontSize: 11.5, color: '#b91c1c' }}>{t.copyError}</p>}
+      {copyState === 'error' && <p style={{ margin: 0, fontSize: 11.5, color: 'var(--gd-red)' }}>{t.copyError}</p>}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--gp-ink-500)', minHeight: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--gd-ink-62)', minHeight: 16 }}>
         {state.previewLoading && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <Loader2 size={12} className="animate-spin" /> {t.loading}
@@ -459,7 +441,7 @@ function PreviewSection({ state }: { state: DetailCanvasState }) {
       )}
 
       {state.previewError && !html ? (
-        <p style={{ margin: 0, fontSize: 12, color: '#b91c1c' }}>{t.error}</p>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--gd-red)' }}>{t.error}</p>
       ) : html ? (
         mode === 'both' ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2.2fr) minmax(0, 1fr)', gap: 12, alignItems: 'start' }}>
@@ -487,15 +469,15 @@ export default function DetailCanvasBoard({ state }: { state: DetailCanvasState 
 
   if (state.loading && !draft) {
     return (
-      <section style={{ ...card, flexDirection: 'row', alignItems: 'center', color: 'var(--gp-ink-500)', fontSize: 13 }}>
+      <section className="gd-studio-box" style={{ display: 'flex', gap: 8, alignItems: 'center', padding: 16, color: 'var(--gd-ink-62)', fontSize: 13 }}>
         <Loader2 size={16} className="animate-spin" /> {b.loading}
       </section>
     );
   }
   if (state.loadError || !draft) {
     return (
-      <section style={card}>
-        <p style={{ margin: 0, fontSize: 13, color: '#b91c1c' }}>{b.loadError}</p>
+      <section className="gd-studio-box gd-studio-sec">
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--gd-red)' }}>{b.loadError}</p>
         <div>
           <button type="button" onClick={state.reload} style={btn('ghost')}>
             <RotateCcw size={13} /> {b.retry}
@@ -508,31 +490,12 @@ export default function DetailCanvasBoard({ state }: { state: DetailCanvasState 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
       {/* Toolbar — sticky so save/revert stay reachable while scrolling. */}
-      <section
-        style={{
-          ...card,
-          position: 'sticky',
-          top: 0,
-          zIndex: 4,
-          flexDirection: 'row',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 10,
-          boxShadow: dirty ? '0 4px 14px rgba(0,0,0,0.06)' : 'none',
-        }}
-      >
+      <section className="gd-studio-cut" style={{ position: 'sticky', top: 0, zIndex: 6 }}>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--gp-ink-900)' }}>{b.title}</h3>
-          <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--gp-ink-500)', lineHeight: 1.5, wordBreak: 'keep-all' }}>{b.subtitle}</p>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--gd-ink)' }}>{b.title}</h3>
+          <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--gd-ink-62)', lineHeight: 1.5, wordBreak: 'keep-all' }}>{b.subtitle}</p>
         </div>
-        <span
-          style={{
-            fontSize: 11.5, fontWeight: 800, padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap',
-            background: dirty ? '#FFF7ED' : 'var(--gp-pink-50)',
-            color: dirty ? '#b45309' : 'var(--gp-ink-500)',
-            border: `1px solid ${dirty ? '#FED7AA' : 'var(--color-border)'}`,
-          }}
-        >
+        <span className={dirty ? 'gd-tag gd-tag--red' : 'gd-tag'}>
           {dirty ? b.dirty : b.clean}
         </span>
         <button
@@ -554,7 +517,7 @@ export default function DetailCanvasBoard({ state }: { state: DetailCanvasState 
             role="status"
             style={{
               flexBasis: '100%', margin: 0, fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 5,
-              color: state.saveState === 'saved' ? '#15803D' : '#b91c1c',
+              color: state.saveState === 'saved' ? 'var(--gd-ink)' : 'var(--gd-red)',
             }}
           >
             {state.saveState === 'saved' ? <Check size={12} /> : <AlertTriangle size={12} />}
@@ -563,6 +526,7 @@ export default function DetailCanvasBoard({ state }: { state: DetailCanvasState 
         )}
       </section>
 
+      <StudioWindow title={b.title}>
       <SectionCard title={s.hook.title} hint={s.hook.hint}>
         <input
           value={draft.hookPhrase}
@@ -583,12 +547,12 @@ export default function DetailCanvasBoard({ state }: { state: DetailCanvasState 
       <SectionCard
         title={s.description.title}
         hint={markup !== 'none' ? s.description.storeHint : s.description.hint}
-        right={<span style={{ fontSize: 11, color: 'var(--gp-ink-500)', whiteSpace: 'nowrap' }}>{fmt(s.description.chars, { n: draft.description.length })}</span>}
+        right={<span style={{ fontSize: 11, color: 'var(--gd-ink-62)', whiteSpace: 'nowrap' }}>{fmt(s.description.chars, { n: draft.description.length })}</span>}
       >
         {markup !== 'none' ? (
           <>
             {/* Q: imported store HTML -> read-only real render, no raw HTML editing */}
-            <p style={{ margin: 0, fontSize: 12.5, fontWeight: 800, color: 'var(--gp-ink-900)' }}>{s.description.storeTitle}</p>
+            <p style={{ margin: 0, fontSize: 12.5, fontWeight: 800, color: 'var(--gd-ink)' }}>{s.description.storeTitle}</p>
             <DetailPreviewFrame html={draft.description} width={PC_WIDTH} label={s.description.storeTitle} />
             <div>
               <button
@@ -606,7 +570,7 @@ export default function DetailCanvasBoard({ state }: { state: DetailCanvasState 
           <>
             {state.storeHtml && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 11.5, color: 'var(--gp-ink-500)', flex: 1, minWidth: 180 }}>{s.description.keptNote}</span>
+                <span style={{ fontSize: 11.5, color: 'var(--gd-ink-62)', flex: 1, minWidth: 180 }}>{s.description.keptNote}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -636,6 +600,7 @@ export default function DetailCanvasBoard({ state }: { state: DetailCanvasState 
       </SectionCard>
 
       <PreviewSection state={state} />
+      </StudioWindow>
     </div>
   );
 }

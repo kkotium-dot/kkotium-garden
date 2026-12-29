@@ -16,14 +16,15 @@ import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, CircleDashed, ExternalLink, Loader2 } from 'lucide-react';
 import s from './DetailCanvas.strings.ko.json';
+import StudioWindow from '@/components/studio/atelier/StudioWindow';
 import { coverageText, termCovered } from './detail-draft';
 import type { DetailCanvasState } from './useDetailCanvas';
 
 const fmt = (t: string, vars: Record<string, string | number>) =>
   t.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 
-const label: CSSProperties = { fontSize: 11.5, fontWeight: 800, color: 'var(--gp-ink-700)', margin: 0 };
-const hint: CSSProperties = { fontSize: 11, color: 'var(--gp-ink-500)', margin: '2px 0 0', lineHeight: 1.5, wordBreak: 'keep-all' };
+const label: CSSProperties = { fontSize: 11.5, fontWeight: 800, color: 'var(--gd-ink)', margin: 0 };
+const hint: CSSProperties = { fontSize: 11, color: 'var(--gd-ink-62)', margin: '2px 0 0', lineHeight: 1.5, wordBreak: 'keep-all' };
 
 export default function SeedInfoPanel({ state }: { state: DetailCanvasState }) {
   const t = s.seed;
@@ -45,16 +46,16 @@ export default function SeedInfoPanel({ state }: { state: DetailCanvasState }) {
     : [];
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+    <StudioWindow title={t.title}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0, padding: 16 }}>
       <header>
-        <h2 style={{ margin: 0, fontSize: 13, fontWeight: 900, color: 'var(--gp-ink-900)' }}>{t.title}</h2>
         <p style={hint}>{t.subtitle}</p>
         {productId && (
           <Link
             href={`/products/new?edit=${encodeURIComponent(productId)}&focus=seo`}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 8,
-              fontSize: 12, fontWeight: 700, color: 'var(--gp-red-500)', textDecoration: 'none',
+              fontSize: 12, fontWeight: 700, color: 'var(--gd-red)', textDecoration: 'none',
             }}
           >
             <ExternalLink size={12} /> {t.edit}
@@ -70,7 +71,7 @@ export default function SeedInfoPanel({ state }: { state: DetailCanvasState }) {
         <>
           <div>
             <p style={label}>{t.productName}</p>
-            <p style={{ margin: '4px 0 0', fontSize: 12.5, fontWeight: 700, color: 'var(--gp-ink-900)', lineHeight: 1.5, wordBreak: 'break-all' }}>
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, fontWeight: 700, color: 'var(--gd-ink)', lineHeight: 1.5, wordBreak: 'break-all' }}>
               {seed.productName || t.none}
             </p>
           </div>
@@ -79,7 +80,7 @@ export default function SeedInfoPanel({ state }: { state: DetailCanvasState }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 }}>
               <p style={label}>{t.coverage}</p>
               {tags.length > 0 && (
-                <span style={{ fontSize: 11, fontWeight: 800, color: hit === tags.length ? '#15803D' : 'var(--gp-ink-500)' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: hit === tags.length ? 'var(--gd-ink)' : 'var(--gd-ink-62)' }}>
                   {fmt(t.coverageCount, { hit, total: tags.length })}
                 </span>
               )}
@@ -98,9 +99,9 @@ export default function SeedInfoPanel({ state }: { state: DetailCanvasState }) {
                       style={{
                         position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999,
                         fontSize: 11.5, fontWeight: 700,
-                        background: ok ? '#F0FDF4' : '#fff',
-                        color: ok ? '#15803D' : 'var(--gp-ink-500)',
-                        border: `1px solid ${ok ? '#BBF7D0' : 'var(--color-border)'}`,
+                        background: 'var(--gd-paper)',
+                        color: ok ? 'var(--gd-ink)' : 'var(--gd-ink-62)',
+                        border: ok ? 'var(--gd-line)' : '1px dashed var(--gd-ink)',
                       }}
                     >
                       {ok ? <CheckCircle2 size={11} /> : <CircleDashed size={11} />}
@@ -120,8 +121,8 @@ export default function SeedInfoPanel({ state }: { state: DetailCanvasState }) {
             <dl style={{ margin: '6px 0 0', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 10px', fontSize: 12 }}>
               {attrs.map(([k, v]) => (
                 <div key={k} style={{ display: 'contents' }}>
-                  <dt style={{ color: 'var(--gp-ink-500)' }}>{k}</dt>
-                  <dd style={{ margin: 0, color: v ? 'var(--gp-ink-900)' : 'var(--gp-ink-400, #9ca3af)', fontWeight: v ? 600 : 400, wordBreak: 'break-all' }}>
+                  <dt style={{ color: 'var(--gd-ink-62)' }}>{k}</dt>
+                  <dd style={{ margin: 0, color: v ? 'var(--gd-ink)' : 'var(--gd-ink-62)', fontWeight: v ? 600 : 400, wordBreak: 'break-all' }}>
                     {v ?? t.none}
                   </dd>
                 </div>
@@ -130,6 +131,7 @@ export default function SeedInfoPanel({ state }: { state: DetailCanvasState }) {
           </div>
         </>
       )}
-    </section>
+    </div>
+    </StudioWindow>
   );
 }
