@@ -194,6 +194,15 @@ export function inventoryBadgeRank(inv: InventoryBadgeData, product?: Dispositio
   return hasDisposition(v) ? BADGE_PRIORITY.disposition : BADGE_PRIORITY.stock;
 }
 
+/** D2 상품 목록: the list shows two colours only. Red = the badge is a warning. */
+export function inventoryBadgeTone(inv: InventoryBadgeData, mode: 'selling' | 'sourcing', product?: DispositionProduct): 'red' | 'ink' {
+  if (inventoryBadgeRank(inv, product) === BADGE_PRIORITY.disposition) return 'red';
+  if (mode === 'sourcing') return pickSourcingLevel(inv) === 'plenty' ? 'ink' : 'red';
+  if (isPollFailure(inv)) return 'red';
+  if (inv.status && inv.status !== STATUS_ACTIVE && inv.status !== 'unknown') return 'red';
+  return inv.isTrustworthy && pickLevel(inv) !== 'green' ? 'red' : 'ink';
+}
+
 export default function InventoryBadge({ inv, mode = 'selling', product, optionStock: optionStockProp, onFindSubstitute, hideOptionBadge }: InventoryBadgeProps) {
   // T (2026-12-12): the badges API now carries the daily option read, so every
   // caller shows the option pill without extra wiring; an explicit prop wins.

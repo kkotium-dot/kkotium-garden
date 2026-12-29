@@ -1,0 +1,41 @@
+/* D2 step 3 (상품 목록): the parts of /products that PageCare15 did not reach.
+   .gd-care now wraps both views (꽃밭 돌보기 and 정원 창고); its rules live in
+   globals.css. Inline styles are legacy, so the overrides carry !important. */
+
+.gd-care .gd-care__notice {
+  border: 1px solid var(--gd-red) !important; border-radius: 0 !important;
+  background: #fff !important; color: var(--gd-red) !important;
+}
+
+/* Below lg the table becomes a card stack: white paper, 1px ink, no shadow. */
+.gd-care .gd-mcard {
+  border: 1px solid var(--gd-ink) !important; border-radius: 0 !important;
+  box-shadow: none !important; color: var(--gd-ink);
+}
+.gd-care .gd-mcard[data-selected] { border-color: var(--gd-red) !important; outline: 1px solid var(--gd-red); }
+.gd-care .gd-mcard header > img, .gd-care .gd-mcard header > input + div { border-radius: 0 !important; }
+.gd-care .gd-mcard__act {
+  border: 1px solid var(--gd-ink) !important; border-radius: 999px !important;
+  background: transparent !important; color: var(--gd-ink) !important;
+}
+.gd-care .gd-mcard__act--del { border-color: var(--gd-red) !important; color: var(--gd-red) !important; }
+.gd-care .gd-mcard__act:hover { background: var(--gd-ink) !important; border-color: var(--gd-ink) !important; color: var(--gd-blush) !important; }
+
+/* LIST-STATE: two state colours in the list, red = warning, ink = the rest.
+   Not scoped to .gd-care: BadgeRail's "+N" popover is portalled to <body>. */
+.gd-tone { display: inline-flex; align-items: center; gap: 4px; }
+.gd-tone, .gd-tone * { color: var(--gd-ink) !important; }
+.gd-tone[data-tone="red"], .gd-tone[data-tone="red"] * { color: var(--gd-red) !important; }
+.gd-tone > span { background: #fff !important; border-color: rgba(32,16,16,.35) !important; }
+.gd-tone[data-tone="red"] > span { border-color: var(--gd-red) !important; }
+.gd-tone span[style*="50%"] { background: currentColor !important; }
+.gd-care .gd-care__tag .gd-tone > span { color: var(--gd-ink) !important; border-color: var(--gd-ink) !important; }
+.gd-care .gd-care__tag .gd-tone[data-tone="red"] > span { color: var(--gd-red) !important; border-color: var(--gd-red) !important; }
+
+.gd-care .gd-warn { color: var(--gd-red) !important; }
+.gd-care .gd-care__tag .gd-warn { border-color: var(--gd-red) !important; }
+.gd-care .gd-mchip { background: #fff; color: var(--gd-ink); border: 1px solid rgba(32,16,16,.35); }
+.gd-care .gd-mchip.is-red { color: var(--gd-red); border-color: var(--gd-red); }
+.gd-care .gd-act { color: var(--gd-ink); }
+.gd-care .gd-act--del { color: var(--gd-red); }
+.gd-care .gd-act:hover { background: var(--gd-blush); }

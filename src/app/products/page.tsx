@@ -27,7 +27,8 @@ import { hasSalesAssets } from '@/lib/products/sales-assets';
 import NameDiagnosisBadge, { type NameBadgeData } from '@/components/products/NameDiagnosisBadge';
 import TuningBadge, { type TuningBadgeData } from '@/components/products/TuningBadge';
 import CareSideStrip from '@/components/products/CareSideStrip';
-import InventoryBadge, { inventoryBadgeRank, OptionSoldOutBadge } from '@/components/products/InventoryBadge';
+import './products-d1.css';
+import InventoryBadge, { inventoryBadgeRank, inventoryBadgeTone, OptionSoldOutBadge } from '@/components/products/InventoryBadge';
 import { hasPartialOptionSoldOut, type OptionStockSummary } from '@/lib/sources/option-stock';
 import BadgeRail, { type BadgeRailItem } from '@/components/common/BadgeRail';
 import { decideDisposition, type DispositionAction } from '@/lib/products/disposition';
@@ -260,14 +261,12 @@ function getShippingInfo(p: Product): { label: string; color: string; icon: 'fre
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function HoneyBadge({ score, grade }: { score: number; grade: string }) {
-  const color: Record<string, string> = {
-    S: 'bg-purple-100 text-purple-700', A: 'bg-green-100 text-green-700',
-    B: 'bg-blue-100 text-blue-700',     C: 'bg-yellow-100 text-yellow-700',
-    D: 'bg-red-100 text-red-600',
-  };
+  const color: Record<string, true> = { S: true, A: true, B: true, C: true, D: true };
   return (
-    <span className={`inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded-lg shrink-0 ${color[grade] ?? color.D}`}>
-      {score}<span className="opacity-60">{grade}</span>
+    <span className="gd-tone" data-tone={grade in color && grade !== 'D' ? 'ink' : 'red'}>
+      <span className="inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 shrink-0 border">
+        {score}<span className="opacity-60">{grade}</span>
+      </span>
     </span>
   );
 }
@@ -280,12 +279,12 @@ function ZombieIndexCell({ data }: { data?: TuningBadgeData | null }) {
   if (!data) {
     return (
       <div className="flex justify-center">
-        <span className="text-xs" style={{ color: '#D4B0BC' }}>—</span>
+        <span className="text-xs" style={{ color: 'var(--gd-ink-62)' }}>—</span>
       </div>
     );
   }
-  const dotColor = data.isZombie ? '#B91C1C' : '#9CA3AF';
-  const numColor = data.isZombie ? '#B91C1C' : '#6B7280';
+  const dotColor = data.isZombie ? 'var(--gd-red)' : 'var(--gd-ink-62)';
+  const numColor = data.isZombie ? 'var(--gd-red)' : 'var(--gd-ink)';
   return (
     <div className="flex items-center justify-center gap-1" title={`좀비 지수 ${data.score}`}>
       <span style={{ width: 6, height: 6, borderRadius: 999, background: dotColor, display: 'inline-block', flexShrink: 0 }} />
@@ -298,7 +297,7 @@ function ZombieIndexCell({ data }: { data?: TuningBadgeData | null }) {
 // 꿀통/대시보드 exactly. A warehouse row is always a real Product (linked).
 function StatusDot({ product }: { product: Product }) {
   return (
-    <div className="flex items-center shrink-0">
+    <div className="gd-tone flex items-center shrink-0" data-tone={product.status === 'OUT_OF_STOCK' || product.status === 'INACTIVE' || product.status === 'HIDDEN' ? 'red' : 'ink'}>
       <StageBadge linked productStatus={product.status} naverProductId={product.naverProductId} size="sm" />
     </div>
   );
@@ -315,6 +314,11 @@ const NAVER_STATUS_KO: Record<string, string> = {
   SALE: '판매중', ON_SALE: '판매중', SUSPENSION: '판매중지', OUTOFSTOCK: '품절',
   CLOSE: '판매종료', PROHIBITION: '판매금지', DELETION: '삭제',
 };
+// D2 상품 목록: badges show red (warning) or ink, whatever the component's own
+// palette is. The wrapper travels with the node into BadgeRail's "+N" popover.
+function toned(tone: 'red' | 'ink', node: React.ReactNode) {
+  return <span className="gd-tone" data-tone={tone}>{node}</span>;
+}
 function chip(text: string, fg: string, bg: string, bd: string, key: string) {
   return (
     <span key={key} style={{
@@ -342,11 +346,11 @@ function hubBadgeItems(p: ScoredProduct, rd?: { ready: boolean; passed: number; 
       : { t: `발행 ${rd.passed}/${rd.total}`, fg: '#b45309', bg: '#FFFBEB', bd: '#fde68a' }
     : null;
   const items: BadgeRailItem[] = [
-    { key: 'origin', priority: BADGE_PRIORITY.origin, node: chip(o.t, o.fg, o.bg, o.bd, 'origin') },
-    { key: 'reg', priority: BADGE_PRIORITY.registration, node: chip(regChip.t, regChip.fg, regChip.bg, regChip.bd, 'reg') },
+    { key: 'origin', priority: BADGE_PRIORITY.origin, node: toned('ink', chip(o.t, o.fg, o.bg, o.bd, 'origin')) },
+    { key: 'reg', priority: BADGE_PRIORITY.registration, node: toned(registered && !live ? 'red' : 'ink', chip(regChip.t, regChip.fg, regChip.bg, regChip.bd, 'reg')) },
   ];
   if (readyChip) {
-    items.push({ key: 'ready', priority: BADGE_PRIORITY.readiness, node: chip(readyChip.t, readyChip.fg, readyChip.bg, readyChip.bd, 'ready') });
+    items.push({ key: 'ready', priority: BADGE_PRIORITY.readiness, node: toned(rd!.ready ? 'ink' : 'red', chip(readyChip.t, readyChip.fg, readyChip.bg, readyChip.bd, 'ready')) });
   }
   return items;
 }
@@ -384,7 +388,7 @@ function buildProductBadgeItems(p: ScoredProduct, ctx: ProductBadgeCtx): Array<B
     ctx.inventory && {
       key: 'inventory',
       priority: inventoryBadgeRank(ctx.inventory, dispositionInput),
-      node: <InventoryBadge inv={ctx.inventory} mode={ctx.mode} product={dispositionInput} hideOptionBadge />,
+      node: toned(inventoryBadgeTone(ctx.inventory, ctx.mode, dispositionInput), <InventoryBadge inv={ctx.inventory} mode={ctx.mode} product={dispositionInput} hideOptionBadge />),
     },
     // W (2026-12-12): option sold-out pill as its own rail item. Inside the
     // stock badge it made one wide item that the narrow mobile card rail
@@ -392,7 +396,7 @@ function buildProductBadgeItems(p: ScoredProduct, ctx: ProductBadgeCtx): Array<B
     ctx.inventory && hasPartialOptionSoldOut(ctx.inventory.optionStock) && {
       key: 'optionSoldOut',
       priority: BADGE_PRIORITY.optionSoldOut,
-      node: <OptionSoldOutBadge summary={ctx.inventory.optionStock as OptionStockSummary} />,
+      node: toned('red', <OptionSoldOutBadge summary={ctx.inventory.optionStock as OptionStockSummary} />),
     },
     // ⚠️ 재연동 필요(근본병목 계열, IMPORTED_PRODUCT_DATA_GAPS_2026-09-06 §통합
     // 제안) — 역import 상품은 초기 import route가 supplier_product_code(재고
@@ -409,8 +413,8 @@ function buildProductBadgeItems(p: ScoredProduct, ctx: ProductBadgeCtx): Array<B
     !!p.naverProductId && (!ctx.inventory || !p.naverCategoryCode) && {
       key: 'reconnectNeeded',
       priority: BADGE_PRIORITY.stock,
-      node: (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: '#b45309', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 6, padding: '1px 6px', whiteSpace: 'nowrap' }}>
+      node: toned('red',
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, border: '1px solid', borderRadius: 6, padding: '1px 6px', whiteSpace: 'nowrap' }}>
           <Link2 size={9} /> 재연동 필요
         </span>
       ),
@@ -418,13 +422,13 @@ function buildProductBadgeItems(p: ScoredProduct, ctx: ProductBadgeCtx): Array<B
     p.tuningScore && {
       key: 'tuning',
       priority: BADGE_PRIORITY.tuning,
-      node: <TuningBadge data={p.tuningScore} compact />,
+      node: toned(p.tuningScore.isZombie ? 'red' : 'ink', <TuningBadge data={p.tuningScore} compact />),
     },
     ctx.mismatch && {
       key: 'mismatch',
       priority: BADGE_PRIORITY.mismatch,
-      node: (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: '#F63B28', background: '#fff1f1', border: '1px solid #fca5a5', borderRadius: 6, padding: '1px 6px', whiteSpace: 'nowrap' }}>
+      node: toned('red',
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, border: '1px solid', borderRadius: 6, padding: '1px 6px', whiteSpace: 'nowrap' }}>
           <AlertTriangle size={9} /> {ctx.mismatch}
         </span>
       ),
@@ -432,7 +436,7 @@ function buildProductBadgeItems(p: ScoredProduct, ctx: ProductBadgeCtx): Array<B
     ctx.nameDiag && {
       key: 'nameGrade',
       priority: BADGE_PRIORITY.nameGrade,
-      node: <NameDiagnosisBadge data={ctx.nameDiag} compact />,
+      node: toned(ctx.nameDiag.grade === 'B' || ctx.nameDiag.grade === 'C' ? 'red' : 'ink', <NameDiagnosisBadge data={ctx.nameDiag} compact />),
     },
     ...hubBadgeItems(p, ctx.readiness),
   ];
@@ -461,7 +465,7 @@ function ShippingBadge({ product }: { product: Product }) {
         {label}
       </span>
       {noNaverNo && (
-        <span style={{ fontSize: 9, color: '#d97706', fontWeight: 700, paddingLeft: 2 }}>
+        <span className="gd-warn" style={{ fontSize: 9, fontWeight: 700, paddingLeft: 2 }}>
           네이버 번호 미입력
         </span>
       )}
@@ -481,7 +485,7 @@ function MarginCell({ hs, source, supplierPrice }: {
   // 표시 원칙과 동일 사상).
   if (!hs.costKnown) {
     return (
-      <div className="text-right text-xs font-medium" style={{ color: '#B08968' }} title={costUnknown.tooltip}>
+      <div className="gd-warn text-right text-xs font-medium" title={costUnknown.tooltip}>
         {costUnknown.label}
       </div>
     );
@@ -489,7 +493,7 @@ function MarginCell({ hs, source, supplierPrice }: {
   const net = hs.netMarginRate;
   const danger = net < 5;
   return (
-    <div className={`text-right text-xs font-bold ${danger ? 'text-red-600' : 'text-gray-700'}`}>
+    <div className={`text-right text-xs font-bold ${danger ? 'gd-warn' : ''}`}>
       {danger && <AlertTriangle size={10} className="inline mr-0.5 mb-0.5" />}
       {net.toFixed(1)}%
     </div>
@@ -3001,11 +3005,11 @@ function ProductsPageInner() {
               supplierPrice: p.supplierPrice,
               ...readinessMarginFields(p),
             });
-            const col = getReadinessColor(rd.score);
+            const col = rd.score < 75 ? 'var(--gd-red)' : 'var(--gd-ink)';
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end' }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: col }}>{rd.score}%</span>
-                <div style={{ width: 52, height: 4, background: '#F8DCE5', borderRadius: 99, overflow: 'hidden' }}>
+                <div style={{ width: 52, height: 4, background: 'rgba(32,16,16,.12)', borderRadius: 99, overflow: 'hidden' }}>
                   <div style={{ width: `${rd.score}%`, height: '100%', background: col, borderRadius: 99, transition: 'width 0.4s' }} />
                 </div>
               </div>
@@ -3026,9 +3030,9 @@ function ProductsPageInner() {
                 했다(운영자 신고). 상태 변경은 이제 상세 패널(SidePanel)의
                 확인창(confirm) 있는 정식 경로로만 — 기능 손실 없음, 위험한
                 단축 경로만 제거. */}
-            <Link href={`/products/new?edit=${p.id}`} className="p-1.5 rounded-lg transition text-blue-400 hover:text-blue-600 hover:bg-blue-50" title="수정"><Edit2 size={13} /></Link>
-            <Link href={`/studio?product=${p.id}`} className="p-1.5 rounded-lg transition text-pink-400 hover:text-pink-600 hover:bg-pink-50" title="콘텐츠 자동화 (온실 아틀리에)"><Palette size={13} /></Link>
-            <button onClick={() => deleteProduct(p.id)} className="p-1.5 rounded-lg transition text-red-300 hover:text-red-500 hover:bg-red-50" title="삭제"><Trash2 size={13} /></button>
+            <Link href={`/products/new?edit=${p.id}`} className="gd-act p-1.5 transition" title="수정"><Edit2 size={13} /></Link>
+            <Link href={`/studio?product=${p.id}`} className="gd-act p-1.5 transition" title="콘텐츠 자동화 (온실 아틀리에)"><Palette size={13} /></Link>
+            <button onClick={() => deleteProduct(p.id)} className="gd-act gd-act--del p-1.5 transition" title="삭제"><Trash2 size={13} /></button>
           </div>
         </div>
         {!isLast && <div className="gd-care__div" style={{ height: 1, background: '#F8DCE5', margin: '0 16px' }} />}
@@ -3130,7 +3134,7 @@ function ProductsPageInner() {
   );
 
   return (
-    <div className={`flex h-full${isGarden ? '' : ' gd-care'}`} style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
+    <div className="flex h-full gd-care" style={{ minHeight: 'calc(100vh / var(--ui-scale, 1))', background: 'transparent' }}>
       {/* R-3 (rev58 운영자 스크린샷) — 패널이 열리면 목록을 밀어내 순마진·판매가
           등 우측 컬럼이 패널 뒤로 가려지지 않게 한다(압축모드 대신 margin-right
           — 구현 단순 + 맥락 유지, #245). 패널 폭(min(720px,50vw))과 동일 값. */}
@@ -3203,7 +3207,7 @@ function ProductsPageInner() {
                     }>
                     <Send size={13} /> 준비된 것 일괄 발행 {gardenCounts.ready}
                   </button>
-                  <Link href="/products/new" className="flex items-center gap-1.5 px-4 py-2 text-white rounded-xl text-sm font-bold transition"
+                  <Link href="/products/new" className="gd-care__btn--red flex items-center gap-1.5 px-4 py-2 text-white rounded-xl text-sm font-bold transition"
                     style={{ background: '#F63B28' }}>
                     <Plus size={14} /> 상품 등록
                   </Link>
@@ -3230,7 +3234,7 @@ function ProductsPageInner() {
                     )}
                   </button>
                   {naverSyncMsg && (
-                    <span style={{ fontSize: 11, color: Object.keys(naverMismatches).length > 0 ? '#F63B28' : '#16a34a', fontWeight: 600 }}>
+                    <span style={{ fontSize: 11, color: Object.keys(naverMismatches).length > 0 ? 'var(--gd-red)' : 'var(--gd-ink)', fontWeight: 600 }}>
                       {naverSyncMsg}
                     </span>
                   )}
@@ -3253,7 +3257,7 @@ function ProductsPageInner() {
               null(미발행 상태) — notReady(입력정보 부족)와는 다른 축이다. */}
           {isGarden && gardenCounts.unpublished > 0 && (
             <Link href="/products/new"
-              className="flex items-center gap-1.5 mt-2 px-3 py-2 rounded-xl text-xs font-bold transition w-fit"
+              className="gd-care__notice flex items-center gap-1.5 mt-2 px-3 py-2 rounded-xl text-xs font-bold transition w-fit"
               style={{ border: '1.5px solid #fecdd3', background: '#fff1f2', color: '#be123c' }}>
               <PackageX size={13} /> 검수 대기 {gardenCounts.unpublished}건 — 씨앗심기에서 확인
             </Link>
@@ -3289,14 +3293,14 @@ function ProductsPageInner() {
                 #266)하므로 작업 단계 기준(준비 미흡/발행 가능)으로 교체.
                 꽃밭 돌보기 뷰의 건수가 새어 보이던 문제의 근본 원인이었음. */}
             {isGarden ? (
-              <div className="flex rounded-xl overflow-x-auto lg:overflow-hidden" style={{ background: '#fff', border: '1.5px solid #F8DCE5' }}>
+              <div className="gd-care__tabs flex rounded-xl overflow-x-auto lg:overflow-hidden" style={{ background: '#fff', border: '1.5px solid #F8DCE5' }}>
                 {([
                   ['notReady', '준비 미흡', gardenCounts.notReady, 'bg-rose-500'],
                   ['reviewPending', '검수 승인 대기', gardenCounts.reviewPending, 'bg-amber-500'],
                   ['ready', '발행 가능', gardenCounts.ready, 'bg-green-500'],
                   ['all', '전체', gardenCounts.all, 'bg-gray-400'],
                 ] as const).map(([key, label, count, dot]) => (
-                  <button key={key} onClick={() => setGardenReadiness(key)}
+                  <button key={key} onClick={() => setGardenReadiness(key)} aria-pressed={gardenReadiness === key}
                     className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap"
                     style={{ background: gardenReadiness === key ? '#F63B28' : 'transparent', color: gardenReadiness === key ? '#fff' : '#6B6B6B' }}>
                     {gardenReadiness === key
@@ -3502,12 +3506,12 @@ function ProductsPageInner() {
             losing the grouping UI on small screens is acceptable. */}
         <div className="lg:hidden kk-readable">
           {loading ? (
-            <div className="py-12 text-center" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 16 }}>
+            <div className="gd-mcard py-12 text-center" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 16 }}>
               <RefreshCw size={20} className="animate-spin mx-auto mb-2" style={{ color: '#FFB3CE' }} />
               <p className="text-sm" style={{ color: '#B0A0A8' }}>불러오는 중...</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="py-12 text-center" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 16 }}>
+            <div className="gd-mcard py-12 text-center" style={{ background: '#fff', border: '1.5px solid #F8DCE5', borderRadius: 16 }}>
               <Package size={28} className="mx-auto mb-2" style={{ color: '#F8DCE5' }} />
               <p className="text-sm" style={{ color: '#B0A0A8' }}>표시할 상품이 없습니다</p>
               {tab !== 'all' && <button onClick={() => setTab('all')} className="mt-2 text-xs underline" style={{ color: '#F63B28' }}>전체 보기</button>}
@@ -3518,10 +3522,12 @@ function ProductsPageInner() {
                 const isSel = selected.has(p.id);
                 const honey = p._hs;
                 const seo = Math.max(0, Math.min(100, p._hs?.seoScore ?? 0));
-                const seoColor = seo >= 75 ? '#16a34a' : seo >= 45 ? '#D97706' : '#F63B28';
+                const seoColor = seo >= 75 ? 'var(--gd-ink)' : 'var(--gd-red)';
                 return (
                   <article
                     key={p.id}
+                    className="gd-mcard"
+                    data-selected={isSel || undefined}
                     style={{
                       background: '#fff',
                       border: isSel ? '1.5px solid #F63B28' : '1.5px solid #F8DCE5',
@@ -3611,10 +3617,10 @@ function ProductsPageInner() {
                       </span>
                       {!hasCost(p.supplierPrice) ? (
                         <span
+                          className="gd-mchip is-red"
                           style={{
                             fontSize: 11, fontWeight: 700,
                             padding: '2px 8px', borderRadius: 99,
-                            background: '#FFF7ED', color: '#B08968', border: '1px solid #FDE9D0',
                           }}
                           title={costUnknown.tooltip}
                         >
@@ -3622,23 +3628,20 @@ function ProductsPageInner() {
                         </span>
                       ) : typeof honey?.netMarginRate === 'number' && (
                         <span
+                          className={`gd-mchip${honey.netMarginRate < 5 ? ' is-red' : ''}`}
                           style={{
                             fontSize: 11, fontWeight: 700,
                             padding: '2px 8px', borderRadius: 99,
-                            background: honey.netMarginRate < 5 ? '#fef2f2' : '#F0FDF4',
-                            color: honey.netMarginRate < 5 ? '#dc2626' : '#15803d',
-                            border: honey.netMarginRate < 5 ? '1px solid #fecaca' : '1px solid #86efac',
                           }}
                         >
                           마진 {honey.netMarginRate.toFixed(1)}%
                         </span>
                       )}
                       <span
+                        className={`gd-mchip${p.status === 'OUT_OF_STOCK' ? ' is-red' : ''}`}
                         style={{
                           fontSize: 10, fontWeight: 700,
                           padding: '2px 7px', borderRadius: 99,
-                          background: p.status === 'ACTIVE' ? '#dcfce7' : p.status === 'OUT_OF_STOCK' ? '#fee2e2' : '#f3f4f6',
-                          color: p.status === 'ACTIVE' ? '#15803d' : p.status === 'OUT_OF_STOCK' ? '#b91c1c' : '#6b7280',
                         }}
                       >
                         {p.status === 'ACTIVE' ? '판매중' : p.status === 'OUT_OF_STOCK' ? '품절' : 'DRAFT'}
@@ -3669,6 +3672,7 @@ function ProductsPageInner() {
                     <div style={{ display: 'flex', gap: 6, marginTop: 10, borderTop: '1px solid #F8DCE5', paddingTop: 10 }}>
                       <Link
                         href={`/products/new?edit=${p.id}`}
+                        className="gd-mcard__act"
                         aria-label="수정"
                         style={{
                           flex: 1, minHeight: 44, minWidth: 44,
@@ -3683,6 +3687,7 @@ function ProductsPageInner() {
                       </Link>
                       <Link
                         href={`/studio?product=${p.id}`}
+                        className="gd-mcard__act"
                         aria-label="온실 아틀리에"
                         style={{
                           flex: 1, minHeight: 44, minWidth: 44,
@@ -3697,6 +3702,7 @@ function ProductsPageInner() {
                       </Link>
                       <button
                         onClick={() => deleteProduct(p.id)}
+                        className="gd-mcard__act gd-mcard__act--del"
                         aria-label="삭제"
                         style={{
                           minHeight: 44, minWidth: 44,
