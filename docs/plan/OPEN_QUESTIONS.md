@@ -64,3 +64,6 @@
 | BATCH-ID | batch-register가 채널상품번호를 naverProductId에 저장(route.ts:170·178). 영향 상품 0건. 수정 87b0e2e 로컬 | Code B가 PR 생성(병합 완료 후 origin/main 기준) | 2026-12-29 |
 | DB-PW-ROTATE | DB 비밀번호 재설정·Vercel 교체·재배포 완료(대표님 보고 00:42). Desktop은 Vercel MCP 403으로 직접 확인 불가 | 듀엣 점검 + 대표님 대시보드 데이터 로딩 확인 대기 | 2026-12-29 |
 | D2-STUDIO | PR #87(3dc337f) 꽃단장 작업실 구현, #82 설계 문서(abbaca3) | 대표님 미리보기 확인 후 병합 승인 | 2026-12-29 |
+| CAT-LEAF | 세분류를 첫 행으로 채움(563 조합, 22개 상품 영향·4개 오분류 의심) | 명세 CODE_HANDOFF_2026-12-29_CAT_LEAF.md, Code B가 #89 병합 뒤 착수 | 2026-12-29 |
+| CRON-IMPORT | 일일 크론이 삭제·판매중지 상태를 못 옮김(원인 미확정, 6일 연속 competition 단계 시간 초과는 별건) | #91 병합 후 다음 08:57 KST 기록 error_message로 판정 | 2026-12-29 |
+| PR-MERGE-88-91 | #88 9cd8888 · #89 26669b9 · #90 23deaed · #91 501e91b 병합 | 대표님이 PR 번호+해시로 승인 | 2026-12-29 |
