@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { naverRequest, NaverApiError, uploadImagesToNaver, getProduct } from '@/lib/naver/api-client';
 import { readBackCategory } from '@/lib/naver/category-readback';
+import { registeredProductNo } from '@/lib/naver/registered-product-no';
 import { writeLinkFields } from '@/lib/product-link';
 import { assertPublishable } from '@/lib/products/publish-review-gate';
 import { hasCost } from '@/lib/products/product-margin';
@@ -484,9 +485,7 @@ export async function POST(request: NextRequest) {
       }
       throw registerErr;
     }
-    const naverProductId = String(
-      result?.productNo ?? result?.originProductNo ?? result?.id ?? ''
-    );
+    const naverProductId = registeredProductNo(result);
 
     if (!naverProductId) {
       return NextResponse.json({
