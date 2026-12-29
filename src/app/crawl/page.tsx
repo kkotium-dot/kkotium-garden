@@ -293,6 +293,8 @@ function CrawlPageInner() {
   // 동일한 결함의 3번째 발생지점): AI가 확신 못해 needsConfirmation:true를
   // 반환해도 이 화면은 무조건 "자동 선택됨"(초록 배지)으로 표시해왔다.
   const [sCatNeedsConfirmation, setSCatNeedsConfirmation] = useState(false);
+  // True once the operator clicked a category here (not the automatic pick).
+  const [sCatPicked, setSCatPicked] = useState(false);
   const [sCatQuery, setSCatQuery]         = useState('');
   const [sCatDropdown, setSCatDropdown]   = useState<Array<{code:string;d1:string;d2:string;d3:string;d4:string}>>([]);
   const [sCatActiveIdx, setSCatActiveIdx] = useState(0);
@@ -301,17 +303,21 @@ function CrawlPageInner() {
   // Fetch category suggestions after crawl result is set
   const fetchCatSuggestions = async (productName: string, domeCategoryCode?: string) => {
     setSCatLoading(true); setSCatSuggestions([]); setSCatSelected(null);
+    setSCatNeedsConfirmation(false); setSCatPicked(false);
     try {
       const res = await fetch('/api/category/suggest', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productName, domeCategoryCode: domeCategoryCode || undefined }),
       });
       const data = await res.json();
-      if (data.success && data.suggestions?.length > 0) {
+      if (data.success && data.needsConfirmation) {
+        // Low or split: list the candidates, select none, keep the default fee.
+        setSCatSuggestions((data.candidates ?? []).slice(0, 3));
+        setSCatNeedsConfirmation(true);
+      } else if (data.success && data.suggestions?.length > 0) {
         setSCatSuggestions(data.suggestions.slice(0, 3));
         const topCat = data.suggestions[0];
         setSCatSelected(topCat);
-        setSCatNeedsConfirmation(!!data.needsConfirmation);
         // Auto-apply fee rate for top category
         const fee = getNaverFeeRateByD1(topCat.d1, 'normal', sellerGrade);
         setNaverFeeRate(fee);
@@ -396,7 +402,7 @@ function CrawlPageInner() {
     setSSaving(true); setSError('');
     try {
       // Use already-fetched category (user may have selected one), fallback to API
-      let suggestedCat: { d1: string; d2: string; d3: string } | null = sCatSelected;
+      let suggestedCat: { d1: string; d2: string; d3: string; d4?: string } | null = sCatSelected;
 
       const prefillInput: CrawlPrefillInput = {
         productName: sResult.name,
@@ -409,7 +415,7 @@ function CrawlPageInner() {
         // persist them to BOTH option stores. Names-only prefill silently dropped
         // stock and surcharge (HANDOFF_crawl_option_mapping_fix_2026-06-03.md).
         options: sResult.options || [],
-        ...(suggestedCat ? { catD1: suggestedCat.d1, catD2: suggestedCat.d2, catD3: suggestedCat.d3 } : {}),
+        ...(suggestedCat ? { catD1: suggestedCat.d1, catD2: suggestedCat.d2, catD3: suggestedCat.d3, catD4: suggestedCat.d4 || undefined, catConfirmed: sCatPicked || undefined } : {}),
         // Supplier auto-mapping fields
         crawlSellerId:   sResult.sellerId   ?? null,
         crawlSellerNick: sResult.sellerNick ?? null,
@@ -1009,7 +1015,7 @@ function CrawlPageInner() {
                   )}
                   {!sCatLoading && sCatSuggestions.length > 0 && (
                     sCatNeedsConfirmation ? (
-                      <span style={{ fontSize:10, fontWeight:700, color:'#b91c1c', background:'#fef2f2', border:'1px solid #fca5a5', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>확인 필요(AI 미확신)</span>
+                      <span style={{ fontSize:10, fontWeight:700, color:'#b91c1c', background:'#fef2f2', border:'1px solid #fca5a5', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>{sCatSelected ? '직접 선택함' : '자동 추천이 확실하지 않아요 · 아래에서 골라 주세요'}</span>
                     ) : (
                       <span style={{ fontSize:10, color:'#15803d', background:'#f0fdf4', border:'1px solid #86efac', borderRadius:99, padding:'1px 8px', marginLeft:4 }}>자동 선택됨</span>
                     )
@@ -1065,6 +1071,7 @@ function CrawlPageInner() {
                             e.preventDefault();
                             const cat = sCatDropdown[sCatActiveIdx];
                             setSCatSelected(cat);
+                            setSCatPicked(true);
                             setSCatSuggestions([cat]);
                             setSCatDropdown([]);
                             setSCatQuery([cat.d1, cat.d2, cat.d3, cat.d4].filter(Boolean).join(' > '));
@@ -1099,6 +1106,7 @@ function CrawlPageInner() {
                             <button key={cat.code} type="button"
                               onMouseDown={() => {
                                 setSCatSelected(cat);
+                                setSCatPicked(true);
                                 setSCatSuggestions([cat]);
                                 setSCatDropdown([]);
                                 setSCatQuery([cat.d1, cat.d2, cat.d3, cat.d4].filter(Boolean).join(' > '));
@@ -1133,6 +1141,7 @@ function CrawlPageInner() {
                       return (
                         <button key={i} type="button" onClick={() => {
                             setSCatSelected(cat);
+                            setSCatPicked(true);
                             const fee = getNaverFeeRateByD1(cat.d1, 'normal', sellerGrade);
                             setNaverFeeRate(fee);
                             if (supPrice > 0) {
@@ -1148,7 +1157,7 @@ function CrawlPageInner() {
                               {[cat.d1, cat.d2, cat.d3, (cat as {d1:string;d2:string;d3:string;d4?:string}).d4].filter(Boolean).join(' > ')}
                             </p>
                           </div>
-                          {i === 0 && <span style={{ fontSize:10, color:'#888', background:'#F8DCE5', borderRadius:99, padding:'1px 7px', flexShrink:0 }}>추천 1위</span>}
+                          {i === 0 && !sCatNeedsConfirmation && <span style={{ fontSize:10, color:'#888', background:'#F8DCE5', borderRadius:99, padding:'1px 7px', flexShrink:0 }}>추천 1위</span>}
                         </button>
                       );
                     })}

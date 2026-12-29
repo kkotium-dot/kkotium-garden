@@ -903,8 +903,11 @@ function NewProductPageInner() {
     // one is more dangerous — it fires silently on every crawl-import with no
     // operator click at all. A weak deterministic guess must never look like
     // a confirmed 'autofilled' result to the seller.
-    | { kind: 'unconfirmed'; d1: string; d2: string; d3: string }
+    | { kind: 'unconfirmed' }
   >({ kind: 'idle' });
+  // True only when the operator chose the category on this screen; automatic
+  // fills reset it. Sent with the save so it is remembered as 'manual'.
+  const catPickedRef = useRef(false);
   // B6 (트리아지 2군): /api/category/suggest already returns multiple
   // candidates (suggestions[]) but the UI only ever applied suggestions[0].
   // Keep up to 2 validated candidates so the seller can see and pick the
@@ -1176,6 +1179,7 @@ function NewProductPageInner() {
         if (probeCode) {
           setD1(data.catD1); setD2(data.catD2); setD3(data.catD3);
           if (data.catD4) setD4(data.catD4);
+          catPickedRef.current = data.catConfirmed === true;
           setCatTab('drill');
           setCrawlCatStatus({
             kind: 'matched',
@@ -1391,7 +1395,7 @@ function NewProductPageInner() {
         // offer a 1st/2nd-choice chip pair — dedupe by d1/d2/d3 triple.
         const validCandidates: Array<{ d1: string; d2: string; d3: string; d4?: string }> = [];
         const seenTriples = new Set<string>();
-        for (const s of suggestions) {
+        for (const s of (data?.needsConfirmation ? (data.candidates ?? []) as typeof suggestions : suggestions)) {
           if (!s.d1 || !s.d2 || !s.d3 || !getCategoryId(s.d1, s.d2, s.d3, s.d4 ?? '')) continue;
           const key = `${s.d1}>${s.d2}>${s.d3}`;
           if (seenTriples.has(key)) continue;
@@ -1400,23 +1404,16 @@ function NewProductPageInner() {
           if (validCandidates.length >= 2) break;
         }
         const validated = validCandidates[0];
-        // CATEGORY_LOW_CONFIDENCE_2026-09-10 (전상품 확장 — 수동 버튼과 동일
-        // 근본원인의 두번째 발생지점, 실측 확정: 결정론적 매칭이 약할 때 Groq는
-        // 정직하게 빈배열을 반환하도록 설계돼 있는데[category-ai-suggest.ts],
-        // 이 자동 크롤-프리필 경로는 needsConfirmation을 확인하지 않고 그
-        // 신뢰도 낮은 추정치를 'autofilled'(확정됨)로 표시해왔다. 수동 버튼
-        // 수정과 동일 기준 적용: 미확정이면 카테고리 값 자체는 참고용으로
-        // 채우되(완전 공란보다 사용자가 검토하기 쉬움) 상태는 'unconfirmed'로
-        // 명확히 구분해 초록색 "자동완료" UI 대신 경고색으로 표시한다.
-        if (data?.success && validated) {
+        // Low or split answers select nothing: show the candidates only.
+        if (data?.success && data.needsConfirmation) {
+          setCategoryCandidates(validCandidates);
+          setCrawlCatStatus({ kind: 'unconfirmed' });
+        } else if (data?.success && validated) {
+          catPickedRef.current = false;
           setD1(validated.d1); setD2(validated.d2); setD3(validated.d3);
           if (validated.d4) setD4(validated.d4);
           setCategoryCandidates(validCandidates);
-          setCrawlCatStatus(
-            data.needsConfirmation
-              ? { kind: 'unconfirmed', d1: validated.d1, d2: validated.d2, d3: validated.d3 }
-              : { kind: 'autofilled', d1: validated.d1, d2: validated.d2, d3: validated.d3 }
-          );
+          setCrawlCatStatus({ kind: 'autofilled', d1: validated.d1, d2: validated.d2, d3: validated.d3 });
         } else {
           setCategoryCandidates([]);
           // G2 Fix C: no fully valid triple, but the server may have returned a
@@ -1629,6 +1626,7 @@ function NewProductPageInner() {
     setD2(r.depth2);
     setD3(r.depth3);
     setD4(r.depth4);
+    catPickedRef.current = true;
     setCatQuery('');
     setCatResults([]);
     setCatOpen(false);
@@ -1991,9 +1989,9 @@ function NewProductPageInner() {
     );
   };
 
-  const handleD1 = (v: string) => { setD1(v); setD2(''); setD3(''); setD4(''); };
-  const handleD2 = (v: string) => { setD2(v); setD3(''); setD4(''); };
-  const handleD3 = (v: string) => { setD3(v); setD4(''); };
+  const handleD1 = (v: string) => { catPickedRef.current = true; setD1(v); setD2(''); setD3(''); setD4(''); };
+  const handleD2 = (v: string) => { catPickedRef.current = true; setD2(v); setD3(''); setD4(''); };
+  const handleD3 = (v: string) => { catPickedRef.current = true; setD3(v); setD4(''); };
   const categoryId = getCategoryId(d1, d2, d3, d4);
   const d4List = d1 && d2 && d3 ? getDepth4List(d1, d2, d3) : [];
   const progressItems = [
@@ -2078,6 +2076,13 @@ function NewProductPageInner() {
       })),
     };
   };
+
+  // Sent only for a category the operator chose. Not while a 4th level is still
+  // unpicked: the code would be a sibling's.
+  const categoryConfirmFields = () =>
+    catPickedRef.current && getCategoryId(d1, d2, d3, d4) && (d4 || getDepth4List(d1, d2, d3).length === 0)
+      ? { categoryConfirmed: true, domeCategoryCode: crawlCatCode || undefined }
+      : {};
 
   // Naver direct registration via API (Phase D-1)
   // C-PLANT-UX — DRAFT upsert. Reuses the canonical save payload (same fields
@@ -2172,6 +2177,7 @@ function NewProductPageInner() {
         unit_indication_unit: unitPriceYn && unitIndicationUnit ? unitIndicationUnit : null,
         ...shippingFeeTypeField(),
         ...statusField,
+        ...categoryConfirmFields(),
         ...(buildOptionsPayload() ?? {}),
       };
 
@@ -2492,6 +2498,7 @@ function NewProductPageInner() {
         unit_indication_unit: unitPriceYn && unitIndicationUnit ? unitIndicationUnit : null,
         // Persist options to BOTH stores (crawl-option-mapper) so the Naver
         // register below sees a populated product_options row.
+        ...categoryConfirmFields(),
         ...(buildOptionsPayload() ?? {}),
       };
       const saveRes = savedProductId
@@ -2785,6 +2792,7 @@ const handleGenerate = async () => {
       // CRAWL_PREFILL_GAP_HANDOFF_2026-09-10 — supplierProductCode must reach
       // the DB for the crawlProductNo auto-link to actually turn on tracking.
       supplier_product_code: supplierProductCode.trim() || undefined,
+      ...categoryConfirmFields(),
       // Persist options to BOTH stores so the DRAFT carries options end-to-end.
       ...(buildOptionsPayload() ?? {}),
     };
@@ -3074,7 +3082,7 @@ const handleGenerate = async () => {
         {/* PC-A P1: surface category prefill autofill status. Banner shown only
             when crawler prefill produced a non-matching taxonomy or AI fallback
             ran; matched + idle states stay silent to keep the page calm. */}
-        {(crawlCatStatus.kind === 'mismatch' || crawlCatStatus.kind === 'autofilling' || crawlCatStatus.kind === 'autofilled' || crawlCatStatus.kind === 'unconfirmed' || crawlCatStatus.kind === 'partial' || crawlCatStatus.kind === 'failed') && (
+        {(crawlCatStatus.kind === 'mismatch' || crawlCatStatus.kind === 'autofilling' || crawlCatStatus.kind === 'autofilled' || (crawlCatStatus.kind === 'unconfirmed' && !categoryId) || crawlCatStatus.kind === 'partial' || crawlCatStatus.kind === 'failed') && (
           <div style={{
             marginBottom: 16, padding: '10px 14px', borderRadius: 0,
             display: 'flex', alignItems: 'center', gap: 10,
@@ -3108,9 +3116,8 @@ const handleGenerate = async () => {
               )}
               {crawlCatStatus.kind === 'unconfirmed' && (
                 <>
-                  <strong>AI가 확신하지 못한 추정치입니다:</strong>&nbsp;
-                  {crawlCatStatus.d1} &gt; {crawlCatStatus.d2} &gt; {crawlCatStatus.d3}
-                  &nbsp;— 참고용으로만 채웠어요. 반드시 직접 확인·수정해주세요.
+                  <strong>자동 추천이 확실하지 않아요.</strong>&nbsp;
+                  {categoryCandidates.length > 0 ? '아래 후보에서 골라 주세요.' : '카테고리를 직접 골라 주세요.'}
                 </>
               )}
               {crawlCatStatus.kind === 'partial' && (
@@ -3139,9 +3146,12 @@ const handleGenerate = async () => {
             candidates — surface the 1st/2nd choice as selectable chips instead
             of silently applying only suggestions[0]. Selecting a chip re-applies
             D1-D4 and updates the banner text above; never auto-confirms (var(--gd-ink)). */}
-        {crawlCatStatus.kind === 'autofilled' && categoryCandidates.length > 1 && (
+        {((crawlCatStatus.kind === 'autofilled' && categoryCandidates.length > 1)
+          || (crawlCatStatus.kind === 'unconfirmed' && !categoryId && categoryCandidates.length > 0)) && (
           <div style={{ marginTop: -10, marginBottom: 16, padding: '8px 14px 10px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 11, color: 'var(--gd-ink-62)', flexShrink: 0 }}>다른 후보:</span>
+            <span style={{ fontSize: 11, color: 'var(--gd-ink-62)', flexShrink: 0 }}>
+              {crawlCatStatus.kind === 'unconfirmed' ? '후보:' : '다른 후보:'}
+            </span>
             {categoryCandidates.map((cand, idx) => {
               const active = crawlCatStatus.kind === 'autofilled'
                 && crawlCatStatus.d1 === cand.d1 && crawlCatStatus.d2 === cand.d2 && crawlCatStatus.d3 === cand.d3;
@@ -3152,7 +3162,10 @@ const handleGenerate = async () => {
                   onClick={() => {
                     setD1(cand.d1); setD2(cand.d2); setD3(cand.d3);
                     setD4(cand.d4 ?? '');
-                    setCrawlCatStatus({ kind: 'autofilled', d1: cand.d1, d2: cand.d2, d3: cand.d3 });
+                    catPickedRef.current = true;
+                    setCrawlCatStatus(crawlCatStatus.kind === 'unconfirmed'
+                      ? { kind: 'idle' }
+                      : { kind: 'autofilled', d1: cand.d1, d2: cand.d2, d3: cand.d3 });
                   }}
                   style={{
                     fontSize: 11, fontWeight: 700, padding: '5px 10px', borderRadius: 999,
@@ -3355,7 +3368,7 @@ const handleGenerate = async () => {
                   </Field>
                   {d4List.length > 0 && (
                     <Field label="세분류" required>
-                      <select className={sel} value={d4} onChange={e => setD4(e.target.value)}>
+                      <select className={sel} value={d4} onChange={e => { catPickedRef.current = true; setD4(e.target.value); }}>
                         <option value="">선택</option>
                         {d4List.map(v => <option key={v}>{v}</option>)}
                       </select>
@@ -3393,29 +3406,18 @@ const handleGenerate = async () => {
                             }),
                           });
                           const data = await res.json();
-                          if (data.success && data.suggestions?.length > 0) {
+                          if (data.success && data.needsConfirmation) {
+                            // Select nothing: list the candidates and open search.
+                            const list: Array<{ d1: string; d2: string; d3: string; d4?: string }> = data.candidates ?? [];
+                            setCategoryCandidates(list.filter(c => c.d3 && getCategoryId(c.d1, c.d2, c.d3, c.d4 ?? '')).slice(0, 3));
+                            setCrawlCatStatus({ kind: 'unconfirmed' });
+                            setCatTab('search');
+                          } else if (data.success && data.suggestions?.length > 0) {
                             const top = data.suggestions[0];
-                            // CATEGORY_LOW_CONFIDENCE_2026-09-10 (원본메모 재점검):
-                            // 근본원인 실측 확정 — Groq가 확신 없을 때 정직하게
-                            // 빈 배열을 반환하도록 설계돼 있는데(category-ai-
-                            // suggest.ts 프롬프트: "confident하지 않으면 []"),
-                            // API는 그 정직한 실패를 무시하고 신뢰도 낮은
-                            // deterministic 추정치를 그대로 top으로 내려보냈고
-                            // (needsConfirmation:true로 표시됨), 이 화면은 그
-                            // 플래그를 아예 확인 안 하고 무조건 적용해왔다(실측:
-                            // "강아지 얼굴망 방충 메쉬 머리덮개" -> AI가 모른다고
-                            // 했는데 "출산/육아>외출용품>기타외출용품"으로 자동
-                            // 확정 적용됨). 이제 이 플래그를 확인해 낮은 확신도
-                            // 결과는 자동 적용하지 않고 경고 + 카테고리 검색
-                            // 모드로 전환해 대표님이 직접 확인하게 한다.
-                            if (data.needsConfirmation) {
-                              setError(`AI가 이 상품명으로 확신할 수 있는 카테고리를 찾지 못했어요 — 추정치(${top.d1} > ${top.d2} > ${top.d3})는 부정확할 수 있으니 아래 검색으로 직접 확인해주세요.`);
-                              setCatTab('search');
-                            } else {
-                              setD1(top.d1); setD2(top.d2); setD3(top.d3);
-                              if (top.d4) setD4(top.d4);
-                              setCatTab('drill');
-                            }
+                            catPickedRef.current = false;
+                            setD1(top.d1); setD2(top.d2); setD3(top.d3);
+                            if (top.d4) setD4(top.d4);
+                            setCatTab('drill');
                           } else {
                             setError('카테고리 자동 매핑 실패 — 상품명에 카테고리 키워드가 없습니다. 직접 선택해주세요.');
                           }
@@ -5502,6 +5504,7 @@ const handleGenerate = async () => {
                                       // 사람이 직접 클릭해야만 확정 — 자동확정 아님(#352/#353).
                                       setD1(c.d1); setD2(c.d2); setD3(c.d3);
                                       if (c.d4) setD4(c.d4);
+                                      catPickedRef.current = true;
                                       setCatTab('drill');
                                     }}
                                     style={{ fontSize: 10, color: 'var(--gd-red)', background: 'var(--gd-blush)', border: '1px solid var(--gd-red)', borderRadius: 99, padding: '2px 8px', cursor: 'pointer' }}
@@ -5562,6 +5565,7 @@ const handleGenerate = async () => {
               onCategoryChange={cat => {
                 const found = NAVER_CATEGORIES_FULL.find(c => c.code === cat.code);
                 if (found) {
+                  catPickedRef.current = true;
                   setD1(found.d1); setD2(found.d2); setD3(found.d3); setD4(found.d4);
                 }
               }}
@@ -5580,6 +5584,7 @@ const handleGenerate = async () => {
               currentKeywords={aiKeywords.length > 0 ? aiKeywords : undefined}
               autoRun={searchParams?.get('autoSeo') === '1'}
               onApplyCategory={(code, nd1, nd2, nd3, nd4) => {
+                catPickedRef.current = true;
                 setD1(nd1); setD2(nd2); setD3(nd3); setD4(nd4);
                 setCatTab('drill');
               }}

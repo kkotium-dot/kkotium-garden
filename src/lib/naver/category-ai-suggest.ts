@@ -166,9 +166,8 @@ export interface CrossCheckResult {
    *  Gemini failed/empty; otherwise still Groq's (kept as the primary display
    *  value) but agreement=false signals the caller to keep needsConfirmation. */
   suggestions: Array<{ d1: string; d2: string; d3: string }>;
-  /** true when Groq and Gemini's top d1 match (a real independent-signal
-   *  agreement, not just "both non-empty") — the caller may treat this as
-   *  confirmed even though the deterministic matcher itself was weak. */
+  /** true when Groq and Gemini's top d1·d2·d3 match — the caller may treat
+   *  this as confirmed even though the deterministic matcher was weak. */
   agreement: boolean;
   /** CAT-C: set only when both engines' top pick is the same d1, d2 and d3. */
   agreedTop: { d1: string; d2: string; d3: string } | null;
@@ -210,11 +209,10 @@ export async function suggestWithCrossCheck(productName: string): Promise<CrossC
     console.warn('[category-ai-suggest][crosscheck] Gemini failed:', String(geminiSettled.reason).slice(0, 150));
   }
 
-  // Agreement = both engines' top pick shares the same d1 (broad enough to
-  // tolerate d2/d3 phrasing differences, strict enough to mean something —
-  // matching d1 across two independently-prompted models is a real signal).
+  // Agreement = both engines' top pick is the same d1, d2 and d3. A shared d1
+  // alone still leaves the two answers split on which category to file under.
   const agreement =
-    groqStatus === 'ok' && geminiStatus === 'ok' && groqSuggestions[0]?.d1 === geminiSuggestions[0]?.d1;
+    groqStatus === 'ok' && geminiStatus === 'ok' && sameTriple(groqSuggestions[0], geminiSuggestions[0]);
 
   // ACCESSORY_MISROUTE_FIX_2026-09-17 (v2, 대표님 "전 상품 확장" 지시로
   // 더 깊이 재조사) — 근본원인 확정(Vercel 로그 실측, 2차): 기존 로직은
@@ -246,7 +244,7 @@ export async function suggestWithCrossCheck(productName: string): Promise<CrossC
     `[category-ai-suggest][crosscheck] "${productName}" groq=${groqStatus}(${groqSuggestions[0]?.d1 ?? '-'},valid=${groqTopValid}) gemini=${geminiStatus}(${geminiSuggestions[0]?.d1 ?? '-'},valid=${geminiTopValid}) agreement=${agreement}`,
   );
 
-  const agreedTop = agreement && sameTriple(groqSuggestions[0], geminiSuggestions[0]) ? groqSuggestions[0] : null;
+  const agreedTop = agreement ? groqSuggestions[0] : null;
 
   return {
     suggestions,
