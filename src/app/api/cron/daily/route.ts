@@ -3,6 +3,7 @@
 // Triggers: daily recommendation, OOS detection, score drop detection, Naver sync
 // All Discord channels fire from this single endpoint
 
+import { naverImportNote } from '@/lib/cron/naver-import-note';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import {
@@ -395,10 +396,14 @@ export const GET = withCronLogging('/api/cron/daily', async (req: NextRequest) =
       timedOut:    step.timedOut,
       stepTimings: step.timings,
     });
-    // cron_invocation_log shows which steps did not finish.
+    // cron_invocation_log shows which steps did not finish and what the store
+    // import did (error_message, also on an 'ok' run).
+    const note = naverImportNote(results.naverImport as Parameters<typeof naverImportNote>[0]);
     if (step.timedOut.length > 0) {
       res.headers.set('x-cron-outcome', 'partial_timeout');
-      res.headers.set('x-cron-error', encodeURIComponent(`timed out: ${step.timedOut.join(', ')}`));
+      res.headers.set('x-cron-error', encodeURIComponent(`timed out: ${step.timedOut.join(', ')}; ${note}`));
+    } else {
+      res.headers.set('x-cron-error', encodeURIComponent(note));
     }
     return res;
   } catch (e: unknown) {
